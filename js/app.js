@@ -1,0 +1,768 @@
+import { crear, deNivel, huella, niveles, tema, temas } from '../data/temas.js';
+import { marcada } from '../data/piezas.js';
+import { estaTal, significado } from '../data/diccionario.js';
+import { porque } from '../data/porque.js';
+import { compara, estropea } from './ortografia.js';
+import * as P from './progreso.js';
+import { conHora } from './hora.js';
+import * as Son from './sonido.js';
+import { adelantar, callar, cambiar, decirPalabra, quien, traer } from './voz.js';
+import { activar, botonVoz, cerrar, en24, oir, palabras, poner24, traducir } from './palabras.js';
+
+const app = document.getElementById('app');
+const TIPO = { n: 'noun', v: 'verb', j: 'adjective', r: 'adverb' };
+const PISTA = { n: 'la cosa', v: 'la acción', j: 'cómo es', r: 'cómo se hace' };
+const TS = Object.keys(TIPO);
+const SVG = {
+  n: '<rect x="12" y="12" width="76" height="76" rx="6"/>', v: '<circle cx="50" cy="50" r="42"/>',
+  j: '<path d="M50 10 94 88H6z"/>', r: '<path d="m50 4 14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 39l34-4z"/>',
+};
+const icono = (t, extra = 'aria-hidden="true"') => `<svg class="f" viewBox="0 0 100 100" fill="var(--${t})" ${extra}>${SVG[t]}</svg>`;
+const tipo = (t) => `<span class="t" lang="en">${icono(t)}${TIPO[t]}</span>`;
+const IDS = temas.map((x) => x.id);
+
+// Guardado en este dispositivo. Todo pasa por leer() y guardar(), para poder
+// cambiarlo por una cuenta en línea sin tocar el resto.
+const CLAVE = 'gramatica-progreso', FRASES = 'gramatica-frases';
+let prog = leer();
+function leer() {
+  try { const s = localStorage.getItem(CLAVE); return (s && P.importar(btoa(s), IDS)) || P.nuevo(); } catch { return P.nuevo(); }
+}
+// Huellas de las frases que ya salieron: una frase usada no vuelve a salir.
+let usadas = new Set();
+try { usadas = new Set((localStorage.getItem(FRASES) || '').split(',').filter(Boolean)); } catch { /* sin almacenamiento */ }
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(prog)); localStorage.setItem(FRASES, [...usadas].slice(-30000).join(',')); } catch { /* sin almacenamiento */ }
+}
+const recientes = [];
+function nueva(id) {
+  const q = crear(id, usadas, recientes);
+  recientes.push(q.buena); if (recientes.length > 6) recientes.shift();
+  guardar();
+  const h = (s, suelta) => conHora(s, en24(), suelta);
+  return { ...q, frase: h(q.frase), texto: q.texto && h(q.texto), buena: h(q.buena, true), opciones: q.opciones.map(([w, t]) => [h(w, true), t]) };
+}
+
+// Frase marcada (atlas y reto de piezas) que tampoco ha salido antes.
+function frase(nivel, tipo) {
+  let f, k;
+  for (let i = 0; i < 400; i++) { f = marcada(nivel); k = huella(f.map((w) => w[0]).join(' ')); if (!usadas.has(k) && (!tipo || f.some((w) => w[1] === tipo))) break; }
+  usadas.add(k); guardar();
+  return f;
+}
+const junto = (x) => (/[.,]$/.test(x) ? `<span class="nb">${x}</span>` : x);
+const dicha = (f) => `${f.map(([w, , c]) => w + c).join(' ')}.`;
+
+// El 3D se carga después del contenido; si falla, se quita su espacio.
+let tablero, tarea = 0, tecla = null;
+const carga = (document.fonts?.load('600 40px Lexend') ?? Promise.resolve()).catch(() => {})
+  .then(() => import('./tablero3d.js')).then((m) => { tablero = new m.Tablero(); tablero.sonar = Son.sonar; }).catch(() => { tablero = null; });
+function escena(f) {
+  const n = tarea, lugar = app.querySelector('.lienzo');
+  carga.then(() => {
+    if (n !== tarea || !lugar) return;
+    if (tablero) f(tablero, lugar); else lugar.style.display = 'none';
+  });
+}
+const pausa = (ms) => new Promise((f) => setTimeout(f, ms));
+
+// Cambia de pantalla. Lo que quedó esperando en la anterior se cancela.
+function pantalla(html) {
+  tarea++; tecla = null; callar(); cerrar(); app.innerHTML = html;
+  traer([...app.querySelectorAll('.ops:not(.piezas) button')].map((b) => b.textContent));
+  // Los ejercicios ocupan justo la pantalla: nada se mueve al responder.
+  document.body.classList.toggle('fija', html.startsWith('<section class="quiz')); scrollTo(0, 0); app.focus({ preventScroll: true });
+}
+
+const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const elige = (a, n) => mezclar(a).slice(0, n);
+const marcas = (s) => s.replace(/\[/g, '<mark>').replace(/\]/g, '</mark>');
+const conHueco = (s, toca) => (toca ? palabras(marcas(s)) : marcas(s)).replace('___', '<span class="hueco" role="img" aria-label="espacio en blanco">&nbsp;</span>');
+const claves = (s) => [...s.matchAll(/\[(.+?)\]/g)].map((m) => m[1]).join(' … ');
+const llena = (q) => (q.texto || q.frase).replace(/[[\]]/g, '').replace('___', q.buena);
+const sinResolver = (q) => (q.texto || q.frase).replace(/[[\]]/g, '').replace('___', 'blank');
+const color = (q) => (q.tipo ? `p-${q.tipo}` : 'p-x');
+// Palabras junto al hueco, para los bloques del puente.
+function vecinos(q) {
+  const [a, b] = q.frase.split('___'), corta = (s, fin) => {
+    const w = s.replace(/[.,?!"]/g, '').trim().split(' ').filter(Boolean); let r = '';
+    while (w.length) { const x = fin ? w.pop() : w.shift(); const n = fin ? `${x} ${r}`.trim() : `${r} ${x}`.trim(); if (r && n.length > 18) break; r = n; }
+    return r;
+  };
+  const ma = [...a.matchAll(/\[(.+?)\]/g)].pop(), mb = b.match(/\[(.+?)\]/);
+  return [corta(ma ? ma[1] : a.replace(/.*[.?!]"? /, ''), true), corta(mb ? mb[1] : b, false)];
+}
+const ESC = (q) => (t, lugar) => (q.tipo ? t.pregunta(lugar, q.tipo) : t.puente(lugar, ...vecinos(q), q.buena));
+const mueve = (q, [w, t], ok, confeti) => (q.tipo ? tablero?.respuesta(t, ok, confeti) : tablero?.poner(w, ok, confeti));
+
+const puntosDe = (h, que) => `<span class="puntos" role="img" aria-label="${h.filter(Boolean).length} de ${h.length} ${que}">${h.map((x) => `<i${x ? ' class="ya"' : ''}></i>`).join('')}</span>`;
+const puntos = (id) => puntosDe(P.pasosHechos(prog, id), 'niveles');
+const hueco3 = (t) => (t ? icono(t, `role="img" aria-label="${TIPO[t]}"`) : '<svg class="f" viewBox="0 0 100 100" role="img" aria-label="espacio"><rect x="8" y="8" width="84" height="84" rx="20" fill="var(--x)"/></svg>');
+const fichas = ([m, , t]) => `<div class="fichas" lang="en">${m.split(/( ?_ ?)/).filter(Boolean).map((x) => (x.includes('_') ? `<span class="fh">${hueco3(t)}</span>` : `<span>${x}</span>`)).join('')}</div>`;
+const patron = ([m, w, t]) => `<div class="patron">${fichas([m, w, t])}<p>${m.includes('_') ? `<span lang="en">${m.replace('_', `<b class="c-${t || 'x'}">${w}</b>`)}</span>` : w}</p></div>`;
+const cabeza = (i, n, volver, res = [], extra = '') => `<div class="cab"><div class="avance" role="img" aria-label="${i + 1} de ${n}">${Array.from({ length: n }, (_, k) => `<i class="${k < i ? (res[k] === 0.5 ? 'med' : res[k] || res[k] === undefined ? 'si' : 'no') : k === i ? 'ya' : ''}"></i>`).join('')}</div>${extra}<a class="salir" href="${volver}" aria-label="Salir"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>`;
+const avanceNivel = (n) => { const l = deNivel(n), h = l.flatMap((x) => P.pasosHechos(prog, x.id)); return h.filter(Boolean).length / h.length; };
+const siguiente = () => {
+  const i = Math.max(0, temas.findIndex((x) => x.nivel === (prog.sugerido || 'A1'))), orden = [...temas.slice(i), ...temas.slice(0, i)];
+  return orden.find((x) => P.pasosHechos(prog, x.id).includes(false)) ;
+};
+const volverA = (x) => `#nivel-${x.nivel.toLowerCase()}`;
+
+// Reserva el alto de la oración con la opción que más ocupa, para que nada se corra al responder.
+function reserva(q) {
+  const h = app.querySelector('.hueco'), f = app.querySelector('.frase'); if (!h) return;
+  const antes = h.innerHTML, clase = h.className;
+  const ya = f.classList.contains('verpista'); f.classList.add('verpista');
+  const vacio = f.scrollHeight; h.className = 'hueco lleno';
+  const alto = Math.max(vacio, ...q.opciones.map(([w]) => { h.textContent = w; return f.scrollHeight; })); h.innerHTML = antes; h.className = clase; if (!ya) f.classList.remove('verpista');
+  f.style.height = `${Math.max(alto, f.offsetHeight)}px`;
+}
+
+/* ---------- Pantallas ---------- */
+function inicio() {
+  const sig = siguiente(), pend = P.pendientes(prog).length, empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
+  pantalla(`
+  <section class="portada">
+    <div class="lienzo"></div>
+    <div class="texto">
+      <h1>Gramática del TOEIC por patrones</h1>
+      <p>De A1 a C1. Cada frase es nueva.</p>
+      <div class="fila">
+        <a class="b" href="${sig ? `#leccion-${sig.id}` : '#simulacro'}">${empezo ? 'Seguir' : 'Empezar'}</a>
+        ${pend ? `<a class="b claro" href="#repaso">Repasar ${pend}</a>` : prog.sesiones.nivel ? '' : '<a class="b claro" href="#nivel">¿Cuál es mi nivel?</a>'}
+      </div>
+    </div>
+  </section>
+  <section id="niveles">
+    <h2>Elige tu nivel</h2>
+    <div class="cartas cinco">
+      ${niveles.map((n) => `<a class="carta n${n.id}" href="#nivel-${n.id.toLowerCase()}"><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>TOEIC ${n.puntos}+</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
+      <a class="carta sim" href="#simulacro"><b class="letra">30</b><div><h3>Simulacro</h3><span>Parte 5 con reloj</span></div></a>
+    </div>
+  </section>
+  <section class="suave atlas" id="atlas"></section>`);
+  escena((t, lugar) => t.portada(lugar));
+  atlas(app.querySelector('#atlas'), frase(prog.sugerido || 'A2'), '');
+}
+
+// Atlas: una frase completa con sus piezas marcadas, como una lámina.
+function atlas(s, f, filtro) {
+  s.innerHTML = `<h2>Atlas</h2>
+    <p class="lamina" lang="en">${oir}${f.map(([w, t, c], j) => junto((t ? `<button class="w ${!filtro || filtro === t ? `p p-${t}` : 'p'}">${w}</button>` : palabras(w)) + c + (j === f.length - 1 ? '.' : ''))).join(' ')}</p>
+    <div class="fila">${TS.map((t) => `<button class="filtro" data-t="${t}" aria-pressed="${filtro === t}">${icono(t)}<span><b lang="en">${TIPO[t]}</b>${PISTA[t]}</span></button>`).join('')}</div>
+    <button class="b" id="otra-frase">Otra frase</button>`;
+  s.querySelectorAll('.filtro').forEach((b) => { b.onclick = () => { atlas(s, f, filtro === b.dataset.t ? '' : b.dataset.t); s.querySelector(`[data-t=${b.dataset.t}]`).focus({ preventScroll: true }); }; });
+  s.querySelector('#otra-frase').onclick = () => { atlas(s, frase(niveles[Math.floor(Math.random() * 5)].id), filtro); s.querySelector('#otra-frase').focus({ preventScroll: true }); };
+  activar(s, () => dicha(f));
+}
+
+function nivel(n) {
+  const ex = prog.sesiones[`examen-${n.id.toLowerCase()}`]?.at(-1);
+  pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>TOEIC ${n.puntos}+</p></div></section>
+  <section><div class="cartas">
+    <a class="carta piezas-c" href="#piezas-${n.id.toLowerCase()}"><span class="cuatro">${TS.map((t) => icono(t)).join('')}</span><h3>Piezas de la oración</h3>${puntosDe(P.etapasHechas(prog, n.id), 'etapas')}</a>
+    ${deNivel(n.id).map((x) => `<a class="carta n${n.id}" href="#leccion-${x.id}"><span class="gran" lang="en" aria-hidden="true">${x.clave}</span><h3>${x.nombre}</h3>${puntos(x.id)}</a>`).join('')}
+    <a class="carta sim" href="#examen-${n.id.toLowerCase()}"><h3>Examen ${n.id}</h3><span>${ex ? `${ex[1]} de ${ex[2]}` : '10 preguntas'}</span></a>
+  </div></section>`);
+}
+
+const total = () => { const h = temas.flatMap((x) => P.pasosHechos(prog, x.id)); return h.filter(Boolean).length / h.length; };
+// Una semana por fila. El color es siempre el del nivel, el mismo en toda la página.
+function plan() {
+  const sem = []; for (let i = 0; i < temas.length; i += 4) sem.push(temas.slice(i, i + 4));
+  const sig = siguiente(), casa = (href, n, nombre, pie, hecho) => `<a class="casa ${n}${hecho ? ' hecha' : ''}" href="#${href}"><b>${nombre}</b>${pie}</a>`;
+  const semana = (i, casas, hoy) => `<li class="${hoy ? 'hoy' : ''}"><div class="num"><b>${i}</b><span>${hoy ? 'Esta semana' : 'Semana'}</span></div><div class="casas">${casas}</div></li>`;
+  pantalla(`<section class="ancho"><h1>Tu plan de ${sem.length + 1} semanas</h1>
+    <p>4 lecciones por semana y 5 minutos de repaso al día.</p>
+    <div class="camino" role="img" aria-label="Avance por nivel">${niveles.map((n) => `<span style="flex:${deNivel(n.id).length}"><i class="n${n.id}" style="width:${avanceNivel(n.id) * 100}%"></i><b>${n.id}</b></span>`).join('')}</div>
+    <ol class="semanas">${sem.map((l, i) => semana(i + 1,
+    l.map((x) => {
+      const suyas = deNivel(x.nivel), n = x.nivel, h = n.toLowerCase();
+      return (x === suyas[0] ? casa(`piezas-${h}`, `borde b${n}`, `Piezas ${n}`, puntosDe(P.etapasHechas(prog, n), 'etapas'), P.etapasHechas(prog, n).every(Boolean)) : '')
+        + casa(`leccion-${x.id}`, `n${n}`, x.nombre, puntos(x.id), P.dominada(prog, x.id))
+        + (x === suyas.at(-1) ? casa(`examen-${h}`, `borde b${n}`, `Examen ${n}`, '<span>10 preguntas</span>', P.aprobada(prog, `examen-${h}`)) : '');
+    }).join(''), l.includes(sig))).join('')}
+      ${semana(sem.length + 1, casa('simulacro', 'sim', 'Simulacros', '<span>30 preguntas con reloj</span>') + casa('repaso', 'sim', 'Repaso', '<span>Lo que más te cuesta</span>'), !sig)}</ol></section>`);
+}
+
+function patrones() {
+  pantalla(`<section class="ancho"><h1>Patrones</h1>${niveles.map((n) => `<details${n.id === (prog.sugerido || 'A1') ? ' open' : ''}><summary><span class="chip n${n.id}">${n.id}</span>${n.nombre}</summary>${deNivel(n.id).map((x) => `<h3>${x.nombre}</h3><div class="rejilla">${x.patrones.map(patron).join('')}</div>`).join('')}</details>`).join('')}</section>`);
+}
+
+function progreso(aviso = '') {
+  const pend = P.pendientes(prog).length, sig = siguiente(), pct = Math.round(total() * 100), listas = temas.filter((x) => P.dominada(prog, x.id)).length;
+  const flojas = Object.entries(prog.temas).filter(([, [ok, n]]) => n && ok / n < P.META).sort(([, a], [, b]) => a[0] / a[1] - b[0] / b[1]).slice(0, 3);
+  const par = (id, a, b, segundo) => `<div class="par" id="${id}"><button aria-pressed="${!segundo}">${a}</button><button aria-pressed="${segundo}">${b}</button></div>`;
+  pantalla(`<section class="ancho avances"><h1>Progreso</h1>
+    <div class="resumen"><div class="aro" style="--pct:${pct}" role="img" aria-label="${pct} por ciento del curso"><b>${pct}<small>%</small></b></div>
+      <div><p class="gordo">${listas} de ${temas.length} lecciones dominadas</p>
+      <a class="b" href="#${pend ? 'repaso' : sig ? `leccion-${sig.id}` : 'simulacro'}">${pend ? `Repasar ${pend}` : pct ? 'Seguir' : 'Empezar'}</a></div></div>
+    ${flojas.length ? `<h2>Para reforzar</h2><div class="casas">${flojas.map(([id]) => `<a class="casa n${tema[id].nivel}" href="#leccion-${id}"><b>${tema[id].nombre}</b>${puntos(id)}</a>`).join('')}</div>` : ''}
+    <h2>Ajustes</h2>
+    <div class="ajuste"><span>Voz</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
+    <div class="ajuste"><span>Hora</span>${par('horas', '3:00 p.m.', '15:00', en24())}</div>
+    <div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
+    <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`);
+  const dice = (t) => { app.querySelector('#aviso').textContent = t; };
+  const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
+  elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); decirPalabra('thank you'); });
+  app.querySelector('#copiar').onclick = async () => {
+    const c = P.exportar(prog);
+    try { await navigator.clipboard.writeText(c); dice('Copiado. Pégalo en tu otro dispositivo.'); } catch { pegar(c); }
+  };
+  // Pide el código. Si el navegador no deja copiar, lo muestra para copiarlo a mano.
+  const pegar = (c = '') => {
+    app.querySelector('#tengo').parentElement.innerHTML = `<form class="escribe"><input id="codigo" aria-label="Progreso copiado" placeholder="Pégalo aquí" autocomplete="off" spellcheck="false"><button class="b">Usar</button></form><span id="aviso" role="status">${c ? 'Cópialo desde aquí.' : ''}</span>`;
+    const e = app.querySelector('#codigo'); e.value = c; e.focus(); e.select();
+    e.form.onsubmit = (ev) => { ev.preventDefault(); const p = P.importar(e.value, IDS); if (!p) { dice('Ese código no es válido.'); return; } prog = p; guardar(); progreso('Progreso cargado.'); };
+  };
+  app.querySelector('#tengo').onclick = () => pegar();
+}
+
+// Niveles de cada lección, del más fácil al examen final.
+const NIVELES = (x) => [['Entiende', 'El porqué, una idea a la vez'], ['Identifica', x.tipado ? 'De una palabra a toda la oración' : x.lectura ? 'Toca dónde está el dato' : 'Toca la pista'], ['Elige', 'Cuatro opciones'], x.lectura ? ['Contra reloj', 'Un solo intento'] : ['Corrige', 'Toca el error y arréglalo'], ['Escribe', 'Combina lo aprendido y escribe la palabra'], ['Examen final', '10 preguntas, sin ayuda']];
+const abrir = [
+  (x) => mira(x),
+  (x) => (x.tipado ? ronda(leccionR(x, 1), (i, ...a) => piezas([0, 1, 1, 2, 3][i] ?? 1, x.nivel, i, ...a, x.tipado)) : buscaPista(x)),
+  (x) => practicar(x.id, Array(5).fill(x.id)),
+  (x) => (x.lectura ? practicar(x.id, Array(5).fill(x.id), { unico: true, reloj: true, alFinal: (ok, res) => leccionR(x, 3).fin(ok, [], res) }) : ronda(leccionR(x, 3), (i, ...a) => corrige(nueva(x.id), i, ...a))),
+  (x) => escribeTodo(x),
+  (x) => examen(x),
+];
+const seguir = (x, k) => (k < 6 ? [`Nivel ${k + 1}: ${NIVELES(x)[k][0]}`, () => abrir[k](x)] : null);
+
+function listaNiveles(l, h, bloqueado) {
+  const ahora = h.indexOf(false);
+  return `<ol class="etapas">${l.map(([a, b], i) => `<li><button class="${i === ahora ? 'sigue' : ''}" ${bloqueado(i) ? 'disabled' : ''}><b class="num">${i + 1}</b><span><b>${a}</b>${b}</span><i>${h[i] ? 'Listo' : bloqueado(i) ? 'Pasa el anterior' : ''}</i></button></li>`).join('')}</ol>`;
+}
+
+function leccion(x) {
+  const h = P.pasosHechos(prog, x.id);
+  pantalla(`<section class="ancho unidad">
+    <div><a class="chip n${x.nivel}" href="${volverA(x)}">${x.nivel}</a><h1>${x.nombre}</h1></div>
+    <div class="grande">${patron(x.patrones[0])}</div>
+    ${listaNiveles(NIVELES(x), h, (i) => i > 0 && i < 5 && !h[i] && !h[i - 1])}
+    ${P.dominada(prog, x.id) ? '<p><b>Lección dominada</b></p>' : ''}
+  </section>`);
+  app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => abrir[i](x); });
+}
+
+const texto = (q, toca, suena = toca) => (q.texto ? `<div class="hoja" lang="en">${suena ? oir : ''}${toca ? palabras(marcas(q.texto)) : marcas(q.texto)}</div>` : '');
+// Lleva la parte marcada a la vista dentro de la hoja, sin mover la página.
+const centra = (hoja) => { const m = hoja.querySelector('mark, .es'); if (m) hoja.scrollTo({ top: m.offsetTop - hoja.clientHeight / 3, behavior: 'smooth' }); };
+
+// Zona fija de abajo. El porqué sale siempre, también al acertar: pudo ser suerte.
+// El mensaje a la izquierda y el botón siempre en el mismo sitio.
+let seguidas = 0;
+function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue }) {
+  const r = app.querySelector('.resp');
+  if (sigue) { seguidas = ok ? seguidas + 1 : medio ? seguidas : 0; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas</span>`; }
+  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${detalle}</p>` : ''}${porque ? `<p>${porque}</p>` : ''}</div>${sigue ? `<button class="b" id="sig">${boton}</button>` : ''}`;
+  if (sigue) { const s = r.querySelector('#sig'); s.onclick = sigue; s.focus({ preventScroll: true }); }
+}
+// Nivel 1: la idea, un porqué por patrón y dos oraciones de ejemplo.
+function mira(x, i = 0, q = null) {
+  const [idea, cuidado, motivos] = porque[x.id], np = x.patrones.length, total = np + 3, ult = i === total - 1, ej = i > np;
+  if (ej && !q) q = nueva(x.id);
+  const pt = x.patrones[i - 1];
+  pantalla(`<section class="quiz">${cabeza(i, total, `#leccion-${x.id}`)}
+    ${ej && q.texto ? texto(q, true, true) : '<div class="lienzo"></div>'}
+    ${i === 0 ? `<div class="idea"><h1>${idea}</h1><p><b>Cuidado:</b> ${cuidado}</p></div>`
+      : !ej ? `<div class="idea">${fichas(pt)}<h1>${motivos[i - 1]}</h1></div>`
+        : `<p class="frase centro ${q.texto ? '' : 'verpista'}" lang="en">${q.texto ? palabras(q.frase) : oir + conHueco(q.frase, true)}</p><div class="pie" aria-live="polite"></div>`}
+    <div class="fila centro botones">${i ? '<button class="b claro" id="ant">Anterior</button>' : ''}<button class="b" id="sig">${ult ? 'Nivel 2: Identifica' : 'Siguiente'}</button></div>
+  </section>`);
+  if (ult) { P.paso(prog, x.id, 0, 1); guardar(); }
+  const ant = app.querySelector('#ant'); if (ant) ant.onclick = () => mira(x, i - 1);
+  app.querySelector('#sig').onclick = () => (ult ? abrir[1](x) : mira(x, i + 1));
+  const n = tarea, vivo = () => n === tarea;
+  if (!ej) {
+    const [m, w, t] = pt || x.patrones[0], [a, b] = m.includes('_') ? m.split('_') : [m, ''], limpio = (s) => s.replace(/[.,?;]|\(.*?\)/g, '').trim();
+    escena((tb, lugar) => { if (t) tb.pregunta(lugar, t); else tb.puente(lugar, limpio(a), limpio(b), w); });
+    if (i) carga.then(async () => { await pausa(900); if (vivo()) mueve({ tipo: t }, [w, t], true); });
+    return;
+  }
+  reserva(q);
+  const leer = activar(app, () => llena(q)), h = app.querySelector('.hueco'), p = app.querySelector('.pie');
+  if (q.texto) {
+    (async () => {
+      await pausa(1200); if (!vivo()) return;
+      app.querySelector('.hoja').classList.add('verpista'); Son.sonar('toc'); centra(app.querySelector('.hoja'));
+      await pausa(700); if (!vivo()) return;
+      Son.sonar('bien'); p.innerHTML = `<b class="p p-x" lang="en">${q.buena}</b><span>${q.porque}</span>`;
+    })();
+    return;
+  }
+  escena(ESC(q));
+  carga.then(async () => {
+    await pausa(1100); if (!vivo()) return;
+    if (!ult) { // el primer ejemplo prueba antes una opción que no cabe
+      const otra = q.opciones[1]; h.innerHTML = `<s>${otra[0]}</s>`;
+      await Promise.all([mueve(q, otra, false), pausa(1200)]); if (!vivo()) return;
+    }
+    await Promise.all([mueve(q, q.opciones[0], true), pausa(700)]); if (!vivo()) return;
+    pon(q);
+    p.innerHTML = `${q.tipo ? tipo(q.tipo) : ''}<span>${q.porque}</span>`;
+    await pausa(600); if (vivo() && Son.encendido()) leer();
+  });
+}
+// Escribe la respuesta correcta en el espacio de la oración.
+function pon(q, toca = true) {
+  const h = app.querySelector('.hueco'); if (!h) return;
+  h.removeAttribute('role'); h.removeAttribute('aria-label');
+  h.innerHTML = toca ? palabras(q.buena) : q.buena; h.className = `hueco lleno ${color(q)}`;
+}
+
+// Corre una ronda: lo fallado agrega otra pregunta al final (menos en un examen).
+// r = { volver, total, unico, fin(puntos, conf, detalle) }; pinta dibuja cada pregunta.
+function ronda(r, pinta) {
+  const base = r.total || 5, res = [], conf = [], detalle = []; let total = base;
+  const sig = () => {
+    const i = res.length;
+    if (i === total) return r.fin(res.slice(0, base).reduce((a, b) => a + b, 0), conf, detalle);
+    // m = { titulo, detalle, porque, conf: [[buena, dicha]], q, dicho, clase }
+    pinta(i, total, res, r.volver, (valor, m) => {
+      if (res.length > i) return;
+      valor = +valor; res.push(valor); if (!valor && !r.unico && total < base + 3) total++;
+      for (const [b, d] of m.conf || []) { P.confundir(prog, b, d); conf.push([b, d]); }
+      if (m.q) { detalle.push({ q: m.q, ok: valor === 1, dicho: m.dicho, clase: m.clase }); P.responder(prog, m.q.tema, valor > 0); }
+      guardar();
+      responde({ ok: valor === 1, medio: valor === 0.5, titulo: m.titulo || 'Correcto', detalle: m.detalle, porque: m.porque, sigue: sig });
+    });
+  };
+  sig();
+}
+// Fin de los niveles 2, 4 y 5 de una lección (k = 1, 3, 4).
+const leccionR = (x, k) => ({
+  volver: `#leccion-${x.id}`,
+  fin(ok, conf, res) {
+    P.paso(prog, x.id, k === 1 ? 1 : k - 1, ok); guardar();
+    cierre({ x, ok, n: 5, conf, res, titulo: ok / 5 >= P.META ? `Nivel ${k + 1} listo` : '', otra: () => abrir[k](x), sig: ok / 5 >= P.META && seguir(x, k + 1) });
+  },
+});
+
+/* ---------- Niveles 4 y 5 y examen final ---------- */
+// Corrige: la oración trae una palabra equivocada. Se toca y se cambia.
+function corrige(q, i, total, res, volver, fin, serio) {
+  const mala = mezclar(q.opciones.slice(1))[0], ops = mezclar(q.opciones.filter((o) => o !== mala));
+  const trozos = q.frase.split(/(\[.+?\]|___)/).filter(Boolean).flatMap((s) => (s === '___' ? [['error', mala[0]]] : s[0] === '[' ? [['marca', s.slice(1, -1)]] : s.split(/(\s+)/).filter(Boolean).map((y) => ['no', y])));
+  const pieza = ([k, s]) => { if (k === 'marca') return `<mark>${serio ? s : palabras(s)}</mark>`; const m = s.match(/^([^\wÀ-ÿ$]*)(.*?)([.,?!;:"]*)$/s); return m[2] ? `${m[1]}<span class="nb"><button class="toca" data-k="${k}">${m[2]}</button>${m[3]}</span>` : s; };
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, serio ? '' : traducir)}
+    <div class="lienzo"></div>
+    <h1 class="pide">Lo amarillo está bien. Toca el error.</h1>
+    <p class="frase centro verpista" lang="en">${serio ? '' : oir}${trozos.map(pieza).join('')}</p>
+    <div class="ops tres ${ops.some(([w]) => w.length > 11) ? 'una' : ''} espera" lang="en">${ops.map(([w]) => `<button disabled>${w}</button>`).join('')}</div>
+    <div class="resp" aria-live="polite"></div></section>`);
+  let listo = false;
+  if (!serio) activar(app, () => (listo ? llena(q) : q.frase.replace(/[[\]]/g, '').replace('___', mala[0])));
+  const tocas = [...app.querySelectorAll('.toca')], err = app.querySelector('[data-k=error]'), f = app.querySelector('.frase');
+  err.className = 'toca p'; // reserva el alto con la opción que más ocupa
+  const alto = Math.max(...q.opciones.map(([w]) => { err.textContent = w; return f.scrollHeight; })); err.className = 'toca'; err.textContent = mala[0]; f.style.height = `${Math.max(alto, f.scrollHeight) + 4}px`;
+  const bot = [...app.querySelectorAll('.ops button')], zona = app.querySelector('.ops');
+  escena((t, lugar) => (q.tipo ? t.pregunta(lugar, q.tipo) : t.puente(lugar, ...vecinos(q), q.buena)));
+  const cierra = (valor, m) => {
+    listo = true; bot.forEach((b, j) => { b.disabled = true; if (ops[j][0] === q.buena) b.classList.add('bien'); }); zona.classList.remove('espera');
+    err.className = `toca p ${color(q)}`; err.textContent = q.buena;
+    fin(valor, { ...m, porque: q.porque, q, clase: 'corrige' });
+    carga.then(() => mueve(q, q.opciones[0], true, valor === 1));
+  };
+  tocas.forEach((b) => { b.onclick = () => {
+    tocas.forEach((y) => { y.disabled = true; });
+    if (b !== err) { b.classList.add('nope'); cierra(0, { titulo: `El error era <span lang="en">${mala[0]}</span>`, dicho: [b.textContent] }); return; }
+    err.classList.add('error'); Son.sonar('toc'); app.querySelector('.pide').textContent = 'Ese es. Ahora elige la correcta.';
+    zona.classList.remove('espera'); bot.forEach((y) => { y.disabled = false; });
+  }; });
+  const elegir = (j) => {
+    if (listo || !bot[j] || bot[j].disabled) return;
+    const o = ops[j], ok = o[0] === q.buena; if (!ok) bot[j].classList.add('falla');
+    cierra(ok ? 1 : 0.5, { titulo: ok ? '' : 'Medio punto', detalle: ok ? '' : `Encontraste el error, pero va <b lang="en">${q.buena}</b>.`, dicho: o, conf: !ok && q.tipo && o[1] && o[1] !== q.tipo ? [[q.tipo, o[1]]] : [] });
+  };
+  bot.forEach((b, j) => { b.onclick = () => elegir(j); }); tecla = elegir;
+}
+
+const existe = (w) => estaTal(w) || (!!significado(w) && !/([sxz]|sh|ch)s$|[^aeiou]ys$/.test(w));
+const FORMA = '<form class="escribe" autocomplete="off"><input type="text" lang="en" aria-label="Escribe en inglés" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" maxlength="40"><button class="b">Revisar</button></form>';
+// La palabra correcta con las letras falladas en negro y lo que se escribió.
+const letras = (l, c) => l.map(([y, mal]) => (mal ? `<b>${y}</b>` : y)).join('').replace(/^/, `<span class="${c}" lang="en">`) + '</span>';
+function calificar(c, buena, otraForma) {
+  if (c.valor === 1) return {};
+  if (c.valor === 0.5) return { titulo: 'Medio punto', detalle: `${letras(c.correcta, 'letras')}<small>Escribiste ${letras(c.tuya, 'tuya')}</small>` };
+  return { titulo: `Es <span lang="en">${buena}</span>`, detalle: otraForma ? 'Esa palabra existe, pero aquí va otra forma.' : c.cerca ? letras(c.correcta, 'letras') : '' };
+}
+const AUX = /^(has|have|had|will|would|be|been|is|are|was|were|to|that|the|a|an|of)$/i;
+function pistaEscrita(q) {
+  const w = q.buena.split(' '), fuertes = w.filter((y) => !AUX.test(y)), s = (fuertes.length ? fuertes : w).map((y) => significado(y)?.es.split(';')[0]).filter(Boolean).join(' + ');
+  return `<span lang="en">${w.map((y) => `${y[0]}…`).join(' ')}</span> ${s}`;
+}
+// Escribe: se completa la oración con la palabra escrita.
+function escribe(q, i, total, res, volver, fin, serio) {
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res)}
+    <p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>
+    <p class="da">${pistaEscrita(q)}</p>
+    ${FORMA}
+    <div class="resp" aria-live="polite"></div>
+    <div class="lienzo"></div></section>`);
+  reserva(q);
+  let listo = false; if (!serio) activar(app, () => (listo ? llena(q) : sinResolver(q)));
+  escena(ESC(q));
+  const f = app.querySelector('form'), e = f.querySelector('input'); e.focus({ preventScroll: true });
+  f.onsubmit = (ev) => {
+    ev.preventDefault(); if (listo || !e.value.trim()) return;
+    const malas = q.opciones.slice(1).map((o) => o[0].toLowerCase()), otra = (w) => malas.includes(w) || w.split(' ').every(existe);
+    const c = compara(e.value, q.buena, otra), dicho = e.value.trim().replace(/[<>&]/g, '');
+    listo = true; e.disabled = f.querySelector('button').disabled = true; app.querySelector('.frase').classList.add('verpista'); pon(q, !serio);
+    fin(c.valor, { ...calificar(c, q.buena, c.valor === 0 && c.cerca), porque: q.porque, q, dicho: [dicho], clase: 'escribe' });
+    carga.then(() => mueve(q, q.opciones[0], true, c.valor > 0));
+  };
+}
+// Mal escrita: una palabra de la oración tiene un error de letras.
+function malEscrita(x, i, total, res, volver, fin) {
+  let f, j, mal;
+  for (let k = 0; k < 30 && !mal; k++) { f = frase(x.nivel); const l = mezclar(f.map((w, y) => y).filter((y) => y && f[y][0].length > 4)); for (j of l) { mal = estropea(f[j][0], existe); if (mal) break; } }
+  const buena = f[j][0];
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
+    <h1 class="pide">Una palabra está mal escrita. Tócala.</h1>
+    <p class="frase centro" lang="en">${oir}${f.map(([w, , c], y) => junto(`<button class="toca" data-j="${y}">${y === j ? mal : w}</button>${c}${y === f.length - 1 ? '.' : ''}`)).join(' ')}</p>
+    ${FORMA.replace('class="escribe"', 'class="escribe espera"')}
+    <div class="resp" aria-live="polite"></div>
+    <div class="lienzo"></div></section>`);
+  activar(app, () => dicha(f)); escena((t, lugar) => t.identificar(lugar, null));
+  const fo = app.querySelector('form'), e = fo.querySelector('input'), bot = [...app.querySelectorAll('.toca')], b0 = bot[j]; let listo = false;
+  e.disabled = true;
+  const cierra = (v, m) => { listo = true; e.disabled = fo.querySelector('button').disabled = true; b0.className = 'toca p p-x'; b0.textContent = buena; Son.sonar(v ? 'bien' : 'mal'); fin(v, m); };
+  bot.forEach((b) => { b.onclick = () => {
+    bot.forEach((y) => { y.disabled = true; });
+    if (b !== b0) { b.classList.add('nope'); cierra(0, { titulo: `Era <span lang="en">${mal}</span>`, detalle: letras(compara(mal, buena).correcta, 'letras') }); return; }
+    b0.classList.add('error'); app.querySelector('.pide').textContent = 'Esa es. Escríbela bien.';
+    fo.classList.remove('espera'); e.disabled = false; e.focus({ preventScroll: true });
+  }; });
+  fo.onsubmit = (ev) => { ev.preventDefault(); if (listo || !e.value.trim()) return; const c = compara(e.value, buena); if (c.valor < 1) c.valor = 0.5; cierra(c.valor, calificar(c, buena)); };
+}
+
+// Lecciones anteriores del mismo nivel, para combinar.
+const previas = (x) => { const l = deNivel(x.nivel).filter((y) => !y.lectura); return l.slice(0, x.lectura ? undefined : l.indexOf(x)); };
+const mezcla = (x) => { const l = previas(x); return l.length ? elige(l, 1)[0].id : x.id; };
+// Preguntas cuya respuesta se puede escribir: hasta tres palabras.
+function escribible(id) { let q; for (let k = 0; k < 20; k++) { q = nueva(id); if (/^[a-z'’ -]+$/i.test(q.buena) && q.buena.split(' ').length < 4) break; } return q; }
+function escribeTodo(x) {
+  ronda(leccionR(x, 4), (i, ...a) => (i % 5 === 2 ? malEscrita(x, i, ...a) : escribe(escribible(i % 5 === 1 || i % 5 === 4 || x.lectura ? mezcla(x) : x.id), i, ...a)));
+}
+
+// Una pregunta de opciones a un solo intento, para el examen final.
+function opcion(q, i, total, res, volver, fin) {
+  const ops = mezclar(q.opciones);
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res)}
+    ${q.texto ? texto(q) : '<div class="lienzo"></div>'}
+    <p class="frase" lang="en">${q.texto ? q.frase : conHueco(q.frase)}</p>
+    <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button>${w}</button>`).join('')}</div>
+    <div class="resp" aria-live="polite"></div></section>`);
+  reserva(q); if (!q.texto) escena(ESC(q));
+  const bot = [...app.querySelectorAll('.ops button')];
+  tecla = (k) => {
+    if (!bot[k] || bot[k].disabled) return;
+    const o = ops[k], ok = o[0] === q.buena, z = app.querySelector(q.texto ? '.hoja' : '.frase');
+    bot.forEach((b, j) => { b.disabled = true; if (ops[j][0] === q.buena) b.classList.add('bien'); else if (j === k) b.classList.add('falla'); });
+    z.classList.add('verpista'); if (q.texto) { centra(z); Son.sonar(ok ? 'bien' : 'mal'); } else pon(q, false);
+    fin(ok, { titulo: ok ? '' : `Es <span lang="en">${q.buena}</span>`, porque: q.porque, q, dicho: o, clase: 'elige', conf: !ok && q.tipo && o[1] && o[1] !== q.tipo ? [[q.tipo, o[1]]] : [] });
+    if (!q.texto) carga.then(async () => { await mueve(q, o, ok); if (!ok) await mueve(q, q.opciones[0], true, false); });
+  };
+  bot.forEach((b, k) => { b.onclick = () => tecla?.(k); });
+}
+
+// Nivel 6: diez preguntas de todo lo anterior. Al final dice qué repasar.
+function examen(x) {
+  const m = () => mezcla(x), propio = x.id;
+  const plan = x.lectura ? [[opcion, propio], [opcion, propio], [corrige, m()], [opcion, m()], [opcion, propio], [escribe, m()], [corrige, m()], [opcion, propio], [escribe, m()], [opcion, propio]]
+    : [[opcion, propio], [opcion, propio], [corrige, propio], [opcion, m()], [escribe, propio], [corrige, propio], [opcion, propio], [corrige, m()], [escribe, propio], [corrige, propio]];
+  ronda({
+    volver: `#leccion-${x.id}`, total: 10, unico: true,
+    fin(ok, conf, res) {
+      P.paso(prog, x.id, 4, ok); guardar();
+      const pasa = ok / 10 >= P.META, prox = temas[temas.indexOf(x) + 1];
+      cierre({ x, ok, n: 10, conf, res, recomienda: recomendar(x, ok, conf, res), titulo: pasa ? 'Lección dominada' : 'Todavía no', otra: () => examen(x),
+        sig: pasa && (prox ? ['Próxima lección', () => { location.hash = `leccion-${prox.id}`; }] : ['Simulacro', () => { location.hash = 'simulacro'; }]) });
+    },
+  }, (i, ...a) => { const [f, id] = plan[i]; f(f === escribe ? escribible(id) : nueva(id), i, ...a, true); });
+}
+// De lo fallado a la parte exacta que conviene repasar, de más a menos urgente.
+function recomendar(x, ok, conf, res) {
+  const mal = res.filter((r) => !r.ok), mios = mal.filter((r) => r.q.tema === x.id), l = [], N = NIVELES(x);
+  const nivel = (k, por) => l.push([`Nivel ${k + 1}: ${N[k][0]}`, por, () => abrir[k](x)]), fallos = (c) => mios.filter((r) => r.clase === c).length, cuantos = (n) => (n === 1 ? '1 fallo' : `${n} fallos`);
+  if (mios.length >= res.filter((r) => r.q.tema === x.id).length / 2) nivel(0, 'Conviene ver otra vez el porqué');
+  if (conf.length) nivel(1, 'Confundiste el tipo de palabra');
+  if (fallos('elige')) nivel(2, `${cuantos(fallos('elige'))} al elegir`);
+  if (fallos('corrige')) nivel(3, `${cuantos(fallos('corrige'))} al corregir`);
+  if (fallos('escribe')) nivel(4, `${cuantos(fallos('escribe'))} al escribir`);
+  for (const id of new Set(mal.map((r) => r.q.tema).filter((t) => t !== x.id))) l.push([tema[id].nombre, `Otra lección de ${tema[id].nivel}`, () => { location.hash = `leccion-${id}`; }]);
+  const n = niveles.findIndex((v) => v.id === x.nivel);
+  if (ok < 4 && n) l.push([`Volver a ${niveles[n - 1].id}`, 'Este nivel todavía se siente difícil', () => { location.hash = `nivel-${niveles[n - 1].id.toLowerCase()}`; }]);
+  return l.slice(0, 5);
+}
+
+/* ---------- Piezas: de una palabra a toda la oración ---------- */
+const ETAPAS = [['Una palabra', 'Di qué pieza es'], ['Encuéntrala', 'Tócala en la oración'], ['Dos piezas', 'Marca todas las que veas'], ['Oración completa', 'Marca cada palabra']];
+function reto(n) {
+  const h = P.etapasHechas(prog, n.id);
+  pantalla(`<section class="ancho unidad">
+    <div><a class="chip n${n.id}" href="#nivel-${n.id.toLowerCase()}">${n.id}</a><h1>Piezas de la oración</h1></div>
+    <div class="leyenda">${TS.map((t) => `<span>${tipo(t)}<small>${PISTA[t]}</small></span>`).join('')}</div>
+    ${listaNiveles(ETAPAS, h, (i) => i > 0 && !h[i] && !h[i - 1])}
+  </section>`);
+  app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => etapa(n, i); });
+}
+function etapa(n, k) {
+  ronda({
+    volver: `#piezas-${n.id.toLowerCase()}`,
+    fin(ok, conf) {
+      P.etapa(prog, n.id, k, ok); guardar();
+      const pasa = ok / 5 >= P.META;
+      cierre({ ok, n: 5, conf, salida: [n.id, `#piezas-${n.id.toLowerCase()}`], titulo: pasa ? `Etapa ${k + 1} lista` : '', otra: () => etapa(n, k), sig: pasa && (k < 3 ? [ETAPAS[k + 1][0], () => etapa(n, k + 1)] : [`Lecciones ${n.id}`, () => { location.hash = `nivel-${n.id.toLowerCase()}`; }]) });
+    },
+  }, (i, ...a) => piezas(k, n.id, i, ...a, mezclar(TS)[0]));
+}
+
+function piezas(k, nivel, i, total, res, volver, fin, t) {
+  if (i && k < 2) t = mezclar(TS)[0];
+  const f = frase(nivel, t), marca = f.map((w, j) => (w[1] ? j : -1)).filter((j) => j >= 0), foco = f.findIndex((w) => w[1] === t);
+  const otroT = mezclar(TS.filter((y) => y !== t && f.some((w) => w[1] === y)))[0], usa = k === 3 ? TS : k === 2 ? TS.filter((y) => y === t || y === otroT) : [];
+  const pide = [`¿Qué pieza es la palabra marcada?`, `Toca un ${tipo(t)}`, `Marca cada ${usa.map(tipo).join(' y cada ')}`, 'Marca todas las piezas'][k];
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, k ? traducir : '')}
+    <div class="lienzo"></div>
+    <h1 class="pide">${pide}</h1>
+    <p class="frase centro" lang="en">${oir}${f.map(([w, y, c], j) => junto((y && k ? `<button class="pinta" data-j="${j}">${w}</button>` : k === 0 && j === foco ? `<button class="w foco">${w}</button>` : palabras(w)) + c + (j === f.length - 1 ? '.' : ''))).join(' ')}</p>
+    ${k === 1 ? '' : `<div class="ops piezas">${(k ? usa : TS).map((y) => `<button data-t="${y}">${tipo(y)}</button>`).join('')}</div>`}
+    <div class="resp" aria-live="polite"></div></section>`);
+  activar(app, () => dicha(f));
+  const bot = [...app.querySelectorAll('.piezas button')], pal = [...app.querySelectorAll('.pinta')], tipoDe = (b) => f[b.dataset.j][1];
+  const nombre = (y) => `<span lang="en">${TIPO[y]}</span>`;
+
+  if (k === 0) {
+    const elegir = (y) => {
+      if (bot[0].disabled) return;
+      bot.forEach((b) => { b.disabled = true; if (b.dataset.t === t) b.classList.add('bien'); else if (b.dataset.t === y) b.classList.add('falla'); });
+      app.querySelector('.foco').className = `w p p-${t}`;
+      if (y === t) P.acertar(prog, t);
+      fin(y === t, { titulo: y === t ? '' : `Es ${nombre(t)}`, detalle: `<b lang="en">${f[foco][0]}</b> dice ${PISTA[t]}: es ${nombre(t)}.${y === t ? '' : ` Un ${nombre(y)} diría ${PISTA[y]}.`}`, conf: y === t ? [] : [[t, y]] });
+      tablero?.encajar(t, y);
+    };
+    bot.forEach((b) => { b.onclick = () => elegir(b.dataset.t); });
+    tecla = (j) => elegir(TS[j]);
+    escena((tb, lugar) => tb.identificar(lugar, elegir));
+    return;
+  }
+  if (k === 1) {
+    pal.forEach((b) => { b.onclick = () => {
+      const y = tipoDe(b), ok = y === t;
+      pal.forEach((z) => { z.disabled = true; if (tipoDe(z) === t) z.classList.add('p', `p-${t}`); });
+      if (!ok) b.classList.add('nope'); else P.acertar(prog, t);
+      fin(ok, { titulo: ok ? '' : `<span lang="en">${b.textContent}</span> es ${nombre(y)}`, detalle: `<b lang="en">${b.textContent}</b> dice ${PISTA[y]}.${ok ? ` Por eso es ${nombre(t)}.` : ` Un ${nombre(t)} dice ${PISTA[t]}.`}`, conf: ok ? [] : [[y, t]] });
+      tablero?.encajar(t, y);
+    }; });
+    escena((tb, lugar) => tb.identificar(lugar, null));
+    return;
+  }
+  // Etapas 3 y 4: se elige una pieza abajo y se tocan sus palabras.
+  let activa = usa[0]; const puesto = {}, meta = marca.filter((j) => usa.includes(f[j][1])).length, r = app.querySelector('.resp');
+  const pintar = () => {
+    bot.forEach((b) => { b.setAttribute('aria-pressed', b.dataset.t === activa); });
+    pal.forEach((b) => { const y = puesto[b.dataset.j]; b.className = `pinta${y ? ` p p-${y}` : ''}`; b.setAttribute('aria-label', b.textContent + (y ? `, ${TIPO[y]}` : '')); });
+    const n = Object.keys(puesto).length;
+    r.querySelector('#van').textContent = `${n} de ${meta}`; r.querySelector('#revisa').disabled = n < meta;
+  };
+  const usar = (y) => { if (!usa.includes(y) || bot[0].disabled) return; activa = y; tablero?.salta(y); pintar(); };
+  r.innerHTML = '<div><p id="van"></p></div><button class="b" id="revisa">Revisar</button>';
+  bot.forEach((b) => { b.onclick = () => usar(b.dataset.t); });
+  pal.forEach((b) => { b.onclick = () => {
+    const j = b.dataset.j;
+    if (puesto[j] === activa) delete puesto[j]; else if (puesto[j] || Object.keys(puesto).length < meta) puesto[j] = activa;
+    Son.sonar('clic'); pintar();
+  }; });
+  r.querySelector('#revisa').onclick = () => {
+    const conf = [], falla = new Set(); let bien = 0;
+    pal.forEach((b) => {
+      const y = tipoDe(b), d = puesto[b.dataset.j]; b.disabled = true;
+      if (d === y) { bien++; P.acertar(prog, y); return; }
+      if (!d && !usa.includes(y)) return;
+      falla.add(usa.includes(y) ? y : d); if (d) conf.push([y, d]);
+      b.className = `pinta p p-${y} era`;
+    });
+    bot.forEach((b) => { b.disabled = true; b.removeAttribute('aria-pressed'); });
+    const ok = bien / meta >= P.META, perfecto = !falla.size;
+    fin(ok, { titulo: `${bien} de ${meta}`, detalle: `${perfecto ? '' : 'Las subrayadas ya tienen su color correcto. '}${usa.map((z) => `<span class="nb">${nombre(z)}: ${PISTA[z]}</span>`).join(', ')}.`, conf });
+      tablero?.revisar(usa.filter((z) => !falla.has(z)), [...falla]);
+  };
+  tecla = (j) => usar(usa[j]);
+  escena((tb, lugar) => tb.identificar(lugar, usar));
+  pintar();
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+// Paso 2 en los demás temas: toca la palabra que da la pista.
+function buscaPista(x) {
+  ronda(leccionR(x, 1), (i, total, res, volver, fin) => {
+    const q = nueva(x.id), base = q.texto || q.frase;
+    const trozos = base.split(/(\[.+?\]|___)/).filter(Boolean).flatMap((s) => (s === '___' ? [['=', q.buena]] : s[0] === '[' ? [['si', s.slice(1, -1)]] : q.texto ? s.split(/(?<=[.!?:]["]?\s|\n)/).map((y) => ['no', y]) : s.split(/(\s+)/).filter(Boolean).map((y) => ['no', y])));
+    const pieza = ([k, s]) => (k === '=' ? `<span class="p p-x">${s}</span>` : /^[\s—.,?!"]*$/.test(s) && k === 'no' ? s : `${s.match(/^\s*/)[0]}<button class="toca" data-k="${k}">${s.trim()}</button>${s.trim() ? s.match(/\s*$/)[0] : ''}`);
+    pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
+      ${q.texto ? `<div class="pide"><h1 lang="en">${palabras(q.frase)}</h1><p>Toca la parte del texto que da la respuesta.</p></div><div class="hoja" lang="en">${oir}${trozos.map(pieza).join('')}</div>` : `<div class="lienzo"></div><div class="pide"><h1>¿Qué palabra te hace usar <b class="c-x" lang="en">${q.buena}</b>?</h1>${i ? '' : '<p>La respuesta ya está puesta en morado. Toca la palabra que obliga a usarla: esa es la pista.</p>'}</div><p class="frase centro" lang="en">${oir}${trozos.map(pieza).join('')}</p>`}
+      <div class="resp" aria-live="polite"></div></section>`);
+    activar(app, () => llena(q));
+    const bot = [...app.querySelectorAll('.toca')];
+    if (!q.texto) escena((t, lugar) => t.sinPista(lugar, ...vecinos(q), q.buena));
+    bot.forEach((b) => {
+      b.onclick = () => {
+        const ok = b.dataset.k === 'si';
+        bot.forEach((y) => { y.disabled = true; if (y.dataset.k === 'si') y.classList.add('es'); });
+        if (!ok) b.classList.add('nope');
+        if (q.texto) Son.sonar(ok ? 'bien' : 'mal');
+        if (q.texto) centra(app.querySelector('.hoja'));
+        fin(ok, { titulo: ok ? '' : q.texto ? 'Estaba en lo amarillo' : `<span lang="en">${b.textContent.replace(/[.,?!]/g, '')}</span> no lo decide`, detalle: ok ? q.porque : !q.texto ? `La pista es <b lang="en">${claves(q.frase)}</b>. ${q.porque}` : `Por eso la respuesta es <b lang="en">${q.buena}</b>. ${q.porque}` });
+        if (!q.texto) tablero?.mostrarPista(ok);
+      };
+    });
+  });
+}
+
+// Paso 3, exámenes y simulacro. unico: un solo intento y sin ayudas.
+function practicar(modo, ids, { unico = false, reloj = false, alFinal } = {}) {
+  const res = [], x = tema[modo], inicioT = Date.now(), volver = x ? `#leccion-${x.id}` : modo.startsWith('examen') ? `#nivel-${modo.slice(7)}` : '#inicio';
+  const tiempo = () => { const s = Math.floor((Date.now() - inicioT) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const paso = () => {
+    const i = res.length;
+    if (i === ids.length) return alFinal ? alFinal(res.filter((r) => r.ok).length, res) : terminar(modo, res, reloj && tiempo());
+    const q = nueva(ids[i]), ops = mezclar(q.opciones); let intentos = 0, listo = false;
+    pantalla(`<section class="quiz">${cabeza(i, ids.length, volver, res.map((r) => r.ok), (reloj ? `<span class="reloj" role="timer">${tiempo()}</span>` : '') + (unico ? '' : traducir))}
+      ${q.texto ? texto(q, !unico) : '<div class="lienzo"></div>'}
+      <p class="frase" lang="en">${q.texto ? (unico ? q.frase : palabras(q.frase)) : (unico ? '' : oir) + conHueco(q.frase, !unico)}</p>
+      <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button>${w}</button>`).join('')}</div>
+      <div class="resp" aria-live="polite"></div>
+    </section>`);
+    // Antes de responder, el espacio se lee "blank"; después, la oración completa.
+    if (!unico) activar(app, () => (listo ? llena(q) : sinResolver(q)));
+    const n = tarea, frase = app.querySelector(q.texto ? '.hoja' : '.frase'), bot = [...app.querySelectorAll('.ops button')];
+    reserva(q);
+    const etiqueta = (b, t) => t && b.insertAdjacentHTML('beforeend', icono(t, `role="img" aria-label="${TIPO[t]}"`));
+    if (reloj) { const id = setInterval(() => { if (n !== tarea) clearInterval(id); else app.querySelector('.reloj').textContent = tiempo(); }, 1000); }
+    if (!q.texto) escena(ESC(q));
+    const ver = () => { frase.classList.add('verpista'); if (q.texto) centra(frase); };
+    const pistaTexto = q.texto ? 'Mira la parte marcada.' : `Mira <b lang="en">${claves(q.frase)}</b>`;
+    const elegir = (k) => {
+      if (listo || !bot[k] || bot[k].disabled) return;
+      const [w, t] = ops[k], ok = w === q.buena;
+      intentos++;
+      if (intentos === 1) { P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
+      ver(); bot[k].disabled = true; bot[k].classList.add(ok ? 'bien' : 'falla'); etiqueta(bot[k], t);
+      if (q.texto) Son.sonar(ok ? 'bien' : 'mal'); else {
+        const ultima = !ok && (intentos > 1 || unico);
+        carga.then(async () => {
+          if (n !== tarea) return;
+          if (!tablero) { Son.sonar(ok ? 'bien' : 'mal'); return; }
+          await mueve(q, ops[k], ok);
+          if (ultima && n === tarea) mueve(q, q.opciones[0], true, false); // muestra la correcta
+        });
+      }
+      if (!ok && intentos === 1 && !unico) {
+        responde({ titulo: 'Otra vez', detalle: q.tipo ? `<b lang="en">${claves(q.frase)}</b> pide ${tipo(q.tipo)}${t === q.tipo ? ', en otra forma' : ''}` : pistaTexto });
+        return;
+      }
+      listo = true;
+      bot.forEach((b, j) => { if (!b.disabled) { b.disabled = true; etiqueta(b, ops[j][1]); if (ops[j][0] === q.buena) b.classList.add('bien'); } });
+      pon(q, !unico);
+      if (!unico) adelantar(llena(q));
+      responde({ ok, titulo: ok ? 'Correcto' : `Es <span lang="en">${q.buena}</span>`, porque: q.porque, sigue: paso });
+    };
+    bot.forEach((b, k) => { b.onclick = () => elegir(k); });
+    tecla = elegir;
+  };
+  paso();
+}
+addEventListener('keydown', (e) => { if (tecla && !e.target.matches('input,textarea') && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) tecla(e.key - 1); });
+
+function terminar(modo, res, tiempo) {
+  const ok = res.filter((r) => r.ok).length, n = res.length, x = tema[modo];
+  if (modo === 'repaso') { for (const id of new Set(res.map((r) => r.q.tema))) if (res.every((r) => r.q.tema !== id || r.ok)) P.repasado(prog, id); }
+  else P.cerrarSesion(prog, modo, ok, n);
+  let titulo, sig, otra;
+  if (modo === 'nivel') {
+    const por = niveles.map((v) => res.filter((r) => r.ok && tema[r.q.tema].nivel === v.id).length);
+    prog.sugerido = niveles[Math.max(0, por.findIndex((c) => c < 2))].id; if (por.every((c) => c >= 2)) prog.sugerido = 'C1';
+    titulo = `Empieza en ${prog.sugerido}`; sig = [`Ir a ${prog.sugerido}`, () => { location.hash = `nivel-${prog.sugerido.toLowerCase()}`; }];
+  } else if (x) {
+    otra = () => abrir[2](x);
+    if (ok / n >= P.META) { titulo = 'Nivel 3 listo'; sig = seguir(x, 3); }
+  } else if (modo !== 'repaso') otra = () => especial(modo);
+  guardar();
+  const conf = res.filter((r) => !r.ok && r.q.tipo && r.dicho[1] && r.dicho[1] !== r.q.tipo).map((r) => [r.q.tipo, r.dicho[1]]);
+  cierre({ x, ok, n, res, conf, titulo, tiempo, sig, otra });
+}
+
+// "Confundes adverb con adjective", una vez por pareja, con lo que dice cada uno.
+function confundes(conf) {
+  const v = [...new Set(conf.map((c) => c.join('')))].slice(0, 3);
+  return v.length ? `<div class="lio"><h2>Piezas que se te confunden</h2>${v.map(([b, d]) => `<p>${tipo(b)}<span>${PISTA[b]}</span><b>≠</b>${tipo(d)}<span>${PISTA[d]}</span></p>`).join('')}</div>` : '';
+}
+
+// Cierre: primero qué repasar, con el botón para hacerlo, y luego lo que ya sale.
+function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, salida }) {
+  const buena = ok / n >= P.META, faltan = Math.ceil(n * P.META - ok), porTema = {};
+  for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
+  const ids = Object.keys(porTema), flojos = ids.filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]), firmes = ids.filter((id) => !flojos.includes(id));
+  const errores = x ? res.filter((r) => !r.ok) : [], [aNombre, aRuta] = salida || (x ? [x.nivel, volverA(x)] : ['Inicio', '#inicio']);
+  const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${q.porque}</p></li>`;
+  pantalla(`<section class="ancho fin">
+    <div class="lienzo"></div>
+    <div><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p>
+    <h1>${titulo || (buena ? 'Muy bien' : `Te falta${faltan === 1 ? '' : 'n'} ${faltan} para pasar`)}</h1></div>
+    <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || (flojos.length && !x) ? 'claro' : ''}" id="otra">Otra vez, frases nuevas</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a></div>
+    ${recomienda.length ? `<div><h2>Te recomiendo repasar</h2><div class="plan suelto recs">${recomienda.map(([a, b]) => `<button><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>` : ''}
+    ${flojos.length && !x ? `<div><h2>Necesitas repasar</h2><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></div>` : ''}
+    ${errores.length ? `<div><h2>${recomienda.length ? 'Lo que falló' : 'Necesitas repasar'}</h2><ul class="err">${errores.map(linea).join('')}</ul></div>` : ''}
+    ${confundes(conf)}
+    ${firmes.length && !x ? `<div><h2>Ya te sale</h2><p class="firmes">${firmes.map((id) => `<span><b class="chip n${tema[id].nivel}">${tema[id].nivel}</b>${tema[id].nombre}</span>`).join('')}</p></div>` : ''}
+    ${flojos.length ? '<p class="nota">Lo que falló vuelve en Repasar mañana, a los 3 días y a los 7.</p>' : ''}
+  </section>`);
+  escena((t, lugar) => t.fiesta(lugar, buena));
+  app.querySelectorAll('.recs button').forEach((b, i) => { b.onclick = recomienda[i][2]; });
+  if (sig) { const b = app.querySelector('#sigue'); b.textContent = sig[0]; b.onclick = sig[1]; }
+  if (otra) app.querySelector('#otra').onclick = otra;
+  const rp = app.querySelector('#repasa'); if (rp) rp.onclick = () => { const f = flojos.slice(0, 5); practicar('repaso', mezclar([...f, ...f])); };
+}
+
+const sinLectura = (n) => deNivel(n).filter((x) => !x.lectura).map((x) => x.id);
+function especial(modo) {
+  if (modo === 'nivel') return practicar(modo, niveles.flatMap((n) => elige(sinLectura(n.id), 3)), { unico: true });
+  if (modo === 'simulacro') return practicar(modo, mezclar([...elige(sinLectura('A2'), 4), ...elige(sinLectura('B1'), 10), ...elige(sinLectura('B2'), 10), ...elige(sinLectura('C1'), 6)]), { unico: true, reloj: true });
+  const ids = deNivel(modo.slice(7).toUpperCase()).map((x) => x.id);
+  return practicar(modo, mezclar([...ids, ...ids]).slice(0, 10), { unico: true });
+}
+
+function ruta() {
+  const h = location.hash.slice(1), x = h.startsWith('leccion-') && tema[h.slice(8)], n = niveles.find((v) => h === `nivel-${v.id.toLowerCase()}`), pz = niveles.find((v) => h === `piezas-${v.id.toLowerCase()}`);
+  const pend = P.pendientes(prog).slice(0, 5);
+  if (x) leccion(x);
+  else if (n) nivel(n);
+  else if (pz) reto(pz);
+  else if (h === 'plan') plan();
+  else if (h === 'patrones') patrones();
+  else if (h === 'progreso') progreso();
+  else if (h === 'nivel' || h === 'simulacro' || niveles.some((v) => h === `examen-${v.id.toLowerCase()}`)) especial(h);
+  else if (h === 'repaso') { if (pend.length) practicar('repaso', mezclar([...pend, ...pend])); else progreso(); }
+  else { inicio(); if (/^(niveles|atlas)$/.test(h)) document.getElementById(h).scrollIntoView(); }
+}
+addEventListener('hashchange', ruta);
+// Salir de un paso hacia la misma lección no cambia el hash: se atiende aquí.
+app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) { e.preventDefault(); ruta(); } });
+addEventListener('pointerdown', Son.preparar, true); addEventListener('keydown', Son.preparar, true);
+addEventListener('click', (e) => { if (e.target.closest('a,button') && !e.target.closest('.ops,.toca,.pinta,.w,#globo,#sonido')) Son.sonar('clic'); });
+// Cada botón responde al toque con un pequeño salto; el borde de foco solo sale al usar el teclado.
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+addEventListener('pointerdown', (e) => {
+  document.documentElement.classList.remove('teclado');
+  const b = e.target.closest('button,a,summary'); if (!b || b.disabled || quieto.matches) return;
+  b.animate([{ scale: 1 }, { scale: 0.94, offset: 0.3 }, { scale: b.offsetWidth > 260 ? 1.012 : 1.05, offset: 0.7 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
+}, true);
+addEventListener('keydown', (e) => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add('teclado'); }, true);
+botonVoz(document.getElementById('voz'));
+const bs = document.getElementById('sonido'), pintaSon = () => { bs.setAttribute('aria-pressed', Son.encendido()); bs.setAttribute('aria-label', Son.encendido() ? 'Quitar sonido' : 'Poner sonido'); };
+bs.onclick = () => { Son.alternar(); pintaSon(); }; pintaSon();
+ruta();
