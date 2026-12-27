@@ -438,19 +438,21 @@ export function huella(s) {
   return (h >>> 0).toString(36) + (g & 1023).toString(36);
 }
 
-// Crea una pregunta que no está en `usadas` y la anota. `evitar`: respuestas recientes.
-export function crear(id, usadas, evitar = []) {
-  const x = tema[id]; let r;
-  for (let i = 0; i < 400; i++) {
+// Crea una pregunta que no está en `usadas` y la anota.
+//  v: qué plantilla usar (la variante del tema). vale: descarta preguntas que no sirven.
+//  peso: cuánto se ha practicado ya; entre varias se queda la menos practicada.
+export function crear(id, usadas, { v, vale = () => true, peso = () => 0 } = {}) {
+  const x = tema[id]; let r, mejor = Infinity, miradas = 0;
+  for (let i = 0; i < 400 && miradas < 12 && mejor > 0; i++) {
     otraArea(); // cada pregunta cambia de área
-    r = p(x.plantillas)();
-    r.clave = huella((r.texto || '') + r.frase);
-    if (usadas.has(r.clave) || (i < 25 && evitar.includes(r.buena))) continue;
-    break;
+    const k = v ?? Math.floor(Math.random() * x.plantillas.length), c = { ...x.plantillas[k](), v: k };
+    c.clave = huella((c.texto || '') + c.frase);
+    if (i < 380 && (usadas.has(c.clave) || !vale(c))) continue;
+    miradas++; const w = peso(c); if (w < mejor) { mejor = w; r = c; }
   }
   usadas.add(r.clave);
   const [buena, tipo] = r.buena.split(/:(?=[nvjr]$)/);
   const vistas = new Set([buena]), malas = [];
   for (const m of r.malas.slice().sort(() => Math.random() - 0.5)) { const [w, k] = m.split(/:(?=[nvjr]$)/); if (!vistas.has(w) && malas.length < 3) { vistas.add(w); malas.push([w, k]); } }
-  return { tema: id, frase: r.frase, texto: r.texto, porque: r.porque, clave: r.clave, buena, tipo, opciones: [[buena, tipo], ...malas] };
+  return { tema: id, v: r.v, frase: r.frase, texto: r.texto, porque: r.porque, clave: r.clave, buena, tipo, opciones: [[buena, tipo], ...malas] };
 }

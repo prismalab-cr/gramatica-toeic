@@ -17,7 +17,7 @@ export function poner24(si) { de24 = si; try { localStorage.setItem('gramatica-h
 // Convierte cada palabra de un texto (o HTML) en un botón.
 export const palabras = (html) => html.replace(/<[^>]*>|&#?\w+;|\S+@\S+|\b\d{1,2}:\d\d(?: [ap]\.m\.)?|\b[ap]\.m\.|[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’]*(?:-[A-Za-zÀ-ÿ'’]+)*[.,!?;:"”]*/g, (m) => {
   if (/^[<&]|@/.test(m)) return m;
-  const [, w, fin] = m.match(/^(\d+:\d\d(?: [ap]\.m\.)?|[ap]\.m\.|.*?)([.,!?;:"”]*)$/), b = `<button class="w">${w}</button>`;
+  const [, w, fin] = m.match(/^(\d+:\d\d(?: [ap]\.m\.)?|[ap]\.m\.|.*?)([.,!?;:"”]*)$/), b = `<button class="w"${es(w)}>${w}</button>`;
   return fin ? `<span class="nb">${b}${fin}</span>` : b; // el punto no se va solo a otra línea
 });
 
@@ -28,6 +28,13 @@ function explica(w) {
   if (/^[A-ZÀ-Ý]/.test(w) && NOMBRES.has(w)) return { es: 'nombre propio', nota: s ? s.es.split(/[;,]/)[0] : '' };
   return s || { es: 'nombre propio', nota: '' };
 }
+
+// Significado corto de una o varias palabras, para verlo debajo sin tocar nada.
+export const glosa = (t) => {
+  const l = (t.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]*/g) || []).map((w) => { const x = explica(w); return /nombre propio/.test(x.es) ? w : x.es.replace(/\(.*?\)/g, '').split(/[;,]/)[0].trim(); });
+  return l.length ? l.join(' ') : '';
+};
+export const es = (t) => { const g = glosa(t); return g && g !== t ? ` data-es="${g.replace(/"/g, '')}"` : ''; };
 
 const existe = (t) => !(t.match(/[A-Za-zÀ-ÿ'’-]+/g) || []).some((w) => /no existe/.test(explica(w).es));
 
@@ -51,7 +58,6 @@ function abrir(el, texto) {
   b.onclick = () => suena(true); suena();
 }
 
-// En modo Traducir, tocar una respuesta muestra su significado y no la elige.
 const RESPUESTAS = '.ops:not(.piezas) button, .toca, .pinta';
 // Al elegir una respuesta se oye esa palabra, sea o no la correcta. Las que no
 // existen en inglés y los trozos largos de lectura no se leen.
@@ -60,15 +66,17 @@ function dila(b) {
   if (b.disabled || t.split(' ').length > 6 || !existe(t) || !encendido()) return;
   despuesDe(Voz.decirPalabra(t));
 }
+// El botón Traducir pone el significado debajo de cada palabra. Tocar sigue siendo responder.
 let traduce = false;
 function modo(si) {
-  traduce = si; document.body.classList.toggle('traduce', si);
+  traduce = si; document.body.classList.toggle('glosas', si);
   document.querySelectorAll('.tra').forEach((b) => b.setAttribute('aria-pressed', si));
+  const f = document.querySelector('.frase'); if (f?.style.height) f.style.height = 'auto';
 }
 document.addEventListener('click', (e) => {
   if (e.target.closest('#globo')) return;
-  const w = e.target.closest('.w') || (traduce && e.target.closest(RESPUESTAS));
-  if (w) { e.stopPropagation(); e.preventDefault(); if (w === de) cerrar(); else abrir(w, w.dataset.dice || w.textContent.trim()); return; }
+  const w = e.target.closest('.w');
+  if (w) { e.stopPropagation(); e.preventDefault(); if (w === de) cerrar(); else abrir(w, w.textContent.trim()); return; }
   cerrar();
   const r = e.target.closest(RESPUESTAS); if (r) dila(r);
 }, true);
@@ -107,11 +115,12 @@ export function botonVoz(b) {
 
 // Icono al inicio de la oración, y el de traducir en la barra de arriba.
 export const oir = `<button class="oir" aria-label="Escuchar la oración" title="Escuchar">${ALTAVOZ}</button>`;
-export const traducir = `<button class="tra" aria-pressed="false" aria-label="Traducir las respuestas" title="Traducir">${TRADUCE}</button>`;
+export const traducir = `<button class="tra" aria-pressed="false" title="Ver el significado de cada palabra">${TRADUCE}<span>Traducir</span></button>`;
 
 // Activa los iconos de una pantalla. dice() devuelve lo que se debe leer ahora.
-export function activar(zona, dice) {
-  modo(false); cerrar();
+// ver: empieza con los significados a la vista (niveles bajos).
+export function activar(zona, dice, ver = false) {
+  modo(ver); cerrar();
   const t = zona.querySelector('.tra'); if (t) t.onclick = () => modo(!traduce);
   const o = zona.querySelector('.oir'); if (!o) return () => {};
   const leer = async () => { o.classList.add('ocupa'); try { await Voz.hablar(dice()); } catch { preguntar(leer); } finally { o.classList.remove('ocupa'); } };

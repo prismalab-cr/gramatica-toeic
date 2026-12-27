@@ -82,7 +82,7 @@ test('las confusiones se cuentan y se borran al acertar', () => {
   const p = P.nuevo(); P.confundir(p, 'r', 'j'); P.confundir(p, 'r', 'j'); P.confundir(p, 'n', 'v');
   assert.deepEqual(P.confusiones(p), [['rj', 2], ['nv', 1]]);
   P.acertar(p, 'r'); P.acertar(p, 'r'); assert.deepEqual(P.confusiones(p), [['nv', 1]]);
-  P.etapa(p, 'A1', 0, 4); P.etapa(p, 'A1', 0, 2); assert.deepEqual(P.etapasHechas(p, 'A1'), [true, false, false, false]);
+  P.etapa(p, 'A1', 0, 5); P.etapa(p, 'A1', 0, 2); P.etapa(p, 'A1', 1, 4.5); assert.deepEqual(P.etapasHechas(p, 'A1'), [true, false, false, false, false]);
 });
 
 test('un tema fallado vuelve a 1, 3 y 7 días y luego sale', () => {
@@ -97,8 +97,9 @@ test('un tema fallado vuelve a 1, 3 y 7 días y luego sale', () => {
 
 test('los seis niveles de una lección se abren y el examen la da por dominada', () => {
   const p = P.nuevo(); assert.deepEqual(P.pasosHechos(p, 'tipos'), Array(6).fill(false));
-  P.paso(p, 'tipos', 0, 1); P.paso(p, 'tipos', 1, 4); P.cerrarSesion(p, 'tipos', 4, 5); P.paso(p, 'tipos', 2, 3.5); P.paso(p, 'tipos', 3, 4.5);
-  assert.deepEqual(P.pasosHechos(p, 'tipos'), [true, true, true, false, true, false]);
+  P.paso(p, 'tipos', 0, 1); P.paso(p, 'tipos', 1, P.quinto(6, 6)); P.cerrarSesion(p, 'tipos', 5, 6); P.paso(p, 'tipos', 2, P.quinto(6.5, 7)); P.paso(p, 'tipos', 3, 5);
+  assert.deepEqual(P.pasosHechos(p, 'tipos'), [true, true, false, false, true, false]); // practicar pide todo bien
+  P.cerrarSesion(p, 'tipos', 6, 6); assert.equal(P.pasosHechos(p, 'tipos')[2], true);
   P.paso(p, 'tipos', 4, 7.5); assert.equal(P.dominada(p, 'tipos'), false);
   P.paso(p, 'tipos', 4, 8); assert.equal(P.dominada(p, 'tipos'), true);
   assert.deepEqual(P.importar(P.exportar(p), ['tipos']), p);
@@ -126,6 +127,13 @@ test('el código va y vuelve, rechaza basura y lee la versión anterior', () => 
   const v1 = { v: 1, vistas: { '4-5': 1 }, sesiones: { 4: [['2026-12-26', 4, 5]] }, caja: { '4-5': { e: 0, para: '2026-12-27' } }, tipos: { r: [4, 5] }, pasos: { 4: [1, 4] } };
   const m = P.importar(btoa(JSON.stringify(v1)), ids);
   assert.deepEqual(m.temas, { 'adv-verb': [4, 5] }); assert.deepEqual(m.pasos, { 'adv-verb': [1, 4, 0, 0, 0] }); assert.equal(m.caja['adv-verb'].para, '2026-12-27');
+});
+
+test('cada plantilla es una variante que se puede pedir, y sale la menos practicada', () => {
+  for (const x of temas) x.plantillas.forEach((_, v) => assert.equal(crear(x.id, new Set(), { v }).v, v));
+  const veces = {}, usadas = new Set(); // "were" y "was" deben salir parejo
+  for (let i = 0; i < 40; i++) { const q = crear('modales', usadas, { v: 0, peso: (c) => veces[c.frase.match(/\[(.+?)\]/)[1]] || 0 }), k = q.frase.match(/\[(.+?)\]/)[1]; veces[k] = (veces[k] || 0) + 1; }
+  assert.equal(Object.keys(veces).length, 6); assert.ok(Math.max(...Object.values(veces)) - Math.min(...Object.values(veces)) <= 2, JSON.stringify(veces));
 });
 
 test('cada área tiene de qué hablar y se reparten por igual', () => {

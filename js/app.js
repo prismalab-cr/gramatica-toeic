@@ -9,7 +9,7 @@ import * as Son from './sonido.js';
 import * as Nube from './nube.js';
 import { cuenta, privacidad, puerta } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, traer } from './voz.js';
-import { activar, botonVoz, cerrar, en24, oir, palabras, poner24, traducir } from './palabras.js';
+import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
 const app = document.getElementById('app');
 const TIPO = { n: 'noun', v: 'verb', j: 'adjective', r: 'adverb' };
@@ -39,14 +39,30 @@ function guardar() {
 function escribeAqui() {
   try { localStorage.setItem(CLAVE, JSON.stringify(prog)); localStorage.setItem(FRASES, [...usadas].slice(-30000).join(',')); } catch { /* sin almacenamiento */ }
 }
-const recientes = [];
-function nueva(id) {
-  const q = crear(id, usadas, recientes);
-  recientes.push(q.buena); if (recientes.length > 6) recientes.shift();
+// Cuántas veces ha salido cada variante de una lección: la pista y la respuesta
+// ("were", "must"...). Siempre sale la menos practicada, así se ven todas.
+const VARIANTES = 'gramatica-variantes';
+let salidas = {}; const bolsas = {};
+try { salidas = JSON.parse(localStorage.getItem(VARIANTES)) || {}; } catch { /* sin almacenamiento */ }
+const rasgos = (q) => [`=${q.buena}`, ...[...q.frase.matchAll(/\[(.+?)\]/g)].map((m) => m[1])].filter((t) => !/[A-Z\d]/.test(t.slice(0, 40)) || t === '=The');
+// Reparte las plantillas de una lección sin repetir hasta usarlas todas.
+const turno = (id) => { const b = (bolsas[id] ||= []); if (!b.length) b.push(...mezclar(tema[id].plantillas.map((_, i) => i))); return b.pop(); };
+function nueva(id, v = turno(id), vale) {
+  const s = (salidas[id] ||= {}), q = crear(id, usadas, { v, vale, peso: (c) => rasgos(c).reduce((a, k) => a + (s[k] || 0), 0) });
+  for (const k of rasgos(q)) s[k] = (s[k] || 0) + 1;
+  const l = Object.keys(s); if (l.length > 90) delete s[l[0]];
+  try { localStorage.setItem(VARIANTES, JSON.stringify(salidas)); } catch { /* sin almacenamiento */ }
   guardar();
-  const h = (s, suelta) => conHora(s, en24(), suelta);
+  const h = (t, suelta) => conHora(t, en24(), suelta);
   return { ...q, frase: h(q.frase), texto: q.texto && h(q.texto), buena: h(q.buena, true), opciones: q.opciones.map(([w, t]) => [h(w, true), t]) };
 }
+// Una ronda pasa por todas las variantes del tema: al menos cinco preguntas.
+function variantes(x, l = x.plantillas.map((_, i) => i)) {
+  const r = mezclar(l); while (r.length < 5) r.push(...mezclar(l).slice(0, 5 - r.length)); return r;
+}
+// Lo que falló se practica otra vez, dos preguntas nuevas de cada variante.
+const dobles = (mal) => { const l = [...new Map(mal.map((m) => [JSON.stringify(m), m])).values()]; return mezclar([...l, ...l]); };
+const facil = (nivel) => /^A/.test(nivel); // con los significados a la vista
 
 // Frase marcada (atlas y reto de piezas) que tampoco ha salido antes.
 function frase(nivel, tipo) {
@@ -225,9 +241,9 @@ function progreso(aviso = '') {
 const NIVELES = (x) => [['Entiende', 'El porqué, una idea a la vez'], ['Identifica', x.tipado ? 'De una palabra a toda la oración' : x.lectura ? 'Toca dónde está el dato' : 'Toca la pista'], ['Elige', 'Cuatro opciones'], x.lectura ? ['Contra reloj', 'Un solo intento'] : ['Corrige', 'Toca el error y arréglalo'], ['Escribe', 'Combina lo aprendido y escribe la palabra'], ['Examen final', '10 preguntas, sin ayuda']];
 const abrir = [
   (x) => mira(x),
-  (x) => (x.tipado ? ronda(leccionR(x, 1), (i, ...a) => piezas([0, 1, 1, 2, 3][i] ?? 1, x.nivel, i, ...a, x.tipado)) : buscaPista(x)),
-  (x) => practicar(x.id, Array(5).fill(x.id)),
-  (x) => (x.lectura ? practicar(x.id, Array(5).fill(x.id), { unico: true, reloj: true, alFinal: (ok, res) => leccionR(x, 3).fin(ok, [], res) }) : ronda(leccionR(x, 3), (i, ...a) => corrige(nueva(x.id), i, ...a))),
+  (x) => (x.tipado ? leccionR(x, 1, mezclar(TS).map((t, i) => [i < 2 ? 0 : 1, t]).concat([[2, mezclar(TS)[0]], [3, 'v']]), ([k, t], ...a) => piezas(k, x.nivel, ...a, t)) : buscaPista(x)),
+  (x) => practicar(x.id, variantes(x).map((v) => [x.id, v])),
+  (x) => (x.lectura ? practicar(x.id, Array(5).fill(x.id), { unico: true, reloj: true, alFinal: (ok, res) => finDe(x, 3, res.length, () => abrir[3](x))(ok, [], res, []) }) : leccionR(x, 3, variantes(x), (v, ...a) => corrige(nueva(x.id, v), ...a))),
   (x) => escribeTodo(x),
   (x) => examen(x),
 ];
@@ -235,7 +251,7 @@ const seguir = (x, k) => (k < 6 ? [`Nivel ${k + 1}: ${NIVELES(x)[k][0]}`, () => 
 
 function listaNiveles(l, h, bloqueado) {
   const ahora = h.indexOf(false);
-  return `<ol class="etapas">${l.map(([a, b], i) => `<li><button class="${i === ahora ? 'sigue' : ''}" ${bloqueado(i) ? 'disabled' : ''}><b class="num">${i + 1}</b><span><b>${a}</b>${b}</span><i>${h[i] ? 'Listo' : bloqueado(i) ? 'Pasa el anterior' : ''}</i></button></li>`).join('')}</ol>`;
+  return `<ol class="etapas">${l.map(([a, b], i) => `<li><button class="${i === ahora ? 'sigue' : ''}" ${bloqueado(i) ? 'disabled' : ''}><b class="num">${i + 1}</b><span><b>${a}</b>${b}</span><i>${h[i] ? 'Listo' : bloqueado(i) ? 'Completa el anterior' : ''}</i></button></li>`).join('')}</ol>`;
 }
 
 function leccion(x) {
@@ -243,8 +259,8 @@ function leccion(x) {
   pantalla(`<section class="ancho unidad">
     <div><a class="chip n${x.nivel}" href="${volverA(x)}">${x.nivel}</a><h1>${x.nombre}</h1></div>
     <div class="grande">${patron(x.patrones[0])}</div>
-    ${listaNiveles(NIVELES(x), h, (i) => i > 0 && i < 5 && !h[i] && !h[i - 1])}
-    ${P.dominada(prog, x.id) ? '<p><b>Lección dominada</b></p>' : ''}
+    ${listaNiveles(NIVELES(x), h, (i) => i > 0 && !h[i] && !h[i - 1])}
+    <p>${P.dominada(prog, x.id) ? '<b>Lección dominada</b>' : 'Cada nivel se abre cuando completas el anterior sin errores.'}</p>
   </section>`);
   app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => abrir[i](x); });
 }
@@ -315,48 +331,49 @@ function pon(q, toca = true) {
   h.innerHTML = toca ? palabras(q.buena) : q.buena; h.className = `hueco lleno ${color(q)}`;
 }
 
-// Corre una ronda: lo fallado agrega otra pregunta al final (menos en un examen).
-// r = { volver, total, unico, fin(puntos, conf, detalle) }; pinta dibuja cada pregunta.
+// Corre una ronda. plan: qué toca en cada pregunta.
+// r = { volver, plan, fin(puntos, conf, detalle, fallado) }; pinta(que, ...) dibuja cada pregunta.
 function ronda(r, pinta) {
-  const base = r.total || 5, res = [], conf = [], detalle = []; let total = base;
+  const total = r.plan.length, res = [], conf = [], detalle = [], fallado = [];
   const sig = () => {
     const i = res.length;
-    if (i === total) return r.fin(res.slice(0, base).reduce((a, b) => a + b, 0), conf, detalle);
+    if (i === total) return r.fin(res.reduce((a, b) => a + b, 0), conf, detalle, fallado);
     // m = { titulo, detalle, porque, conf: [[buena, dicha]], q, dicho, clase }
-    pinta(i, total, res, r.volver, (valor, m) => {
+    pinta(r.plan[i], i, total, res, r.volver, (valor, m) => {
       if (res.length > i) return;
-      valor = +valor; res.push(valor); if (!valor && !r.unico && total < base + 3) total++;
+      valor = +valor; res.push(valor); if (valor < 1) fallado.push(r.plan[i]);
       for (const [b, d] of m.conf || []) { P.confundir(prog, b, d); conf.push([b, d]); }
-      if (m.q) { detalle.push({ q: m.q, ok: valor === 1, dicho: m.dicho, clase: m.clase }); P.responder(prog, m.q.tema, valor > 0); }
+      if (m.q) { detalle.push({ q: m.q, ok: valor === 1, dicho: m.dicho, clase: m.clase }); P.responder(prog, m.q.tema, valor > 0); } else P.contar(prog, valor > 0);
       guardar();
       responde({ ok: valor === 1, medio: valor === 0.5, titulo: m.titulo || 'Correcto', detalle: m.detalle, porque: m.porque, sigue: sig });
     });
   };
   sig();
 }
-// Fin de los niveles 2, 4 y 5 de una lección (k = 1, 3, 4).
-const leccionR = (x, k) => ({
-  volver: `#leccion-${x.id}`,
-  fin(ok, conf, res) {
-    P.paso(prog, x.id, k === 1 ? 1 : k - 1, ok); guardar();
-    cierre({ x, ok, n: 5, conf, res, titulo: ok / 5 >= P.META ? `Nivel ${k + 1} listo` : '', otra: () => abrir[k](x), sig: ok / 5 >= P.META && seguir(x, k + 1) });
-  },
-});
+// Fin de los niveles 2, 4 y 5 de una lección (k = 1, 3, 4). El siguiente se abre con
+// todo bien; si algo falló, basta con corregir esas variantes. arreglo: es esa corrección.
+const finDe = (x, k, n, otra, arreglar, arreglo) => (ok, conf, res, fallado) => {
+  const todo = ok === n; P.paso(prog, x.id, k === 1 ? 1 : k - 1, todo ? 5 : arreglo ? 0 : P.quinto(ok, n)); guardar();
+  cierre({ x, ok, n, conf, res, titulo: todo ? `Nivel ${k + 1} listo` : '', falta: k + 2, otra, arreglar: fallado.length && (() => arreglar(dobles(fallado))), sig: todo && seguir(x, k + 1) });
+};
+function leccionR(x, k, plan, pinta, arreglo) {
+  ronda({ volver: `#leccion-${x.id}`, plan, fin: finDe(x, k, plan.length, () => abrir[k](x), (l) => leccionR(x, k, l, pinta, true), arreglo) }, pinta);
+}
 
 /* ---------- Niveles 4 y 5 y examen final ---------- */
 // Corrige: la oración trae una palabra equivocada. Se toca y se cambia.
 function corrige(q, i, total, res, volver, fin, serio) {
   const mala = mezclar(q.opciones.slice(1))[0], ops = mezclar(q.opciones.filter((o) => o !== mala));
   const trozos = q.frase.split(/(\[.+?\]|___)/).filter(Boolean).flatMap((s) => (s === '___' ? [['error', mala[0]]] : s[0] === '[' ? [['marca', s.slice(1, -1)]] : s.split(/(\s+)/).filter(Boolean).map((y) => ['no', y])));
-  const pieza = ([k, s]) => { if (k === 'marca') return `<mark>${serio ? s : palabras(s)}</mark>`; const m = s.match(/^([^\wÀ-ÿ$]*)(.*?)([.,?!;:"]*)$/s); return m[2] ? `${m[1]}<span class="nb"><button class="toca" data-k="${k}">${m[2]}</button>${m[3]}</span>` : s; };
+  const pieza = ([k, s]) => { if (k === 'marca') return `<mark>${serio ? s : palabras(s)}</mark>`; const m = s.match(/^([^\wÀ-ÿ$]*)(.*?)([.,?!;:"]*)$/s); return m[2] ? `${m[1]}<span class="nb"><button class="toca" data-k="${k}"${es(m[2])}>${m[2]}</button>${m[3]}</span>` : s; };
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res, serio ? '' : traducir)}
     <div class="lienzo"></div>
     <h1 class="pide">Lo amarillo está bien. Toca el error.</h1>
     <p class="frase centro verpista" lang="en">${serio ? '' : oir}${trozos.map(pieza).join('')}</p>
-    <div class="ops tres ${ops.some(([w]) => w.length > (innerWidth > 480 ? 11 : 7)) ? 'una' : ''} espera" lang="en">${ops.map(([w]) => `<button disabled>${w}</button>`).join('')}</div>
+    <div class="ops tres ${ops.some(([w]) => w.length > (innerWidth > 480 ? 11 : 7)) ? 'una' : ''} espera" lang="en">${ops.map(([w]) => `<button disabled${es(w)}>${w}</button>`).join('')}</div>
     <div class="resp" aria-live="polite"></div></section>`);
   let listo = false;
-  if (!serio) activar(app, () => (listo ? llena(q) : q.frase.replace(/[[\]]/g, '').replace('___', mala[0])));
+  if (!serio) activar(app, () => (listo ? llena(q) : q.frase.replace(/[[\]]/g, '').replace('___', mala[0])), facil(tema[q.tema].nivel));
   const tocas = [...app.querySelectorAll('.toca')], err = app.querySelector('[data-k=error]'), f = app.querySelector('.frase');
   err.className = 'toca p'; // reserva el alto con la opción que más ocupa
   const alto = Math.max(...q.opciones.map(([w]) => { err.textContent = w; return f.scrollHeight; })); err.className = 'toca'; err.textContent = mala[0]; f.style.height = `${Math.max(alto, f.scrollHeight) + 4}px`;
@@ -364,7 +381,7 @@ function corrige(q, i, total, res, volver, fin, serio) {
   escena((t, lugar) => (q.tipo ? t.pregunta(lugar, q.tipo) : t.puente(lugar, ...vecinos(q), q.buena)));
   const cierra = (valor, m) => {
     listo = true; bot.forEach((b, j) => { b.disabled = true; if (ops[j][0] === q.buena) b.classList.add('bien'); }); zona.classList.remove('espera');
-    err.className = `toca p ${color(q)}`; err.textContent = q.buena;
+    err.className = `toca p ${color(q)}`; err.textContent = q.buena; delete err.dataset.es;
     fin(valor, { ...m, porque: q.porque, q, clase: 'corrige' });
     carga.then(() => mueve(q, q.opciones[0], true, valor === 1));
   };
@@ -424,11 +441,11 @@ function malEscrita(x, i, total, res, volver, fin) {
   const buena = f[j][0];
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
     <h1 class="pide">Una palabra está mal escrita. Tócala.</h1>
-    <p class="frase centro" lang="en">${oir}${f.map(([w, , c], y) => junto(`<button class="toca" data-j="${y}">${y === j ? mal : w}</button>${c}${y === f.length - 1 ? '.' : ''}`)).join(' ')}</p>
+    <p class="frase centro" lang="en">${oir}${f.map(([w, , c], y) => junto(`<button class="toca" data-j="${y}"${es(w)}>${y === j ? mal : w}</button>${c}${y === f.length - 1 ? '.' : ''}`)).join(' ')}</p>
     ${FORMA.replace('class="escribe"', 'class="escribe espera"')}
     <div class="resp" aria-live="polite"></div>
     <div class="lienzo"></div></section>`);
-  activar(app, () => dicha(f)); escena((t, lugar) => t.identificar(lugar, null));
+  activar(app, () => dicha(f), facil(x.nivel)); escena((t, lugar) => t.identificar(lugar, null));
   const fo = app.querySelector('form'), e = fo.querySelector('input'), bot = [...app.querySelectorAll('.toca')], b0 = bot[j]; let listo = false;
   e.disabled = true;
   const cierra = (v, m) => { listo = true; e.disabled = fo.querySelector('button').disabled = true; b0.className = 'toca p p-x'; b0.textContent = buena; Son.sonar(v ? 'bien' : 'mal'); fin(v, m); };
@@ -445,9 +462,13 @@ function malEscrita(x, i, total, res, volver, fin) {
 const previas = (x) => { const l = deNivel(x.nivel).filter((y) => !y.lectura); return l.slice(0, x.lectura ? undefined : l.indexOf(x)); };
 const mezcla = (x) => { const l = previas(x); return l.length ? elige(l, 1)[0].id : x.id; };
 // Preguntas cuya respuesta se puede escribir: hasta tres palabras.
-function escribible(id) { let q; for (let k = 0; k < 20; k++) { q = nueva(id); if (/^[a-z'’ -]+$/i.test(q.buena) && q.buena.split(' ').length < 4) break; } return q; }
+const sePuede = (q) => { const b = q.buena.split(':')[0]; return /^[a-z'’ -]+$/i.test(b) && b.split(' ').length < 4; };
+const escribible = (id, v) => nueva(id, v, sePuede);
+// Todas las variantes que se pueden escribir, una palabra mal escrita y una lección anterior.
 function escribeTodo(x) {
-  ronda(leccionR(x, 4), (i, ...a) => (i % 5 === 2 ? malEscrita(x, i, ...a) : escribe(escribible(i % 5 === 1 || i % 5 === 4 || x.lectura ? mezcla(x) : x.id), i, ...a)));
+  const v = x.lectura ? [] : x.plantillas.map((_, i) => i).filter((i) => Array.from({ length: 6 }, () => x.plantillas[i]()).some(sePuede));
+  const plan = x.lectura ? ['mezcla', 'mezcla', 'letras', 'mezcla', 'mezcla'] : [...variantes(x, v).slice(0, Math.max(3, v.length)), 'letras', 'mezcla'];
+  leccionR(x, 4, plan, (que, ...a) => (que === 'letras' ? malEscrita(x, ...a) : que === 'mezcla' ? escribe(escribible(mezcla(x)), ...a) : escribe(escribible(x.id, que), ...a)));
 }
 
 // Una pregunta de opciones a un solo intento, para el examen final.
@@ -477,14 +498,14 @@ function examen(x) {
   const plan = x.lectura ? [[opcion, propio], [opcion, propio], [corrige, m()], [opcion, m()], [opcion, propio], [escribe, m()], [corrige, m()], [opcion, propio], [escribe, m()], [opcion, propio]]
     : [[opcion, propio], [opcion, propio], [corrige, propio], [opcion, m()], [escribe, propio], [corrige, propio], [opcion, propio], [corrige, m()], [escribe, propio], [corrige, propio]];
   ronda({
-    volver: `#leccion-${x.id}`, total: 10, unico: true,
+    volver: `#leccion-${x.id}`, plan,
     fin(ok, conf, res) {
       P.paso(prog, x.id, 4, ok); guardar();
       const pasa = ok / 10 >= P.META, prox = temas[temas.indexOf(x) + 1];
       cierre({ x, ok, n: 10, conf, res, recomienda: recomendar(x, ok, conf, res), titulo: pasa ? 'Lección dominada' : 'Todavía no', otra: () => examen(x),
         sig: pasa && (prox ? ['Próxima lección', () => { location.hash = `leccion-${prox.id}`; }] : ['Simulacro', () => { location.hash = 'simulacro'; }]) });
     },
-  }, (i, ...a) => { const [f, id] = plan[i]; f(f === escribe ? escribible(id) : nueva(id), i, ...a, true); });
+  }, ([f, id], ...a) => f(f === escribe ? escribible(id) : nueva(id), ...a, true));
 }
 // De lo fallado a la parte exacta que conviene repasar, de más a menos urgente.
 function recomendar(x, ok, conf, res) {
@@ -502,7 +523,7 @@ function recomendar(x, ok, conf, res) {
 }
 
 /* ---------- Piezas: de una palabra a toda la oración ---------- */
-const ETAPAS = [['Una palabra', 'Di qué pieza es'], ['Encuéntrala', 'Tócala en la oración'], ['Dos piezas', 'Marca todas las que veas'], ['Oración completa', 'Marca cada palabra']];
+const ETAPAS = [['Una palabra', 'Di qué pieza es'], ['Encuéntrala', 'Tócala en la oración'], ['Dos piezas', 'Marca todas las que veas'], ['Oración completa', 'Marca cada palabra'], ['Escribe', 'Escribe la pieza que falta']];
 function reto(n) {
   const h = P.etapasHechas(prog, n.id);
   pantalla(`<section class="ancho unidad">
@@ -512,29 +533,50 @@ function reto(n) {
   </section>`);
   app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => etapa(n, i); });
 }
-function etapa(n, k) {
+function etapa(n, k, plan = [...mezclar(TS), mezclar(TS)[0]], arreglo = false) {
+  const volver = `#piezas-${n.id.toLowerCase()}`;
   ronda({
-    volver: `#piezas-${n.id.toLowerCase()}`,
-    fin(ok, conf) {
-      P.etapa(prog, n.id, k, ok); guardar();
-      const pasa = ok / 5 >= P.META;
-      cierre({ ok, n: 5, conf, salida: [n.id, `#piezas-${n.id.toLowerCase()}`], titulo: pasa ? `Etapa ${k + 1} lista` : '', otra: () => etapa(n, k), sig: pasa && (k < 3 ? [ETAPAS[k + 1][0], () => etapa(n, k + 1)] : [`Lecciones ${n.id}`, () => { location.hash = `nivel-${n.id.toLowerCase()}`; }]) });
+    volver, plan,
+    fin(ok, conf, res, fallado) {
+      const todo = ok === plan.length; P.etapa(prog, n.id, k, todo ? 5 : arreglo ? 0 : P.quinto(ok, plan.length)); guardar();
+      cierre({ ok, n: plan.length, conf, salida: [n.id, volver], titulo: todo ? `Etapa ${k + 1} lista` : '', falta: k < 4 ? k + 2 : 9, otra: () => etapa(n, k), arreglar: fallado.length && (() => etapa(n, k, dobles(fallado), true)), sig: todo && (k < 4 ? [ETAPAS[k + 1][0], () => etapa(n, k + 1)] : [`Lecciones ${n.id}`, () => { location.hash = `nivel-${n.id.toLowerCase()}`; }]) });
     },
-  }, (i, ...a) => piezas(k, n.id, i, ...a, mezclar(TS)[0]));
+  }, (t, ...a) => (k === 4 ? escribePieza(n.id, ...a, t) : piezas(k, n.id, ...a, t)));
+}
+
+// Etapa 5: falta una pieza y se escribe, con su tipo, su primera letra y su significado.
+function escribePieza(nivel, i, total, res, volver, fin, t) {
+  const f = frase(nivel, t), j = mezclar(f.map((w, y) => y).filter((y) => y && f[y][1] === t))[0] ?? f.findIndex((w) => w[1] === t), buena = f[j][0].toLowerCase();
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
+    <h1 class="pide">Escribe el ${tipo(t)} que falta</h1>
+    <p class="frase centro" lang="en">${oir}${f.map(([w, , c], y) => junto((y === j ? '<span class="hueco" role="img" aria-label="espacio en blanco">&nbsp;</span>' : palabras(w)) + c + (y === f.length - 1 ? '.' : ''))).join(' ')}</p>
+    <p class="da"><span lang="en">${buena[0]}…</span> ${significado(buena)?.es.split(';')[0] || ''}</p>
+    ${FORMA}
+    <div class="resp" aria-live="polite"></div>
+    <div class="lienzo"></div></section>`);
+  let listo = false; activar(app, () => (listo ? dicha(f) : dicha(f.map((w, y) => (y === j ? ['blank', '', w[2]] : w)))), facil(nivel));
+  escena((tb, lugar) => tb.identificar(lugar, null));
+  const fo = app.querySelector('form'), e = fo.querySelector('input'); e.focus({ preventScroll: true });
+  fo.onsubmit = (ev) => {
+    ev.preventDefault(); if (listo || !e.value.trim()) return;
+    const c = compara(e.value, buena, existe); listo = true; e.disabled = fo.querySelector('button').disabled = true;
+    const h = app.querySelector('.hueco'); h.className = `hueco lleno p-${t}`; h.textContent = f[j][0];
+    if (c.valor === 1) P.acertar(prog, t); tablero?.encajar(t, c.valor ? t : TS.find((y) => y !== t)); if (!tablero) Son.sonar(c.valor ? 'bien' : 'mal');
+    fin(c.valor, { ...calificar(c, buena, c.valor === 0 && c.cerca), porque: `<b lang="en">${f[j][0]}</b> dice ${PISTA[t]}.` });
+  };
 }
 
 function piezas(k, nivel, i, total, res, volver, fin, t) {
-  if (i && k < 2) t = mezclar(TS)[0];
   const f = frase(nivel, t), marca = f.map((w, j) => (w[1] ? j : -1)).filter((j) => j >= 0), foco = f.findIndex((w) => w[1] === t);
   const otroT = mezclar(TS.filter((y) => y !== t && f.some((w) => w[1] === y)))[0], usa = k === 3 ? TS : k === 2 ? TS.filter((y) => y === t || y === otroT) : [];
   const pide = [`¿Qué pieza es la palabra marcada?`, `Toca un ${tipo(t)}`, `Marca cada ${usa.map(tipo).join(' y cada ')}`, 'Marca todas las piezas'][k];
-  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, k ? traducir : '')}
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
     <div class="lienzo"></div>
     <h1 class="pide">${pide}</h1>
-    <p class="frase centro" lang="en">${oir}${f.map(([w, y, c], j) => junto((y && k ? `<button class="pinta" data-j="${j}">${w}</button>` : k === 0 && j === foco ? `<button class="w foco">${w}</button>` : palabras(w)) + c + (j === f.length - 1 ? '.' : ''))).join(' ')}</p>
+    <p class="frase centro" lang="en">${oir}${f.map(([w, y, c], j) => junto((y && k ? `<button class="pinta" data-j="${j}"${es(w)}>${w}</button>` : k === 0 && j === foco ? `<button class="w foco">${w}</button>` : palabras(w)) + c + (j === f.length - 1 ? '.' : ''))).join(' ')}</p>
     ${k === 1 ? '' : `<div class="ops piezas">${(k ? usa : TS).map((y) => `<button data-t="${y}">${tipo(y)}</button>`).join('')}</div>`}
     <div class="resp" aria-live="polite"></div></section>`);
-  activar(app, () => dicha(f));
+  activar(app, () => dicha(f), facil(nivel));
   const bot = [...app.querySelectorAll('.piezas button')], pal = [...app.querySelectorAll('.pinta')], tipoDe = (b) => f[b.dataset.j][1];
   const nombre = (y) => `<span lang="en">${TIPO[y]}</span>`;
 
@@ -589,8 +631,8 @@ function piezas(k, nivel, i, total, res, volver, fin, t) {
       b.className = `pinta p p-${y} era`;
     });
     bot.forEach((b) => { b.disabled = true; b.removeAttribute('aria-pressed'); });
-    const ok = bien / meta >= P.META, perfecto = !falla.size;
-    fin(ok, { titulo: `${bien} de ${meta}`, detalle: `${perfecto ? '' : 'Las subrayadas ya tienen su color correcto. '}${usa.map((z) => `<span class="nb">${nombre(z)}: ${PISTA[z]}</span>`).join(', ')}.`, conf });
+    const perfecto = !falla.size;
+    fin(perfecto ? 1 : bien / meta >= P.META ? 0.5 : 0, { titulo: `${bien} de ${meta}`, detalle: `${perfecto ? '' : 'Las subrayadas ya tienen su color correcto. '}${usa.map((z) => `<span class="nb">${nombre(z)}: ${PISTA[z]}</span>`).join(', ')}.`, conf });
       tablero?.revisar(usa.filter((z) => !falla.has(z)), [...falla]);
   };
   tecla = (j) => usar(usa[j]);
@@ -601,14 +643,14 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // Paso 2 en los demás temas: toca la palabra que da la pista.
 function buscaPista(x) {
-  ronda(leccionR(x, 1), (i, total, res, volver, fin) => {
-    const q = nueva(x.id), base = q.texto || q.frase;
+  leccionR(x, 1, variantes(x), (v, i, total, res, volver, fin) => {
+    const q = nueva(x.id, v), base = q.texto || q.frase;
     const trozos = base.split(/(\[.+?\]|___)/).filter(Boolean).flatMap((s) => (s === '___' ? [['=', q.buena]] : s[0] === '[' ? [['si', s.slice(1, -1)]] : q.texto ? s.split(/(?<=[.!?:]["]?\s|\n)/).map((y) => ['no', y]) : s.split(/(\s+)/).filter(Boolean).map((y) => ['no', y])));
-    const pieza = ([k, s]) => (k === '=' ? `<span class="p p-x">${s}</span>` : /^[\s—.,?!"]*$/.test(s) && k === 'no' ? s : `${s.match(/^\s*/)[0]}<button class="toca" data-k="${k}">${s.trim()}</button>${s.trim() ? s.match(/\s*$/)[0] : ''}`);
+    const pieza = ([k, s]) => (k === '=' ? `<span class="p p-x">${s}</span>` : /^[\s—.,?!"]*$/.test(s) && k === 'no' ? s : `${s.match(/^\s*/)[0]}<button class="toca" data-k="${k}"${es(s)}>${s.trim()}</button>${s.trim() ? s.match(/\s*$/)[0] : ''}`);
     pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
       ${q.texto ? `<div class="pide"><h1 lang="en">${palabras(q.frase)}</h1><p>Toca la parte del texto que da la respuesta.</p></div><div class="hoja" lang="en">${oir}${trozos.map(pieza).join('')}</div>` : `<div class="lienzo"></div><div class="pide"><h1>¿Qué palabra te hace usar <b class="c-x" lang="en">${q.buena}</b>?</h1>${i ? '' : '<p>La respuesta ya está puesta en morado. Toca la palabra que obliga a usarla: esa es la pista.</p>'}</div><p class="frase centro" lang="en">${oir}${trozos.map(pieza).join('')}</p>`}
       <div class="resp" aria-live="polite"></div></section>`);
-    activar(app, () => llena(q));
+    activar(app, () => llena(q), facil(x.nivel) && !q.texto);
     const bot = [...app.querySelectorAll('.toca')];
     if (!q.texto) escena((t, lugar) => t.sinPista(lugar, ...vecinos(q), q.buena));
     bot.forEach((b) => {
@@ -626,17 +668,18 @@ function buscaPista(x) {
 }
 
 // Paso 3, exámenes y simulacro. unico: un solo intento y sin ayudas.
-function practicar(modo, ids, { unico = false, reloj = false, alFinal } = {}) {
+// ids: lecciones, o [lección, variante].
+function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo } = {}) {
   const res = [], x = tema[modo], inicioT = Date.now(), volver = x ? `#leccion-${x.id}` : modo.startsWith('examen') ? `#nivel-${modo.slice(7)}` : '#inicio';
   const tiempo = () => { const s = Math.floor((Date.now() - inicioT) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const paso = () => {
     const i = res.length;
-    if (i === ids.length) return alFinal ? alFinal(res.filter((r) => r.ok).length, res) : terminar(modo, res, reloj && tiempo());
-    const q = nueva(ids[i]), ops = mezclar(q.opciones); let intentos = 0, listo = false;
+    if (i === ids.length) return alFinal ? alFinal(res.filter((r) => r.ok).length, res) : terminar(modo, res, reloj && tiempo(), arreglo);
+    const q = nueva(...[ids[i]].flat()), ops = mezclar(q.opciones); let intentos = 0, listo = false;
     pantalla(`<section class="quiz">${cabeza(i, ids.length, volver, res.map((r) => r.ok), (reloj ? `<span class="reloj" role="timer">${tiempo()}</span>` : '') + (unico ? '' : traducir))}
       ${q.texto ? texto(q, !unico) : '<div class="lienzo"></div>'}
       <p class="frase" lang="en">${q.texto ? (unico ? q.frase : palabras(q.frase)) : (unico ? '' : oir) + conHueco(q.frase, !unico)}</p>
-      <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button>${w}</button>`).join('')}</div>
+      <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button${unico ? '' : es(w)}>${w}</button>`).join('')}</div>
       <div class="resp" aria-live="polite"></div>
     </section>`);
     // Antes de responder, el espacio se lee "blank"; después, la oración completa.
@@ -680,22 +723,23 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal } = {}) {
 }
 addEventListener('keydown', (e) => { if (tecla && !e.target.matches('input,textarea') && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) tecla(e.key - 1); });
 
-function terminar(modo, res, tiempo) {
+function terminar(modo, res, tiempo, arreglo) {
   const ok = res.filter((r) => r.ok).length, n = res.length, x = tema[modo];
   if (modo === 'repaso') { for (const id of new Set(res.map((r) => r.q.tema))) if (res.every((r) => r.q.tema !== id || r.ok)) P.repasado(prog, id); }
-  else P.cerrarSesion(prog, modo, ok, n);
-  let titulo, sig, otra;
+  else if (!arreglo || ok === n) P.cerrarSesion(prog, modo, ok, n);
+  let titulo, sig, otra, arreglar, falta;
   if (modo === 'nivel') {
     const por = niveles.map((v) => res.filter((r) => r.ok && tema[r.q.tema].nivel === v.id).length);
     prog.sugerido = niveles[Math.max(0, por.findIndex((c) => c < 2))].id; if (por.every((c) => c >= 2)) prog.sugerido = 'C1';
     titulo = `Empieza en ${prog.sugerido}`; sig = [`Ir a ${prog.sugerido}`, () => { location.hash = `nivel-${prog.sugerido.toLowerCase()}`; }];
   } else if (x) {
     otra = () => abrir[2](x);
-    if (ok / n >= P.META) { titulo = 'Nivel 3 listo'; sig = seguir(x, 3); }
+    if (ok === n) { titulo = 'Nivel 3 listo'; sig = seguir(x, 3); }
+    else { falta = 4; arreglar = () => practicar(x.id, dobles(res.filter((r) => !r.ok).map((r) => [x.id, r.q.v])), { arreglo: true }); }
   } else if (modo !== 'repaso') otra = () => especial(modo);
   guardar();
   const conf = res.filter((r) => !r.ok && r.q.tipo && r.dicho[1] && r.dicho[1] !== r.q.tipo).map((r) => [r.q.tipo, r.dicho[1]]);
-  cierre({ x, ok, n, res, conf, titulo, tiempo, sig, otra });
+  cierre({ x, ok, n, res, conf, titulo, tiempo, sig, otra, arreglar, falta });
 }
 
 // "Confundes adverb con adjective", una vez por pareja, con lo que dice cada uno.
@@ -705,7 +749,7 @@ function confundes(conf) {
 }
 
 // Cierre: primero qué repasar, con el botón para hacerlo, y luego lo que ya sale.
-function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, salida }) {
+function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, salida, arreglar, falta }) {
   const buena = ok / n >= P.META, faltan = Math.ceil(n * P.META - ok), porTema = {};
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
   const ids = Object.keys(porTema), flojos = ids.filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]), firmes = ids.filter((id) => !flojos.includes(id));
@@ -714,8 +758,8 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>
     <div><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p>
-    <h1>${titulo || (buena ? 'Muy bien' : `Te falta${faltan === 1 ? '' : 'n'} ${faltan} para pasar`)}</h1></div>
-    <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || (flojos.length && !x) ? 'claro' : ''}" id="otra">Otra vez, frases nuevas</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a></div>
+    <h1>${titulo || (falta ? `Corrige ${n - Math.floor(ok) === 1 ? 'un fallo' : 'lo que falló'}${falta < 7 ? ` y abres el ${salida ? 'siguiente' : `nivel ${falta}`}` : ''}` : buena ? 'Muy bien' : `Te falta${faltan === 1 ? '' : 'n'} ${faltan} para pasar`)}</h1></div>
+    <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${arreglar ? '<button class="b" id="arregla">Corregir lo que falló</button>' : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || arreglar || (flojos.length && !x) ? 'claro' : ''}" id="otra">Otra vez, frases nuevas</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a></div>
     ${recomienda.length ? `<div><h2>Te recomiendo repasar</h2><div class="plan suelto recs">${recomienda.map(([a, b]) => `<button><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>` : ''}
     ${flojos.length && !x ? `<div><h2>Necesitas repasar</h2><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></div>` : ''}
     ${errores.length ? `<div><h2>${recomienda.length ? 'Lo que falló' : 'Necesitas repasar'}</h2><ul class="err">${errores.map(linea).join('')}</ul></div>` : ''}
@@ -727,6 +771,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   app.querySelectorAll('.recs button').forEach((b, i) => { b.onclick = recomienda[i][2]; });
   if (sig) { const b = app.querySelector('#sigue'); b.textContent = sig[0]; b.onclick = sig[1]; }
   if (otra) app.querySelector('#otra').onclick = otra;
+  if (arreglar) app.querySelector('#arregla').onclick = arreglar;
   const rp = app.querySelector('#repasa'); if (rp) rp.onclick = () => { const f = flojos.slice(0, 5); practicar('repaso', mezclar([...f, ...f])); };
 }
 
