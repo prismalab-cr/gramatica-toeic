@@ -3,8 +3,8 @@ export const DIAS = [1, 3, 7]; // el tema fallado vuelve después de 1, 3 y 7 d�
 export const META = 0.8; // se pasa con 80 de 100
 // De un resultado cualquiera a la escala de 5 que se guarda: 4 es pasar (80) y 5 solo si todo salió bien.
 export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / n) * 10) / 2));
-// Estrellas de un resultado guardado: 0 si no pasa, 1 desde 80, 2 desde 90 y 3 con 100.
-export const estrellas = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
+// Marco de un resultado guardado: 0 si no pasa, 1 (bronce) desde 80, 2 (plata) desde 90 y 3 (oro) con 100.
+export const medalla = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
 // Al corregir lo que falló, lo recuperado se suma al resultado anterior: a = { ok, n } o nada.
 export const trasCorregir = (a, ok, n) => (a ? [ok === n ? a.n : Math.floor((a.ok + (a.n - a.ok) * (ok / n)) * 4) / 4, a.n] : [ok, n]);
 export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, sugerido: '' });
@@ -68,8 +68,10 @@ export function corregir(p, k, ahora = Date.now()) { if (p.fallos[k]?.[0]) p.fal
 // Los que faltan: primero los más repetidos y luego los más viejos.
 export const fallosDe = (p) => Object.entries(p.fallos).filter(([, v]) => v[0]).sort(([, a], [, b]) => b[0] - a[0] || a[1] - b[1]).map(([k, v]) => [k, v[0]]);
 
+// Se guardan las 20 últimas, y siempre la mejor.
+const ultimas = (l) => { const m = l.reduce((a, b) => (b[1] / b[2] >= a[1] / a[2] ? b : a), l[0]), u = l.slice(-20); return u.includes(m) || !m ? u : [m, ...l.slice(-19)]; };
 export function cerrarSesion(p, cual, ok, total, hoy = fecha()) {
-  p.sesiones[cual] = [...(p.sesiones[cual] || []), [hoy, ok, total]].slice(-20);
+  p.sesiones[cual] = ultimas([...(p.sesiones[cual] || []), [hoy, ok, total]]);
 }
 export const aprobada = (p, cual, meta = META) => (p.sesiones[cual] || []).some(([, ok, n]) => ok / n >= meta);
 
@@ -81,14 +83,14 @@ export function paso(p, tema, cual, valor) {
   a[cual] = Math.max(a[cual], valor);
 }
 // Los niveles de una lección: entiende, identifica, elige, corrige, escribe y examen.
-// Devuelve las estrellas de cada uno (0 es que falta).
+// Devuelve el marco de cada uno (0 es que falta).
 // En pasos se guardan todos menos "elige", que sale de sus sesiones.
 export function pasosHechos(p, tema) {
   const [m = 0, i = 0, c = 0, e = 0, x = 0] = p.pasos[tema] || [];
-  return [m > 0 ? 3 : 0, estrellas(i), estrellas(mejor(p, tema)), estrellas(c), estrellas(e), estrellas(quinto(x, 10))];
+  return [m > 0 ? 3 : 0, medalla(i), medalla(mejor(p, tema)), medalla(c), medalla(e), medalla(quinto(x, 10))];
 }
 // Después del examen queda un reto extra: escribir la oración completa.
-export const retoHecho = (p, tema) => estrellas(p.pasos[tema]?.[5] || 0);
+export const retoHecho = (p, tema) => medalla(p.pasos[tema]?.[5] || 0);
 // Dominada: examen final con al menos 8 de 10.
 export const dominada = (p, tema) => pasosHechos(p, tema)[5] > 0;
 
@@ -97,13 +99,13 @@ export function etapa(p, nivel, k, ok) {
   const a = (p.piezas[nivel] ||= [0, 0, 0, 0, 0]);
   a[k] = Math.max(a[k], ok);
 }
-export const etapasHechas = (p, nivel) => (p.piezas[nivel] || [0, 0, 0, 0, 0]).map(estrellas);
+export const etapasHechas = (p, nivel) => (p.piezas[nivel] || [0, 0, 0, 0, 0]).map(medalla);
 
 // Verbos: cuánto se lleva de cada uno (4 ya es completo). Vocabulario: las 4 etapas de cada tema.
 export const verboA = (p, v, n) => { p.verbos[v] = Math.max(p.verbos[v] || 0, n); };
 export const verboListo = (p, v) => (p.verbos[v] || 0) >= 4;
 export function vocabA(p, id, k, n) { const a = (p.vocab[id] ||= [0, 0, 0, 0, 0]); a[k] = Math.max(a[k] || 0, n); }
-export const vocabHecho = (p, id) => [0, 1, 2, 3, 4].map((i) => estrellas(p.vocab[id]?.[i] || 0));
+export const vocabHecho = (p, id) => [0, 1, 2, 3, 4].map((i) => medalla(p.vocab[id]?.[i] || 0));
 
 // Confusiones entre tipos de palabra: "rj" es un adverb que se tomó por adjective.
 export function confundir(p, buena, dicha) { p.conf[buena + dicha] = Math.min((p.conf[buena + dicha] || 0) + 1, 9); }
@@ -143,7 +145,7 @@ export function importar(codigo, temas) {
     }
     for (const id of [...temas, 'simulacro', 'nivel', ...['a0', 'a1', 'a2', 'b1', 'b2', 'c1'].map((n) => 'examen-' + n)]) {
       const s = x.sesiones?.[id];
-      if (Array.isArray(s)) p.sesiones[id] = s.filter((r) => Array.isArray(r) && dia(r[0]) && int(r[1]) && int(r[2]) && r[2] > 0 && r[1] <= r[2]).map((r) => r.slice(0, 3)).slice(-20);
+      if (Array.isArray(s)) p.sesiones[id] = s.filter((r) => Array.isArray(r) && dia(r[0]) && int(r[1] * 4) && int(r[2]) && r[2] > 0 && r[1] <= r[2]).map((r) => r.slice(0, 3)).slice(-20);
     }
     for (const n of ['A0', 'A1', 'A2', 'B1', 'B2', 'C1']) { const a = x.piezas?.[n]; if (Array.isArray(a) && a.length >= 4 && a.every((v) => int(v * 4))) p.piezas[n] = [0, 1, 2, 3, 4].map((k) => Math.min(a[k] || 0, 5)); }
     for (const [k, v] of Object.entries(x.dias || {})) if (dia(k) && par(v) && v[0] <= v[1]) p.dias[k] = v.slice(0, 2);
@@ -166,7 +168,7 @@ export function unir(a, b) {
   p.sesiones = junta(a.sesiones, b.sesiones, (x, y) => {
     const veces = (l, k) => l.filter((r) => r.join() === k).length, l = [...x];
     for (const k of new Set(y.map((r) => r.join()))) for (let i = veces(x, k); i < veces(y, k); i++) l.push(y.find((r) => r.join() === k));
-    return l.sort((r, s) => (r[0] < s[0] ? -1 : r[0] > s[0] ? 1 : 0)).slice(-20);
+    return ultimas(l.sort((r, s) => (r[0] < s[0] ? -1 : r[0] > s[0] ? 1 : 0)));
   });
   p.fallos = junta(a.fallos || {}, b.fallos || {}, (x, y) => (y[1] > x[1] ? y : x));
   p.sugerido = a.sugerido || b.sugerido;

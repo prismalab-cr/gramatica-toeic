@@ -39,15 +39,16 @@ export function hazHistorias(k) {
     return { ...h, g, nombres };
   }
   const turno = (h, i, t = llano(h.lineas[i][1])) => `[${h.g[h.lineas[i][0] === 'A' ? 0 : 1]}]${t}`;
+  const quien = (h, i) => h.nombres[h.lineas[i][0] === 'A' ? 0 : 1];
   const todo = (h) => (h.titulo ? llano(h.lineas.map((l) => l[1]).join(' ')) : h.lineas.map((_, i) => turno(h, i)).join(' // '));
   const pinta = (h) => (h.titulo ? `<div class="hoja" lang="en">${oir}<b>${palabras(h.titulo)}</b><br>${palabras(todo(h))}</div>`
-    : `<div class="charla" lang="en">${oir}<div>${h.lineas.map((l, i) => practica.globo(turno(h, i), l[0] === 'B')).join('')}</div></div>`);
+    : `<div class="charla" lang="en">${oir}<div>${h.lineas.map((l, i) => practica.globo(turno(h, i), l[0] === 'B', quien(h, i))).join('')}</div></div>`);
   // La línea i con un espacio, y antes lo que dijo la otra persona.
   const enCharla = (h, i, t) => (i ? `${turno(h, i - 1)} // ${turno(h, i, t)}` : turno(h, i, t));
 
   /* ---------- Pantallas ---------- */
   function indice(n) {
-    const l = figuras.filter((f) => f.nivel === n.id), fila = (c, titulo) => `<h2>${titulo}</h2><div class="cartas tres">${l.map((f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), c + f.id))}" href="#${dir(c, f)}">${k.placa(P.vocabHecho(k.prog(), c + f.id))}<span class="ocho">${f.palabras.slice(0, 4).map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${puntosDe(P.vocabHecho(k.prog(), c + f.id), 'etapas')}</a>`).join('')}</div>`;
+    const l = figuras.filter((f) => f.nivel === n.id), fila = (c, titulo) => `<h2>${titulo}</h2><div class="cartas tres">${l.map((f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), c + f.id))}" href="#${dir(c, f)}"><span class="ocho">${f.palabras.slice(0, 4).map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${puntosDe(P.vocabHecho(k.prog(), c + f.id), 'etapas')}</a>`).join('')}</div>`;
     pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>Conversaciones y lecturas</h1><p>Usan las palabras de cada tema. Cada vez son diferentes.</p></div></section>
       <section>${fila('C', 'Conversaciones')}${fila('L', 'Lecturas')}<p><a href="#nivel-${n.id.toLowerCase()}">Volver a ${n.id}</a></p></section>`);
   }
@@ -78,7 +79,7 @@ export function hazHistorias(k) {
     function corre() {
       const n = plan.length;
       ronda({ volver, plan, corrige: arreglo, clave: (d) => (d.m ? `W|${f.id}|${d.m.w}` : `H|${id}|${e}`), fin(ok, conf, res, mal) {
-        const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), bien = P.estrellas(v); P.vocabA(k.prog(), id, e, v); k.guardar();
+        const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), bien = P.medalla(v); P.vocabA(k.prog(), id, e, v); k.guardar();
         cierre({ ok: t, n: m, salida: [f.nombre, volver], titulo: bien ? (e === 4 ? `${NOMBRE[c]} completa` : `Etapa ${e + 1} lista`) : '', otraTexto: c === 'C' ? 'Otra conversación' : 'Otra lectura', otra: () => etapa(c, f, e), arreglar: mal.length && (() => etapa(c, f, e, mal, { ok: t, n: m })),
           sig: bien && (e < 4 ? [ETAPAS[c][e + 1][0], () => etapa(c, f, e + 1)] : c === 'C' ? ['Ahora una lectura', () => { location.hash = dir('L', f); }] : ['Más temas', () => { location.hash = `historias-${f.nivel.toLowerCase()}`; }]) });
       } }, (d, ...a) => dibuja(d, f, ...a));
@@ -117,8 +118,8 @@ export function hazHistorias(k) {
     const elegir = (j) => { if (listo || !bot[j]) return; listo = true; const ok = ops[j] === q.buena; bot.forEach((b, z) => { b.disabled = true; if (ops[z] === q.buena) b.classList.add('bien'); else if (z === j) b.classList.add('falla'); }); Son.sonar(ok ? 'bien' : 'mal'); fin(ok, { titulo: ok ? '' : `Es: <span lang="en">${q.buena}</span>`, detalle: ok ? '' : h.titulo ? 'Búscalo en el texto antes de seguir.' : 'Búscalo en la conversación antes de seguir.' }); };
     bot.forEach((b, j) => { b.onclick = () => elegir(j); }); k.teclas(elegir);
   }
-  const contexto = ({ h, i }) => (!h.titulo && i ? practica.globo(turno(h, i - 1), 0) : '');
-  const mia = ({ h, i }, dentro) => (h.titulo ? `<p class="frase centro" lang="en">${oir}${dentro}</p>` : practica.globo(turno(h, i, '\u0001'), 1).replace('\u0001', dentro));
+  const contexto = ({ h, i }) => (!h.titulo && i ? practica.globo(turno(h, i - 1), 0, quien(h, i - 1)) : '');
+  const mia = ({ h, i }, dentro) => (h.titulo ? `<p class="frase centro" lang="en">${oir}${dentro}</p>` : practica.globo(turno(h, i, '\u0001'), 1, quien(h, i)).replace('\u0001', dentro));
   const marco = (d, dentro) => (d.h.titulo ? mia(d, dentro) : `<div class="frase dialogo" lang="en">${oir}<div>${contexto(d)}${mia(d, dentro)}</div></div>`);
   const dicha = (d) => (d.h.titulo ? d.o : turno(d.h, d.i, d.o));
 
@@ -154,10 +155,16 @@ export function hazHistorias(k) {
     };
   }
 
+  // Una pregunta de comprensión para el examen: el texto va sin audio ni significados.
+  function deExamen(f) {
+    const c = uno(['C', 'L']), h = nueva(c, f), q = uno(h.pide);
+    return { html: pinta(h).replace(oir, '').replace(/<button class="w"[^>]*>(.*?)<\/button>/g, '$1'), pide: q.pide, buena: q.buena, ops: mezclar([q.buena, ...q.malas]), porque: h.titulo ? 'El dato está en el texto.' : 'El dato está en la conversación.', clave: `H|${c}${f.id}|0` };
+  }
+
   function ruta(h) {
     const n = niveles.find((v) => h === `historias-${v.id.toLowerCase()}`); if (n) { indice(n); return true; }
     const m = h.match(/^(hablar|leer)-(.+)$/), f = m && figura[m[2].toUpperCase()]; if (f) { tema(m[1] === 'hablar' ? 'C' : 'L', f); return true; }
     return false;
   }
-  return { ruta, una, nombreDe, etapasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].flatMap((c) => P.vocabHecho(k.prog(), c + f.id))), hechas: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].map((c) => P.vocabHecho(k.prog(), c + f.id).every(Boolean))) };
+  return { ruta, una, deExamen, nombreDe, etapasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].flatMap((c) => P.vocabHecho(k.prog(), c + f.id))), hechas: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].map((c) => P.vocabHecho(k.prog(), c + f.id).every(Boolean))) };
 }

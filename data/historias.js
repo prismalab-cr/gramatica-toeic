@@ -703,12 +703,14 @@ for (const l of GUION.split('\n')) {
 // Arma un guion: elige las piezas y devuelve { titulo, lineas: [[quién, texto con [palabra]]], pide }.
 //  nombres: los de A y B. En las lecturas, quién es ''.
 export function armaGuion(x, nombres = []) {
+  // En las preguntas, A y B son quienes hablan. Al inicio de una opción, "A badge" es el artículo.
+  const [a, b] = nombres, conNombre = (t, todas) => (!a || x.titulo ? t : t.replace(/\bB\b/g, b).replace(todas ? /\bA\b/g : /\bA(?='s\b|$| (?:lost|has|should)\b)/g, a));
   const v = { a: nombres[0], b: nombres[1] }, l = {};
   const llena = (t) => t.replace(/\{(\w)(?::([^}]*))?\}/g, (_, k, ops) => { if (ops) { l[k] = ops.split('/'); v[k] = Q(l[k]); } return v[k]; });
   const lineas = x.lineas.map((t) => { const m = t.match(/^([AB]): (.*)$/); return m ? [m[1], llena(m[2])] : ['', llena(t)]; });
   const pide = x.pide.map(([p, ...ops]) => {
     const sobran = {}, listas = ops.map((o) => may(llena(o.replace(/\{(\w)!\}/g, (_, k) => { sobran[k] ||= l[k].filter((y) => y !== v[k]).sort(() => Math.random() - 0.5); return sobran[k].pop() || '\0'; }))));
-    return { pide: llena(p), buena: listas[0], malas: [...new Set(listas.slice(1))].filter((o) => !o.includes('\0') && o !== listas[0]) };
+    return { pide: conNombre(llena(p), true), buena: conNombre(listas[0]), malas: [...new Set(listas.slice(1))].filter((o) => !o.includes('\0') && o !== listas[0]).map((o) => conNombre(o)) };
   });
   return { id: x.id, titulo: x.titulo && llena(x.titulo), lineas, pide };
 }

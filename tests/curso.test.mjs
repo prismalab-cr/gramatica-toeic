@@ -220,8 +220,8 @@ test('cada tema tiene tres conversaciones y dos lecturas que usan sus palabras',
   }
 });
 
-test('se pasa con 80: una estrella, dos desde 90 y tres solo con 100', () => {
-  const e = (ok, n) => P.estrellas(P.quinto(ok, n));
+test('se pasa con 80: marco de bronce, plata desde 90 y oro solo con 100', () => {
+  const e = (ok, n) => P.medalla(P.quinto(ok, n));
   assert.deepEqual([[7.75, 10], [8, 10], [8.75, 10], [9, 10], [9.75, 10], [10, 10], [4, 5]].map(([a, b]) => e(a, b)), [0, 1, 1, 2, 2, 3, 1]);
   assert.deepEqual(P.trasCorregir({ ok: 7, n: 10 }, 6, 6), [10, 10]); assert.deepEqual(P.trasCorregir({ ok: 6, n: 10 }, 3, 6), [8, 10]); assert.deepEqual(P.trasCorregir(undefined, 3, 6), [3, 6]);
 });
@@ -231,4 +231,17 @@ test('los fallos se acumulan, salen al corregirlos y se unen entre dispositivos'
   assert.deepEqual(P.fallosDe(p), [['L|tipos|0', 2], ["W|SA1-0|can't stand", 1], ['V|go|p', 1]]); assert.deepEqual(P.importar(P.exportar(p), []).fallos, p.fallos);
   const otro = structuredClone(p); P.corregir(p, 'V|go|p', 9); assert.equal(P.fallosDe(p).length, 2); assert.equal(P.fallosDe(P.unir(p, otro)).length, 2); assert.equal(P.fallosDe(P.unir(otro, p)).length, 2);
   for (let i = 0; i < 500; i++) P.fallar(p, `V|a${i}|p`, 10 + i); assert.equal(Object.keys(p.fallos).length, 400);
+});
+
+test('el examen de cada nivel trae las preguntas pedidas, de todo el nivel y con una sola respuesta', async () => {
+  const { ESCRIBE, armaExamen, base } = await import('../data/examen.js'), { califica } = await import('../js/examen.js'), T = await import('../data/temas.js');
+  for (const id in ESCRIBE) { assert.ok(T.tema[id], id); ESCRIBE[id].forEach((c, v) => { for (let i = 0; i < 40; i++) { const q = T.crear(id, new Set(), { v }); assert.ok(typeof base(q) === 'string' && (!c || base(q)), `${id} ${v}: ${q.buena}`); } }); }
+  for (const n of T.niveles) for (const largo of [10, 20, 30]) {
+    const usadas = new Set(), l = armaExamen(n.id, largo, { nueva: (id, v, vale) => T.crear(id, usadas, { v, vale }), historia: () => ({ buena: 'a', ops: ['a', 'b'], clave: 'H|CA0-0|0' }) });
+    assert.equal(l.length, largo); assert.equal(l.filter((d) => d.tipo === 'escribe').length, largo / 5);
+    for (const d of l) { assert.equal(califica(d, d.buena), 1); assert.equal(califica(d, ''), 0); assert.match(d.clave, /^[LVWH]\|/); if (d.ops) { assert.equal(new Set(d.ops).size, d.ops.length); assert.equal(d.ops.filter((o) => o === d.buena).length, 1); } if (d.q) assert.equal(T.tema[d.q.tema].nivel, n.id); }
+    if (largo === 30) assert.equal(new Set(l.filter((d) => d.q).map((d) => d.q.tema)).size, T.deNivel(n.id).length);
+  }
+  assert.equal(califica({ tipo: 'escribe', buena: "don't" }, 'do not'), 1); assert.equal(califica({ tipo: 'escribe', buena: "don't" }, 'dont'), 0.75);
+  const p = P.nuevo(); P.cerrarSesion(p, 'examen-a1', 10, 10); for (let i = 0; i < 25; i++) P.cerrarSesion(p, 'examen-a1', 5.75, 10); assert.equal(p.sesiones['examen-a1'].length, 20); assert.ok(P.aprobada(p, 'examen-a1')); assert.deepEqual(P.importar(P.exportar(p), []).sesiones['examen-a1'], p.sesiones['examen-a1']);
 });

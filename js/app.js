@@ -15,6 +15,7 @@ import { cuenta, privacidad, puerta } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './voz.js';
 import { chispas, foto, hazPractica } from './practica.js';
 import { hazHistorias } from './historias.js';
+import { medallaEx, hazExamen } from './examen.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
 const app = document.getElementById('app');
@@ -139,14 +140,13 @@ const avanceNivel = (n) => { const l = deNivel(n), h = l.flatMap((x) => P.pasosH
 // Marco de lo que ya está completo: bronce (1), plata (2) u oro (3). El oro pide 100 en todo.
 const marcoDe = (h) => { const l = h.map(Number); return !l.length || l.some((x) => !x) ? 0 : l.every((x) => x === 3) ? 3 : l.reduce((a, b) => a + b) / l.length >= 2 ? 2 : 1; };
 const marco = (h) => { const m = marcoDe(h); return m ? ` marco m${m}` : ''; };
-const placa = (h) => { const m = marcoDe(h); return m ? `<span class="placa" role="img" aria-label="Completo, ${m} de 3 estrellas">${ESTRELLA.repeat(m)}</span>` : ''; };
 const deLeccionH = (x) => P.pasosHechos(prog, x.id);
-// Todo lo que hay en un nivel: lecciones, piezas, palabras, slang, conversaciones y lecturas.
-const deNivelH = (n) => [...deNivel(n).flatMap(deLeccionH), ...P.etapasHechas(prog, n), ...practica.temasDe(n), ...P.vocabHecho(prog, `S${n}-0`), ...historias.etapasDe(n)];
+// Todo lo que hay en un nivel: lecciones, piezas, palabras, slang, conversaciones, lecturas y el examen final.
+const deNivelH = (n) => [...deNivel(n).flatMap(deLeccionH), ...P.etapasHechas(prog, n), ...practica.temasDe(n), ...P.vocabHecho(prog, `S${n}-0`), ...historias.etapasDe(n), medallaEx(prog, n)];
 // Un marco de oro se celebra al verlo: la primera vez con todo, después solo con un brillo.
 const LOGROS = 'gramatica-logros';
 let ojo; function celebra() {
-  ojo?.disconnect(); const oro = [...app.querySelectorAll('.marco.m3')]; if (!oro.length || quieto.matches) return;
+  ojo?.disconnect(); const oro = [...app.querySelectorAll('a.carta.marco.m3')]; if (!oro.length || quieto.matches) return;
   let vistos = []; try { vistos = JSON.parse(localStorage.getItem(LOGROS)) || []; } catch { /* sin almacenamiento */ }
   ojo = new IntersectionObserver((l) => l.filter((e) => e.isIntersecting).forEach(({ target: c }, i) => {
     ojo.unobserve(c); const id = c.getAttribute('href'), estreno = !vistos.includes(id);
@@ -154,7 +154,6 @@ let ojo; function celebra() {
       if (!c.isConnected) return; c.classList.add('brilla'); if (!estreno) return;
       vistos.push(id); try { localStorage.setItem(LOGROS, JSON.stringify(vistos)); } catch { /* sin almacenamiento */ }
       c.animate([{ transform: 'none' }, { transform: 'scale(1.09) rotate(-2deg)', offset: 0.3 }, { transform: 'scale(.98) rotate(1deg)', offset: 0.65 }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
-      c.querySelector('.placa')?.animate([{ transform: 'translateY(-60px) scale(2.4) rotate(-30deg)', opacity: 0 }, { transform: 'translateY(4px) scale(1.2)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 760, easing: 'cubic-bezier(.3,1.2,.5,1)' });
       chispas(c, 34); [1, 2, 3, 4, 5].forEach((x) => setTimeout(() => Son.estrella(x), x * 130));
     }, 350 + i * 500);
   }), { threshold: 0.6 });
@@ -194,7 +193,7 @@ function inicio() {
   <section id="niveles">
     <h2>Elige tu nivel</h2>
     <div class="cartas cinco niv">
-      ${niveles.map((n) => `<a class="carta n${n.id}${marco(deNivelH(n.id))}" href="#nivel-${n.id.toLowerCase()}">${placa(deNivelH(n.id))}<b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>${n.puntos ? `TOEIC ${n.puntos}+` : 'Empieza aquí'}</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
+      ${niveles.map((n) => `<a class="carta n${n.id}${marco(deNivelH(n.id))}" href="#nivel-${n.id.toLowerCase()}"><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>${n.puntos ? `TOEIC ${n.puntos}+` : 'Empieza aquí'}</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
       <a class="carta sim" href="#simulacro"><b class="letra">30</b><div><h3>Simulacro</h3><span>Parte 5 con reloj</span></div></a>
     </div>
   </section>
@@ -220,15 +219,15 @@ function atlas(s, f, filtro) {
 }
 
 function nivel(n) {
-  const ex = prog.sesiones[`examen-${n.id.toLowerCase()}`]?.at(-1);
+  const ex = [medallaEx(prog, n.id)];
   pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>${n.puntos ? `TOEIC ${n.puntos}+` : 'Para quien empieza sin saber nada'}</p></div></section>
   <section><div class="cartas">
-    <a class="carta piezas-c${marco(P.etapasHechas(prog, n.id))}" href="#piezas-${n.id.toLowerCase()}">${placa(P.etapasHechas(prog, n.id))}<span class="cuatro">${TS.map((t) => icono(t)).join('')}</span><h3>Piezas de la oración</h3>${puntosDe(P.etapasHechas(prog, n.id), 'etapas')}</a>
-    <a class="carta ex-p${marco(practica.temasDe(n.id))}" href="#palabras-${n.id.toLowerCase()}">${placa(practica.temasDe(n.id))}<span class="muestra">${figurasDe(n.id, 3)}</span><h3>Palabras con figuras</h3>${puntosDe(practica.temasDe(n.id), 'etapas')}</a>
-    <a class="carta ex-h${marco(historias.etapasDe(n.id))}" href="#historias-${n.id.toLowerCase()}">${placa(historias.etapasDe(n.id))}<span class="muestra"><img src="figuras/personas/m1.webp" alt="" width="52" height="60"><img src="figuras/personas/h2.webp" alt="" width="52" height="60"></span><h3>Conversaciones y lecturas</h3>${puntosDe(historias.hechas(n.id), 'temas')}</a>
-    ${deNivel(n.id).map((x) => `<a class="carta n${n.id}${marco(deLeccionH(x))}" href="#leccion-${x.id}">${placa(deLeccionH(x))}<span class="gran" lang="en" aria-hidden="true">${x.clave}</span><h3>${x.nombre}</h3>${puntos(x.id)}</a>`).join('')}
-    <a class="carta ex-s${marco(P.vocabHecho(prog, `S${n.id}-0`))}" href="#slang-${n.id.toLowerCase()}">${placa(P.vocabHecho(prog, `S${n.id}-0`))}<span class="gran" lang="en" aria-hidden="true">slang</span><h3>Slang ${n.id}</h3>${puntosDe(P.vocabHecho(prog, `S${n.id}-0`), 'etapas')}</a>
-    <a class="carta sim" href="#examen-${n.id.toLowerCase()}"><h3>Examen ${n.id}</h3><span>${ex ? `${ex[1]} de ${ex[2]}` : '10 preguntas'}</span></a>
+    <a class="carta piezas-c${marco(P.etapasHechas(prog, n.id))}" href="#piezas-${n.id.toLowerCase()}"><span class="cuatro">${TS.map((t) => icono(t)).join('')}</span><h3>Piezas de la oración</h3>${puntosDe(P.etapasHechas(prog, n.id), 'etapas')}</a>
+    <a class="carta ex-p${marco(practica.temasDe(n.id))}" href="#palabras-${n.id.toLowerCase()}"><span class="muestra">${figurasDe(n.id, 3)}</span><h3>Palabras con figuras</h3>${puntosDe(practica.temasDe(n.id), 'etapas')}</a>
+    <a class="carta ex-h${marco(historias.etapasDe(n.id))}" href="#historias-${n.id.toLowerCase()}"><span class="muestra"><img src="figuras/personas/m1.webp" alt="" width="52" height="60"><img src="figuras/personas/h2.webp" alt="" width="52" height="60"></span><h3>Conversaciones y lecturas</h3>${puntosDe(historias.hechas(n.id), 'temas')}</a>
+    ${deNivel(n.id).map((x) => `<a class="carta n${n.id}${marco(deLeccionH(x))}" href="#leccion-${x.id}"><span class="gran" lang="en" aria-hidden="true">${x.clave}</span><h3>${x.nombre}</h3>${puntos(x.id)}</a>`).join('')}
+    <a class="carta ex-s${marco(P.vocabHecho(prog, `S${n.id}-0`))}" href="#slang-${n.id.toLowerCase()}"><span class="gran" lang="en" aria-hidden="true">slang</span><h3>Slang ${n.id}</h3>${puntosDe(P.vocabHecho(prog, `S${n.id}-0`), 'etapas')}</a>
+    <a class="carta sim${marco(ex)}" href="#examen-${n.id.toLowerCase()}"><h3>Examen final ${n.id}</h3><span>${ex[0] ? 'Aprobado' : '10, 20 o 30 preguntas'}</span></a>
   </div></section>`);
 }
 
@@ -246,7 +245,7 @@ function plan() {
       const suyas = deNivel(x.nivel), n = x.nivel, h = n.toLowerCase();
       return (x === suyas[0] ? casa(`piezas-${h}`, `borde b${n}`, `Piezas ${n}`, puntosDe(P.etapasHechas(prog, n), 'etapas'), P.etapasHechas(prog, n).every(Boolean)) : '')
         + casa(`leccion-${x.id}`, `n${n}`, x.nombre, puntos(x.id), P.dominada(prog, x.id))
-        + (x === suyas.at(-1) ? casa(`examen-${h}`, `borde b${n}`, `Examen ${n}`, '<span>10 preguntas</span>', P.aprobada(prog, `examen-${h}`)) : '');
+        + (x === suyas.at(-1) ? casa(`examen-${h}`, `borde b${n}`, `Examen ${n}`, '<span>10, 20 o 30 preguntas</span>', P.aprobada(prog, `examen-${h}`)) : '');
     }).join(''), l.includes(sig))).join('')}
       ${semana(sem.length + 1, casa('simulacro', 'sim', 'Simulacros', '<span>30 preguntas con reloj</span>') + casa('repaso', 'sim', 'Repaso', `<span>${porRepasar() ? `${porRepasar()} por corregir` : 'Lo que más te cuesta'}</span>`), !sig)}</ol></section>`);
 }
@@ -333,19 +332,18 @@ const abrir = [
 ];
 const seguir = (x, k) => (k < 7 ? [`Nivel ${k + 1}: ${NIVELES(x)[k][0]}`, () => abrir[k](x)] : null);
 
-// Una estrella desde 80, dos desde 90 y tres con 100.
-const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.100 6.300 6.900 1-5 4.900 1.200 6.900L12 17.800l-6.200 3.300L7 14.200l-5-4.900 6.900-1z"/></svg>';
-const estrellasDe = (n, grande) => `<span class="estrellas ${grande ? 'grandes' : ''}" role="img" aria-label="${n} de 3 estrellas">${[1, 2, 3].map((k) => `<b class="${k <= n ? 'gana' : ''}">${ESTRELLA}</b>`).join('')}</span>`;
-// Al terminar, las ganadas caen una por una.
-function saltan() {
-  const n = tarea; app.querySelectorAll('.grandes .gana').forEach((b, i) => {
-    if (!quieto.matches) b.animate([{ transform: 'scale(0) rotate(-120deg)', opacity: 0 }, { transform: 'scale(1.45) rotate(12deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 250 + i * 320, fill: 'backwards', easing: 'ease-out' });
-    setTimeout(() => { if (n === tarea) Son.estrella(i + 1); }, 450 + i * 320);
-  });
+// El marco de un resultado: bronce desde 80, plata desde 90 y oro con 100.
+const METAL = ['', 'bronce', 'plata', 'oro'], metal = (n) => (n ? ` marco m${n}` : '');
+// Al terminar, la nota entra con su marco; el oro brilla y suelta chispas.
+function estrena() {
+  const c = app.querySelector('.nota-m.marco'), n = tarea; if (!c) return; const m = +c.dataset.m;
+  for (let i = 0; i < (m === 3 ? 5 : m); i++) setTimeout(() => { if (n === tarea) Son.estrella(i + 1); }, 450 + i * 150);
+  if (quieto.matches) return; c.animate([{ transform: 'scale(.6) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 700, delay: 150, fill: 'backwards', easing: 'ease-out' });
+  if (m === 3) setTimeout(() => { if (n === tarea) { c.classList.add('brilla'); chispas(c, 34); } }, 700);
 }
 function listaNiveles(l, h, bloqueado) {
   const ahora = h.findIndex((x) => !x);
-  return `<ol class="etapas">${l.map(([a, b], i) => `<li><button class="${i === ahora ? 'sigue' : ''}" ${bloqueado(i) ? 'disabled' : ''}><b class="num">${i + 1}</b><span><b>${a}</b>${b}</span><i>${h[i] ? estrellasDe(h[i]) : bloqueado(i) ? 'Completa el anterior' : ''}</i></button></li>`).join('')}</ol>`;
+  return `<ol class="etapas">${l.map(([a, b], i) => `<li><button class="${i === ahora ? 'sigue' : ''}${metal(h[i])}" ${bloqueado(i) ? 'disabled' : ''}><b class="num">${i + 1}</b><span><b>${a}</b>${b}</span><i>${h[i] ? `<span class="oculto">Listo, marco de ${METAL[h[i]]}</span>` : bloqueado(i) ? 'Completa el anterior' : ''}</i></button></li>`).join('')}</ol>`;
 }
 
 function leccion(x) {
@@ -451,7 +449,7 @@ function ronda(r, pinta) {
   const total = r.plan.length, res = [], conf = [], detalle = [], fallado = [];
   const sig = () => {
     const i = res.length;
-    if (i === total) return r.fin(res.reduce((a, b) => a + b, 0), conf, detalle, fallado);
+    if (i === total) return r.fin(Math.round(res.reduce((a, b) => a + b, 0) * 100) / 100, conf, detalle, fallado);
     // m = { titulo, detalle, porque, conf: [[buena, dicha]], q, dicho, clase }
     pinta(r.plan[i], i, total, res, r.volver, (valor, m) => {
       if (res.length > i) return;
@@ -469,7 +467,7 @@ function ronda(r, pinta) {
 // Fin de los niveles 2, 4 y 5 de una lección (k = 1, 3, 4). El siguiente se abre con
 // todo bien; si algo falló, basta con corregir esas variantes. arreglo: es esa corrección.
 const finDe = (x, k, n, otra, arreglar, arreglo) => (ok, conf, res, fallado) => {
-  const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.estrellas(v); P.paso(prog, x.id, k === 1 ? 1 : k - 1, v); guardar();
+  const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.medalla(v); P.paso(prog, x.id, k === 1 ? 1 : k - 1, v); guardar();
   cierre({ x, ok: t, n: m, conf, res, titulo: todo ? `Nivel ${k + 1} listo` : '', otra, arreglar: fallado.length && (() => arreglar(dobles(fallado), { ok: t, n: m })), sig: todo && seguir(x, k + 1) });
 };
 function leccionR(x, k, plan, pinta, arreglo) {
@@ -686,7 +684,7 @@ function deMemoria(x, plan, arreglo) {
   plan ||= Array(5).fill(0);
   const n = plan.length;
   ronda({ volver: `#leccion-${x.id}`, plan, corrige: arreglo, fin(ok, conf, res, mal) {
-    const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.estrellas(v), prox = temas[temas.indexOf(x) + 1]; P.paso(prog, x.id, 5, v); guardar();
+    const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.medalla(v), prox = temas[temas.indexOf(x) + 1]; P.paso(prog, x.id, 5, v); guardar();
     cierre({ x, ok: t, n: m, conf, res, titulo: todo ? 'Reto superado' : '', otra: () => deMemoria(x), arreglar: mal.length && (() => deMemoria(x, dobles(mal).concat(mal).slice(0, mal.length * 2), { ok: t, n: m })), sig: todo && prox && ['Próxima lección', () => { location.hash = `leccion-${prox.id}`; }] });
   } }, (_, i, total, res, volver, fin) => {
     const q = uno(), t = llena(q), pistas = t.split(' ').map((w) => `${w.match(/[\w$]/)?.[0] || w[0]}…`).join(' ');
@@ -751,7 +749,7 @@ function etapaRonda(n, k, plan = k === 4 ? [...mezclar(TS).map((t) => [t, 'media
   ronda({
     volver, plan, corrige: arreglo, clave: (y) => `T|${n.id}|${[y].flat()[0]}`,
     fin(ok, conf, res, fallado) {
-      const [t, m] = P.trasCorregir(arreglo, ok, plan.length), v = P.quinto(t, m), todo = P.estrellas(v); P.etapa(prog, n.id, k, v); guardar();
+      const [t, m] = P.trasCorregir(arreglo, ok, plan.length), v = P.quinto(t, m), todo = P.medalla(v); P.etapa(prog, n.id, k, v); guardar();
       cierre({ ok: t, n: m, conf, salida: [n.id, volver], titulo: todo ? `Etapa ${k + 1} lista` : '', otra: () => etapa(n, k), arreglar: fallado.length && (() => etapa(n, k, dobles(fallado), { ok: t, n: m }, dichas)), sig: todo && (k < 4 ? [ETAPAS[k + 1][0], () => etapa(n, k + 1)] : [`Lecciones ${n.id}`, () => { location.hash = `nivel-${n.id.toLowerCase()}`; }]) });
     },
   }, (t, ...a) => (k === 4 ? escribePieza(n.id, ...a, t[0], t[1] === 'media', dichas) : piezas(k, n.id, ...a, t)));
@@ -891,7 +889,7 @@ function buscaPista(x) {
 // Paso 3, exámenes y simulacro. unico: un solo intento y sin ayudas.
 // ids: lecciones, o [lección, variante].
 function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo } = {}) {
-  const res = [], x = tema[modo], inicioT = Date.now(), volver = x ? `#leccion-${x.id}` : modo.startsWith('examen') ? `#nivel-${modo.slice(7)}` : '#inicio';
+  const res = [], x = tema[modo], inicioT = Date.now(), volver = x ? `#leccion-${x.id}` : '#inicio';
   const tiempo = () => { const s = Math.floor((Date.now() - inicioT) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const paso = () => {
     const i = res.length;
@@ -978,9 +976,8 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}</p></li>`;
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>
-    <div><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p>
-    ${estrellasDe(P.estrellas(P.quinto(ok, n)), true)}
-    <h1>${titulo || (buena ? 'Muy bien' : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1><p>${aviso || (ok === n ? 'Salió perfecto.' : ok / n >= 0.9 ? 'Con 100 ganas la tercera estrella.' : buena ? 'Ya pasaste. Con 90 ganas dos estrellas y con 100, tres.' : 'Se pasa con 80.')}</p></div>
+    <div><div class="nota-m${metal(P.medalla(P.quinto(ok, n)))}" data-m="${P.medalla(P.quinto(ok, n))}"><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p></div>
+    <h1>${titulo || (buena ? 'Muy bien' : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1><p>${aviso || (ok === n ? 'Ganaste el marco de oro. Salió perfecto.' : ok / n >= 0.9 ? 'Ganaste el marco de plata. Con 100 ganas el de oro.' : buena ? 'Ganaste el marco de bronce. Con 90 ganas el de plata y con 100, el de oro.' : 'Se pasa con 80.')}</p></div>
     <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${arreglar ? `<button class="b ${sig ? 'claro' : ''}" id="arregla">Corregir lo que falló</button>` : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || arreglar || (flojos.length && !x) ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a>${aRuta === '#inicio' ? '' : '<a class="b claro" href="#inicio">Volver al inicio</a>'}</div>
     ${recomienda.length ? `<div><h2>Te recomiendo repasar</h2><div class="plan suelto recs">${recomienda.map(([a, b]) => `<button><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>` : ''}
     ${flojos.length && !x ? `<div><h2>Necesitas repasar</h2><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></div>` : ''}
@@ -989,7 +986,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     ${firmes.length && !x ? `<div><h2>Ya te sale</h2><p class="firmes">${firmes.map((id) => `<span><b class="chip n${tema[id].nivel}">${tema[id].nivel}</b>${tema[id].nombre}</span>`).join('')}</p></div>` : ''}
     ${!aviso && porRepasar() ? `<p class="nota">Te recomiendo <a href="#repaso">repasar tus fallos</a>: ${porRepasar() === 1 ? 'queda 1' : `quedan ${porRepasar()}`} por corregir.</p>` : ''}
   </section>`);
-  escena((t, lugar) => t.fiesta(lugar, buena)); saltan();
+  escena((t, lugar) => t.fiesta(lugar, buena)); estrena();
   app.querySelectorAll('.recs button').forEach((b, i) => { b.onclick = recomienda[i][2]; });
   if (sig) { const b = app.querySelector('#sigue'); b.textContent = sig[0]; b.onclick = sig[1]; }
   if (otra) app.querySelector('#otra').onclick = otra;
@@ -1001,20 +998,19 @@ const sinLectura = (n) => deNivel(n).filter((x) => !x.lectura).map((x) => x.id);
 function especial(modo) {
   if (modo === 'nivel') return practicar(modo, niveles.flatMap((n) => elige(sinLectura(n.id), 3)), { unico: true });
   if (modo === 'simulacro') return practicar(modo, mezclar([...elige(sinLectura('A2'), 4), ...elige(sinLectura('B1'), 10), ...elige(sinLectura('B2'), 10), ...elige(sinLectura('C1'), 6)]), { unico: true, reloj: true });
-  const ids = deNivel(modo.slice(7).toUpperCase()).map((x) => x.id);
-  return practicar(modo, mezclar([...ids, ...ids]).slice(0, 10), { unico: true });
 }
 
 // Verbos y palabras con figuras viven en practica.js y usan estas mismas pantallas.
 let estrenado = '';
 const practica = hazPractica({ presenta,
-  app, pantalla, cabeza, ronda, responde, cierre, listaNiveles, estrellasDe, marco, placa, activar, palabras, oir, traducir, es, FORMA, calificar, existe, dobles, puntosDe, guardar,
+  app, pantalla, cabeza, ronda, responde, cierre, listaNiveles, metal, marco, activar, palabras, oir, traducir, es, FORMA, calificar, existe, dobles, puntosDe, guardar,
   ALTAVOZ: oir.match(/<svg.*<\/svg>/s)[0], unica, prog: () => prog, tarea: () => tarea, teclas: (f) => { tecla = f; }, estrena: (v = '') => { const a = estrenado; estrenado = v; return a; },
 });
 const historias = hazHistorias({
-  app, pantalla, cabeza, ronda, cierre, listaNiveles, activar, palabras, oir, traducir, FORMA, dobles, puntosDe, guardar, presenta, practica, foto, marco, placa, calificaFrase,
+  app, pantalla, cabeza, ronda, cierre, listaNiveles, activar, palabras, oir, traducir, FORMA, dobles, puntosDe, guardar, presenta, practica, foto, marco, calificaFrase,
   unica, prog: () => prog, tarea: () => tarea, teclas: (f) => { tecla = f; },
 });
+const examenNivel = hazExamen({ app, pantalla, cabeza, cierre, FORMA, foto, marcas, ingles, metal, guardar, historias, nueva, unica, existe, prog: () => prog, teclas: (f) => { tecla = f; } });
 const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0');
 const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/${x.w}.webp" alt="" width="48" height="48">`).join('');
 
@@ -1063,13 +1059,13 @@ function ruta() {
   else if (x) leccion(x);
   else if (n) nivel(n);
   else if (pz) reto(pz);
-  else if (practica.ruta(h) || historias.ruta(h)) { /* ya se dibujó */ }
+  else if (practica.ruta(h) || historias.ruta(h) || examenNivel.ruta(h)) { /* ya se dibujó */ }
   else if (h === 'plan') plan();
   else if (h === 'ajustes') ajustes();
   else if (h === 'progreso') progreso();
   else if ((h === 'cuenta' || h === 'entrar') && Nube.disponible) cuenta(app, pantalla, h === 'entrar' ? 'entrar' : 'crear');
   else if (h === 'privacidad') privacidad(pantalla);
-  else if (h === 'nivel' || h === 'simulacro' || niveles.some((v) => h === `examen-${v.id.toLowerCase()}`)) especial(h);
+  else if (h === 'nivel' || h === 'simulacro') especial(h);
   else if (h === 'repaso') repaso();
   else { inicio(); if (/^(niveles|atlas)$/.test(h)) document.getElementById(h).scrollIntoView(); }
 }

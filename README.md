@@ -26,8 +26,9 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/ortografia.js`: compara lo escrito letra por letra. Casi bien vale medio punto; si solo falta el apóstrofo, 0.75.
 - `data/piezas.js`: oraciones con cada palabra marcada, para el reto de piezas.
 - `data/diccionario.js`: significado de cada palabra. Si agregas vocabulario, `npm test` avisa qué palabras faltan aquí o no tienen audio.
-- `js/progreso.js`: puntaje, estrellas (1 desde 80, 2 desde 90, 3 con 100), lecciones dominadas, fechas de repaso y lista de fallos. Un fallo sale de la lista al acertarlo tantas veces como se falló, hasta 3.
+- `js/progreso.js`: puntaje, marcos (bronce desde 80, plata desde 90, oro con 100), lecciones dominadas, fechas de repaso y lista de fallos. Un fallo sale de la lista al acertarlo tantas veces como se falló, hasta 3.
 - `js/historias.js`: conversaciones y lecturas por tema, en 5 etapas. Los guiones están en `data/historias.js`; cambian de nombres, datos y guion.
+- `js/examen.js` y `data/examen.js`: examen final de cada nivel, de 10, 20 o 30 preguntas. Solo se escribe donde hay una respuesta posible.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
