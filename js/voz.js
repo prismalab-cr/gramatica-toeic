@@ -1,7 +1,8 @@
 // Voces en inglés. Las palabras sueltas vienen grabadas; las oraciones, que son
 // nuevas cada vez, las crea en este dispositivo el modelo de voz-worker.js.
 import { paraVoz } from './hora.js';
-import { contexto } from './sonido.js';
+import { habla } from './musica.js';
+import { canal, contexto, encendido, volumen } from './sonido.js';
 
 const QUIEN = 'gramatica-voz', MODO = 'gramatica-voz-modo';
 const lee = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -10,6 +11,7 @@ const RAIZ = new URL('../voz/', import.meta.url).href;
 
 let voz = lee(QUIEN) === '1' ? 1 : 0; // 0 mujer, 1 hombre
 export const quien = () => voz;
+export const sola = () => encendido() && volumen('voz') > 0; // ¿puede leer sin que se lo pidan?
 export function cambiar() { voz = 1 - voz; pon(QUIEN, voz); return voz; }
 
 /* ---------- Modelo para oraciones ---------- */
@@ -64,14 +66,46 @@ async function sigue() {
   sigue();
 }
 // Oraciones de un texto, sin cortar en "Ms." ni "a.m.".
-const partes = (t) => paraVoz(t).split(/\n+|(?<=[.!?]["”]?)(?<!\b(?:Mr|Ms|a\.m|p\.m)\.)\s+/).map((x) => x.trim()).filter((x) => /[a-z]/i.test(x));
+const partes = (t) => paraVoz(t).split(/\n+|(?<=[.!?]["”]?)(?<!\b(?:Mr|Ms|a\.m|p\.m)\.)\s+/).map((x) => x.trim()).filter((x) => /[a-z]|___/i.test(x));
 
 // Deja lista la siguiente oración mientras la persona lee.
 export function adelantar(texto) {
   if (modo !== 'lista') return;
   while (cola.length > 2) { const x = cola.pop(); hechas.delete(x.k); }
-  onda(partes(texto)[0], false).catch(() => {});
+  const t = partes(texto).map(sinHueco).find((h) => h.texto); if (t) onda(t.texto, false).catch(() => {});
 }
+
+// El espacio de una oración (___) no se dice: la oración se lee de corrido, con una
+// pausa y un toque suave donde va la palabra. Así se prepara cada parte.
+export function sinHueco(x) {
+  if (!x.includes('___')) return { texto: x };
+  if (!/[a-z\d]/i.test(x)) return { solo: true };
+  const a = /^["“'(]*___/.test(x), z = !a && /___["”'.,!?)]*$/.test(x);
+  return { antes: a, despues: z, medio: !a && !z, donde: x.indexOf('___') / (x.length - 3), texto: a ? x.replace(/^["“'(]*___[,.!?]*\s*/, '') : z ? x.replace(/[\s,]*___["”'.,!?)]*$/, '...') : x.replace(/\s*___\s*/, ' ... ') };
+}
+const PAUSA = 0.62;
+function toque(d, desde, hz) { // marimba suave: baja sola y no tapa la voz
+  for (let i = 0; i < hz * 0.34 && desde + i < d.length; i++) { const t = i / hz; d[desde + i] += 0.13 * Math.min(1, t / 0.006) * Math.exp(-t * 13) * (Math.sin(6.2832 * 587 * t) + 0.3 * Math.sin(6.2832 * 2348 * t) * Math.exp(-t * 30)); }
+}
+// Dónde calla la voz: el silencio más largo cerca de donde va el espacio (0 a 1),
+// para no confundirlo con la pausa de una coma.
+export function silencio(d, hz, donde = 0.5) {
+  const m = Math.floor(hz / 100), n = Math.floor(d.length / m), e = Array.from({ length: n }, (_, i) => { let s = 0; for (let k = i * m; k < (i + 1) * m; k++) s += d[k] * d[k]; return Math.sqrt(s / m); });
+  const tope = Math.max(...e) * 0.035, voz1 = e.findIndex((x) => x > tope), voz2 = e.findLastIndex((x) => x > tope); let mejor = [0, 0], nota = 0;
+  for (let i = voz1, j; i < voz2; i = j + 1) { j = i; while (j < voz2 && e[j] <= tope) j++; const v = (j - i) * Math.max(0.05, 1 - 2.5 * Math.abs(((i + j) / 2 - voz1) / (voz2 - voz1) - donde)); if (v > nota) { nota = v; mejor = [i, j]; } }
+  return { a: mejor[0] * m, z: mejor[1] * m, ini: voz1 * m, fin: (voz2 + 1) * m };
+}
+const conToque = new WeakMap();
+function marca(b, h) {
+  if (conToque.has(b)) return conToque.get(b);
+  const d = b.getChannelData(0), hz = b.sampleRate, s = silencio(d, hz, h.donde), largo = Math.round(PAUSA * hz), hay = h.medio && s.z - s.a > hz * 0.12;
+  // Trozos de voz antes y después de la pausa; si no hay pausa clara, el toque va encima.
+  const [uno, dos] = h.antes ? [d.subarray(0, 0), d.subarray(Math.max(0, s.ini - hz * 0.03))] : h.despues ? [d.subarray(0, Math.min(d.length, s.fin + Math.round(hz * 0.05))), d.subarray(0, 0)] : hay ? [d.subarray(0, s.a + Math.round(hz * 0.04)), d.subarray(s.z - Math.round(hz * 0.04))] : [d, d.subarray(0, 0)];
+  const r = contexto().createBuffer(1, uno.length + largo + dos.length, hz), c = r.getChannelData(0);
+  c.set(uno); c.set(dos, uno.length + largo); toque(c, uno.length + Math.round(hz * (h.antes ? 0.05 : 0.14)), hz); conToque.set(b, r); return r;
+}
+let suelto;
+const soloToque = () => { if (!suelto) { suelto = contexto().createBuffer(1, 44100 * PAUSA, 44100); toque(suelto.getChannelData(0), 6000, 44100); } return suelto; };
 
 /* ---------- Reproducir ---------- */
 let suena = 0, fuente;
@@ -80,22 +114,22 @@ export function callar() {
   fuente = null; globalThis.speechSynthesis?.cancel();
 }
 function tocar(b) {
-  const c = contexto(); fuente = c.createBufferSource(); fuente.buffer = b; fuente.connect(c.destination); fuente.start();
-  return new Promise((f) => { fuente.onended = f; });
+  const c = contexto(); fuente = c.createBufferSource(); fuente.buffer = b; fuente.connect(canal('voz')); fuente.start(); habla(true);
+  return new Promise((f) => { fuente.onended = f; }).then(() => habla(false));
 }
 
 export async function hablar(texto) {
   callar(); const yo = suena, vivo = () => yo === suena;
   contexto();
-  if (modo === 'dispositivo') return sistema(paraVoz(texto), vivo);
+  if (modo === 'dispositivo') return sistema(paraVoz(texto.replace(/\s*___/g, '... ')), vivo);
   if (modo !== 'lista') await descargar();
   if (!vivo()) return;
-  const l = partes(texto);
-  for (const [i, x] of l.entries()) {
-    const b = await onda(x, true); if (!vivo()) return;
-    if (l[i + 1]) onda(l[i + 1], false).catch(() => {});
-    await tocar(b); if (!vivo()) return;
-    if (l[i + 1]) await new Promise((f) => setTimeout(f, 260));
+  const l = partes(texto).map(sinHueco);
+  for (const [i, h] of l.entries()) {
+    const b = h.solo ? soloToque() : await onda(h.texto, true); if (!vivo()) return;
+    if (l[i + 1]?.texto) onda(l[i + 1].texto, false).catch(() => {});
+    await tocar(h.solo || !(h.antes || h.despues || h.medio) ? b : marca(b, h)); if (!vivo()) return;
+    if (l[i + 1]) await new Promise((f) => setTimeout(f, h.solo || l[i + 1].solo ? 90 : 260));
   }
 }
 
@@ -140,6 +174,6 @@ function sistema(texto, vivo) {
   const v = globalThis.speechSynthesis; if (!v || !vivo()) return;
   const nota = (x) => (SEXO[voz].test(x.name) ? 4 : 0) + (BUENAS.test(x.name) ? 2 : 0) + (/US/.test(x.lang) ? 1 : 0);
   const u = new SpeechSynthesisUtterance(texto), [m] = v.getVoices().filter((x) => /^en[-_]/.test(x.lang)).sort((a, b) => nota(b) - nota(a));
-  u.lang = 'en-US'; u.rate = 0.95; if (m) u.voice = m;
-  return new Promise((f) => { u.onend = u.onerror = f; v.speak(u); });
+  u.lang = 'en-US'; u.rate = 0.95; u.volume = volumen('voz') / 100; if (m) u.voice = m;
+  habla(true); return new Promise((f) => { u.onend = u.onerror = f; v.speak(u); }).then(() => habla(false));
 }

@@ -32,7 +32,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
 - `js/nube.js` y `js/cuenta.js`: cuentas con Google o con correo verificado, y progreso en línea, con Firebase. Los datos del proyecto van en `js/firebase-config.js` y las reglas de acceso en `firebase/firestore.rules`. Para practicar hay que iniciar sesión. Con la configuración vacía, la página funciona sin cuentas.
 - `js/voz.js` y `js/voz-worker.js`: voz de mujer y de hombre. `voz/palabras/` trae las palabras grabadas; las oraciones las crea el modelo de `voz/` en el navegador de cada persona. El modelo pesa 107 MB, se baja solo si la persona acepta y queda guardado en su dispositivo.
-- `js/sonido.js`: efectos de sonido.
+- `js/sonido.js`: efectos de sonido y volúmenes. `js/musica.js` y `musica/calma.mp3`: música de fondo original, creada con `herramientas/musica.py`.
 
 ## Licencias de terceros
 

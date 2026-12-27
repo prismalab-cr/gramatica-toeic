@@ -9,9 +9,10 @@ import * as P from './progreso.js';
 import { conHora } from './hora.js';
 import { ingles } from './ingles.js';
 import * as Son from './sonido.js';
+import { prepararMusica } from './musica.js';
 import * as Nube from './nube.js';
 import { cuenta, privacidad, puerta } from './cuenta.js';
-import { adelantar, callar, cambiar, decirPalabra, quien, traer } from './voz.js';
+import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './voz.js';
 import { hazPractica } from './practica.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
@@ -107,7 +108,7 @@ const marcas = (s) => s.replace(/\[/g, '<mark>').replace(/\]/g, '</mark>');
 const conHueco = (s, toca) => (toca ? palabras(marcas(s)) : marcas(s)).replace('___', '<span class="hueco" role="img" aria-label="espacio en blanco">&nbsp;</span>');
 const claves = (s) => [...s.matchAll(/\[(.+?)\]/g)].map((m) => m[1]).join(' … ');
 const llena = (q) => (q.texto || q.frase).replace(/[[\]]/g, '').replace('___', q.buena);
-const sinResolver = (q) => (q.texto || q.frase).replace(/[[\]]/g, '').replace('___', 'blank');
+const sinResolver = (q) => (q.texto || q.frase).replace(/[[\]]/g, '');
 const color = (q) => (q.tipo ? `p-${q.tipo}` : 'p-x');
 // Palabras junto al hueco, para los bloques del puente.
 function vecinos(q) {
@@ -142,7 +143,7 @@ function reserva(q) {
   const ya = f.classList.contains('verpista'); f.classList.add('verpista');
   const vacio = f.scrollHeight; h.className = 'hueco lleno';
   const alto = Math.max(vacio, ...q.opciones.map(([w]) => { h.textContent = w; return f.scrollHeight; })); h.innerHTML = antes; h.className = clase; if (!ya) f.classList.remove('verpista');
-  f.style.height = `${Math.max(alto, f.offsetHeight)}px`;
+  f.style.height = `${Math.max(alto + 5, f.offsetHeight)}px`;
 }
 
 /* ---------- Pantallas ---------- */
@@ -240,23 +241,40 @@ function moverReporte() {
   app.querySelectorAll('[data-n]').forEach((b) => { const n = +b.dataset.n, t0 = performance.now(), sube = (t) => { const x = Math.min(1, (t - t0) / 800); b.textContent = Math.round(n * (1 - (1 - x) ** 3)); if (x < 1 && b.isConnected) requestAnimationFrame(sube); }; if (n) requestAnimationFrame(sube); });
 }
 
+// Volumen de la voz, los efectos y la música, y cómo se muestran las horas.
+const SONIDOS = [['voz', 'Voz', 'Lee palabras y oraciones'], ['efectos', 'Efectos', 'Clics, aciertos y errores'], ['musica', 'Música', 'Piano suave de fondo, sin letra']];
+function ajustes() {
+  const par = (id, a, b, segundo) => `<div class="par" id="${id}"><button aria-pressed="${!segundo}">${a}</button><button aria-pressed="${segundo}">${b}</button></div>`;
+  const dicho = (v) => (v ? `${v} %` : 'Apagado');
+  pantalla(`<section class="ancho avances"><h1>Ajustes</h1>
+    <h2>Sonido</h2>
+    ${Son.encendido() ? '' : '<div class="ajuste"><span>Todo está en silencio</span><button class="b claro" id="suene">Activar sonido</button></div>'}
+    ${SONIDOS.map(([k, n, d]) => `<label class="vol"><span><b>${n}</b><small>${d}</small></span><input type="range" min="0" max="100" step="5" value="${Son.volumen(k)}" data-k="${k}" style="--va:${Son.volumen(k)}%" aria-valuetext="${dicho(Son.volumen(k))}"><output>${dicho(Son.volumen(k))}</output></label>`).join('')}
+    <div class="ajuste"><span>Quién lee</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
+    <h2>Pantalla</h2>
+    <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div></section>`);
+  const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
+  elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); if (sola()) decirPalabra('thank you'); });
+  const activa = app.querySelector('#suene'); if (activa) activa.onclick = () => { bs.click(); ajustes(); };
+  app.querySelectorAll('.vol input').forEach((r) => {
+    r.oninput = () => { Son.ponVolumen(r.dataset.k, +r.value); r.style.setProperty('--va', `${r.value}%`); r.setAttribute('aria-valuetext', dicho(+r.value)); r.nextElementSibling.textContent = dicho(+r.value); };
+    r.onchange = () => { if (r.dataset.k === 'efectos') Son.sonar('bien'); if (r.dataset.k === 'voz' && sola()) decirPalabra('thank you'); }; // una muestra al soltar
+  });
+}
+
 function progreso(aviso = '') {
   const pend = P.pendientes(prog).length, sig = siguiente(), pct = Math.round(total() * 100), listas = temas.filter((x) => P.dominada(prog, x.id)).length;
-  const par = (id, a, b, segundo) => `<div class="par" id="${id}"><button aria-pressed="${!segundo}">${a}</button><button aria-pressed="${segundo}">${b}</button></div>`;
   pantalla(`<section class="ancho avances"><h1>Progreso</h1>
     <div class="resumen"><div class="aro" style="--pct:${pct}" role="img" aria-label="${pct} por ciento del curso"><b>${pct}<small>%</small></b></div>
       <div><p class="gordo">${listas} de ${temas.length} lecciones dominadas</p>
       <a class="b" href="#${pend ? 'repaso' : sig ? `leccion-${sig.id}` : 'simulacro'}">${pend ? `Repasar ${pend}` : pct ? 'Seguir' : 'Empezar'}</a></div></div>
     ${reporte()}
-    <h2>Ajustes</h2>
-    <div class="ajuste"><span>Voz</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
-    <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div>
+    <h2>Tus datos</h2>
+    <div class="ajuste"><span>Voz, música y hora</span><a class="b claro" href="#ajustes">Ajustes</a></div>
     ${Nube.disponible ? `<div class="ajuste"><span>Tu cuenta</span><a class="b claro" href="#cuenta">Ver</a></div></section>` : `<div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
     <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`}`);
   moverReporte();
   const dice = (t) => { app.querySelector('#aviso').textContent = t; };
-  const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
-  elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); decirPalabra('thank you'); });
   if (Nube.disponible) return;
   app.querySelector('#copiar').onclick = async () => {
     const c = P.exportar(prog);
@@ -357,7 +375,7 @@ function mira(x, i = 0, q = null) {
     await Promise.all([mueve(q, q.opciones[0], true), pausa(700)]); if (!vivo()) return;
     pon(q);
     p.innerHTML = `${q.tipo ? tipo(q.tipo) : ''}<span>${ingles(q.porque)}</span>`;
-    await pausa(600); if (vivo() && Son.encendido()) leer();
+    await pausa(600); if (vivo() && sola()) leer();
   });
 }
 // Escribe la respuesta correcta en el espacio de la oración.
@@ -583,7 +601,7 @@ function deMemoria(x, plan, arreglo) {
       const s = (w) => w.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^\p{L}\d\s'$%:.-]|[.](?=\s|$)/gu, '').replace(/\s+/g, ' ').trim(), c = compara(s(e.value), s(t));
       const ok = c.valor === 1 ? 1 : c.cerca ? 0.5 : 0; listo = true; e.disabled = fo.querySelector('button').disabled = b.disabled = true;
       const mias = s(e.value).split(' '); f.innerHTML = t.split(' ').map((w) => (mias.includes(s(w)) ? w : `<mark>${w}</mark>`)).join(' '); f.classList.add('verpista');
-      if (Son.encendido()) leer(); fin(ok, { titulo: ok === 1 ? '' : ok ? 'Medio punto' : 'Compárala con la original', porque: q.porque, q, dicho: [e.value.trim().replace(/[<>&]/g, '')], clase: 'escribe' });
+      if (sola()) leer(); fin(ok, { titulo: ok === 1 ? '' : ok ? 'Medio punto' : 'Compárala con la original', porque: q.porque, q, dicho: [e.value.trim().replace(/[<>&]/g, '')], clase: 'escribe' });
       carga.then(() => mueve(q, q.opciones[0], ok > 0, ok === 1));
     };
   });
@@ -640,7 +658,7 @@ function escribePieza(nivel, i, total, res, volver, fin, t, media, dichas) {
     <div class="resp" aria-live="polite"></div>
     <div class="lienzo"></div></section>`);
   let listo = false, vista = false; ponAyuda(app, { buena, regla: `Falta un ${tipo(t)}: dice ${PISTA[t]}.`, alVer: () => { vista = true; } });
-  activar(app, () => (listo ? dicha(f) : dicha(f.map((w, y) => (y === j ? ['blank', '', w[2]] : w)))), facil(nivel));
+  activar(app, () => (listo ? dicha(f) : dicha(f.map((w, y) => (y === j ? ['___', '', w[2]] : w)))), facil(nivel));
   escena((tb, lugar) => tb.identificar(lugar, null));
   const fo = app.querySelector('form'), e = fo.querySelector('input'); e.focus({ preventScroll: true });
   fo.onsubmit = (ev) => {
@@ -771,7 +789,7 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
       <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button${unico ? '' : es(w)}>${w}</button>`).join('')}</div>
       <div class="resp" aria-live="polite"></div>
     </section>`);
-    // Antes de responder, el espacio se lee "blank"; después, la oración completa.
+    // Antes de responder, el espacio solo suena como un toque; después, la oración completa.
     if (!unico) activar(app, () => (listo ? llena(q) : sinResolver(q)), q.tema.startsWith('a0-'));
     const n = tarea, frase = app.querySelector(q.texto ? '.hoja' : '.frase'), bot = [...app.querySelectorAll('.ops button')];
     reserva(q);
@@ -842,13 +860,13 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   const buena = ok / n >= P.META, faltan = Math.ceil(n * P.META - ok), porTema = {};
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
   const ids = Object.keys(porTema), flojos = ids.filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]), firmes = ids.filter((id) => !flojos.includes(id));
-  const errores = x ? res.filter((r) => !r.ok) : [], [aNombre, aRuta] = salida || (x ? [x.nivel, volverA(x)] : ['Inicio', '#inicio']);
+  const errores = x ? res.filter((r) => !r.ok) : [], [aNombre, aRuta] = salida || (x ? [x.nivel, volverA(x)] : ['Volver al inicio', '#inicio']);
   const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}</p></li>`;
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>
     <div><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p>
     <h1>${titulo || (falta ? `Corrige ${n - Math.floor(ok) === 1 ? 'un fallo' : 'lo que falló'}${falta < 7 ? ` y abres el ${salida ? 'siguiente' : `nivel ${falta}`}` : ''}` : buena ? 'Muy bien' : `Te falta${faltan === 1 ? '' : 'n'} ${faltan} para pasar`)}</h1></div>
-    <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${arreglar ? '<button class="b" id="arregla">Corregir lo que falló</button>' : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || arreglar || (flojos.length && !x) ? 'claro' : ''}" id="otra">Otra vez, frases nuevas</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a></div>
+    <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${arreglar ? '<button class="b" id="arregla">Corregir lo que falló</button>' : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || arreglar || (flojos.length && !x) ? 'claro' : ''}" id="otra">Otra vez, frases nuevas</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a>${aRuta === '#inicio' ? '' : '<a class="b claro" href="#inicio">Volver al inicio</a>'}</div>
     ${recomienda.length ? `<div><h2>Te recomiendo repasar</h2><div class="plan suelto recs">${recomienda.map(([a, b]) => `<button><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>` : ''}
     ${flojos.length && !x ? `<div><h2>Necesitas repasar</h2><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></div>` : ''}
     ${errores.length ? `<div><h2>${recomienda.length ? 'Lo que falló' : 'Necesitas repasar'}</h2><ul class="err">${errores.map(linea).join('')}</ul></div>` : ''}
@@ -876,7 +894,7 @@ function especial(modo) {
 let estrenado = '';
 const practica = hazPractica({
   app, pantalla, cabeza, ronda, responde, cierre, listaNiveles, activar, palabras, oir, traducir, es, FORMA, calificar, existe, dobles, puntosDe, guardar,
-  ALTAVOZ: oir.match(/<svg.*<\/svg>/s)[0], prog: () => prog, teclas: (f) => { tecla = f; }, estrena: (v = '') => { const a = estrenado; estrenado = v; return a; },
+  ALTAVOZ: oir.match(/<svg.*<\/svg>/s)[0], prog: () => prog, tarea: () => tarea, teclas: (f) => { tecla = f; }, estrena: (v = '') => { const a = estrenado; estrenado = v; return a; },
 });
 const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0');
 const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/${x.icono}.svg" alt="" width="48" height="48">`).join('');
@@ -895,6 +913,7 @@ function ruta() {
   else if (pz) reto(pz);
   else if (practica.ruta(h)) { /* ya se dibujó */ }
   else if (h === 'plan') plan();
+  else if (h === 'ajustes') ajustes();
   else if (h === 'progreso') progreso();
   else if ((h === 'cuenta' || h === 'entrar') && Nube.disponible) cuenta(app, pantalla, h === 'entrar' ? 'entrar' : 'crear');
   else if (h === 'privacidad') privacidad(pantalla);
@@ -905,7 +924,7 @@ function ruta() {
 addEventListener('hashchange', ruta);
 // Salir de un paso hacia la misma lección no cambia el hash: se atiende aquí.
 app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) { e.preventDefault(); ruta(); } });
-addEventListener('pointerdown', Son.preparar, true); addEventListener('keydown', Son.preparar, true);
+prepararMusica(); addEventListener('pointerdown', Son.preparar, true); addEventListener('keydown', Son.preparar, true);
 addEventListener('click', (e) => { if (e.target.closest('a,button') && !e.target.closest('.ops,.toca,.pinta,.w,#globo,#sonido')) Son.sonar('clic'); });
 // Cada botón responde al toque con un pequeño salto; el borde de foco solo sale al usar el teclado.
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');

@@ -9,7 +9,8 @@ import { AYUDA, deVerbo, ponAyuda, tapada } from './explica.js';
 import { ingles } from './ingles.js';
 import * as P from './progreso.js';
 import * as Son from './sonido.js';
-import { decirPalabra } from './voz.js';
+import { tomaDicha } from './palabras.js';
+import { decirPalabra, sola } from './voz.js';
 
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,7 +37,11 @@ export function hazPractica(k) {
   const llena = (frase, w) => frase.replace('___', w);
   const pon = (w) => { const h = app.querySelector('.hueco'); if (!h) return; h.className = 'hueco lleno p-x'; h.removeAttribute('role'); h.removeAttribute('aria-label'); h.textContent = w; };
   // Lo que pasa al responder: sonido, movimiento de la tarjeta y la palabra dicha.
-  const reaccion = (valor, w) => { const c = app.querySelector('.tarjeta'); Son.sonar(valor ? 'bien' : 'mal'); salta(c, valor > 0); if (valor === 1) chispas(c); if (Son.encendido()) setTimeout(() => decirPalabra(w).catch(() => {}), 450); };
+  const reaccion = (valor, w) => { const c = app.querySelector('.tarjeta'); Son.sonar(valor ? 'bien' : 'mal'); salta(c, valor > 0); if (valor === 1) chispas(c); 
+    // Al tocar ya se dijo la respuesta: si era la correcta no se repite; si no, se espera y se dice la correcta.
+    const ya = tomaDicha(); if (!sola() || ya?.t === w) return;
+    const n = k.tarea(); Promise.all([ya?.fin.catch(() => {}), new Promise((f) => setTimeout(f, 450))]).then(() => { if (n === k.tarea() && sola()) decirPalabra(w).catch(() => {}); });
+  };
 
   // Pregunta de opciones. d = { pide, arriba, frase, ops, buena, porque, dice, en: idioma de las opciones }
   function elige(d, i, total, res, volver, fin) {
@@ -46,7 +51,7 @@ export function hazPractica(k) {
       ${d.frase ? `<p class="frase centro" lang="en">${oir}${palabras(d.frase).replace('___', HUECO)}</p>` : ''}
       <div class="ops ${d.ops.some((o) => o.length > 26) ? 'una' : ''}" ${d.en === false ? '' : 'lang="en"'}>${d.ops.map((o) => `<button${d.en === false ? ' data-mudo' : d.frase ? es(o) : ''}>${o}</button>`).join('')}</div>
       <div class="resp" aria-live="polite"></div></section>`);
-    let listo = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : 'blank'), d.facil);
+    let listo = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : '___'), d.facil);
     const bot = [...app.querySelectorAll('.ops button')];
     const elegir = (j) => {
       if (listo || !bot[j]) return; listo = true; const ok = d.ops[j] === d.buena;
@@ -65,10 +70,10 @@ export function hazPractica(k) {
       <p class="da">${ingles(d.pista)} ${AYUDA}</p>
       ${FORMA}
       <div class="resp" aria-live="polite"></div></section>`);
-    let listo = false, vista = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : 'blank'), d.facil);
+    let listo = false, vista = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : '___'), d.facil);
     ponAyuda(app, { buena: d.buena, es: d.es, regla: d.regla, alVer: () => { vista = true; } });
     const f = app.querySelector('form'), e = f.querySelector('input'), oye = app.querySelector('#oye'); e.focus({ preventScroll: true });
-    if (oye) { const di = () => { salta(oye, true); decirPalabra(d.buena).catch(() => {}); e.focus({ preventScroll: true }); }; oye.onclick = di; setTimeout(() => { if (oye.isConnected) di(); }, 500); }
+    if (oye) { const di = () => { salta(oye, true); decirPalabra(d.buena).catch(() => {}); e.focus({ preventScroll: true }); }; oye.onclick = di; setTimeout(() => { if (oye.isConnected && sola()) di(); }, 500); }
     f.onsubmit = (ev) => {
       ev.preventDefault(); if (listo || !e.value.trim()) return; listo = true; e.disabled = f.querySelector('button').disabled = true;
       const c = compara(e.value, d.buena, (w) => (d.otras || []).includes(w) || existe(w)); app.querySelector('#ayuda')?.remove();
@@ -189,10 +194,10 @@ export function hazPractica(k) {
       const n = li.getTotalLength(); li.style.strokeDasharray = n; if (!quieto.matches) li.animate([{ strokeDashoffset: n }, { strokeDashoffset: 0 }], { duration: 380, easing: 'ease-out' });
     };
     caja.querySelectorAll('button').forEach((b) => { b.onclick = () => {
-      if (!a || a.className[0] === b.className[0]) { a?.classList.remove('elegida'); a = b; b.classList.add('elegida'); if (b.classList.contains('pal') && Son.encendido()) decirPalabra(b.dataset.w).catch(() => {}); else Son.sonar('clic'); return; }
+      if (!a || a.className[0] === b.className[0]) { a?.classList.remove('elegida'); a = b; b.classList.add('elegida'); if (b.classList.contains('pal') && sola()) decirPalabra(b.dataset.w).catch(() => {}); else Son.sonar('clic'); return; }
       const fig = b.classList.contains('fig') ? b : a, pal = fig === b ? a : b; a.classList.remove('elegida'); a = null;
       if (fig.dataset.w !== pal.dataset.w) { fallos++; Son.sonar('mal'); salta(fig, false); salta(pal, false); return; }
-      une(fig, pal); [fig, pal].forEach((z) => { z.disabled = true; z.classList.add('unida', `u${van % 4}`); }); van++; Son.sonar('bien'); salta(fig, true); chispas(pal, 10); setTimeout(() => decirPalabra(pal.dataset.w).catch(() => {}), 250);
+      une(fig, pal); [fig, pal].forEach((z) => { z.disabled = true; z.classList.add('unida', `u${van % 4}`); }); van++; Son.sonar('bien'); salta(fig, true); chispas(pal, 10); if (pal === b && sola()) setTimeout(() => decirPalabra(pal.dataset.w).catch(() => {}), 250);
       if (van === l.length) fin(fallos ? (fallos === 1 ? 0.5 : 0) : 1, { titulo: fallos ? (fallos === 1 ? 'Un fallo' : `${fallos} fallos`) : '', detalle: l.map((x) => `<span class="nb"><b lang="en">${x.w}</b> ${x.es.split(/[,;]/)[0]}</span>`).join(', ') + '.' });
     }; });
   }

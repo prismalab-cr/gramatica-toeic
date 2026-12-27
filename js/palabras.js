@@ -2,7 +2,7 @@
 import { significado } from '../data/diccionario.js';
 import { apellidos, ciudades, empresas, nombresPila } from '../data/vocabulario.js';
 import { a12, conHora, HORA } from './hora.js';
-import { despuesDe, encendido } from './sonido.js';
+import { despuesDe, ponVolumen, volumen } from './sonido.js';
 import * as Voz from './voz.js';
 
 const NOMBRES = new Set([...apellidos, ...nombresPila, ...ciudades, ...empresas].flatMap((x) => x.split(' ')));
@@ -55,16 +55,27 @@ function abrir(el, texto) {
   globo.style.top = `${Math.max(6, Math.min(innerHeight - g.height - 6, y))}px`;
   const b = globo.querySelector('button'); if (!existe(texto)) { b.remove(); return; }
   const suena = async (pide) => { b.classList.add('ocupa'); const ok = await Voz.decirPalabra(texto).catch(() => true); b.classList.remove('ocupa'); if (!ok && pide) preguntar(() => suena()); };
-  b.onclick = () => suena(true); suena();
+  b.onclick = () => { if (hayVoz(() => suena(true))) suena(true); }; if (Voz.sola()) suena();
 }
 
 const RESPUESTAS = '.ops:not(.piezas) button, .toca, .pinta';
 // Al elegir una respuesta se oye esa palabra, sea o no la correcta. Las que no
 // existen en inglés y los trozos largos de lectura no se leen.
+// Con la voz en 0, tocar un icono de escuchar ofrece subirla en vez de no hacer nada.
+function hayVoz(luego) {
+  if (volumen('voz') > 0) return true;
+  ventana.innerHTML = '<h2 id="bajar-t">La voz está en 0</h2><p>Puedes cambiarla cuando quieras en Ajustes.</p><div class="fila"><button class="b" id="si">Encender la voz</button><button class="b claro" id="no">Dejarla así</button></div>';
+  ventana.querySelector('#no').onclick = cierra; ventana.querySelector('#si').onclick = () => { ponVolumen('voz', 100); cierra(); luego(); };
+  ventana.showModal(); return false;
+}
+let ultima = null;
+// Lo que se acaba de decir al tocar, para no repetirlo al calificar.
+export const tomaDicha = () => { const u = ultima; ultima = null; return u; };
 function dila(b) {
+  ultima = null;
   const t = (b.dataset.dice || b.textContent).trim().replace(/\s+/g, ' ');
-  if (b.disabled || t.split(' ').length > 6 || !existe(t) || !encendido()) return;
-  despuesDe(Voz.decirPalabra(t));
+  if (b.disabled || t.split(' ').length > 6 || 'mudo' in b.dataset || !existe(t) || !Voz.sola()) return;
+  const fin = Voz.decirPalabra(t); despuesDe(fin); ultima = { t, fin };
 }
 // El botón Traducir pone el significado debajo de cada palabra. Tocar sigue siendo responder.
 // Lo que la persona elige con el botón vale en todas las pantallas, hasta que lo
@@ -133,7 +144,7 @@ export function activar(zona, dice, ver = false) {
   const t = zona.querySelector('.tra'); if (t) t.onclick = () => elegir(!traduce);
   const o = zona.querySelector('.oir'); if (!o) return () => {};
   const leer = async () => { o.classList.add('ocupa'); try { await Voz.hablar(dice()); } catch { preguntar(leer); } finally { o.classList.remove('ocupa'); } };
-  o.onclick = () => (Voz.estado() === 'falta' && !Voz.yaBajada() ? preguntar(leer) : leer());
+  o.onclick = () => (!hayVoz(() => o.click()) ? null : Voz.estado() === 'falta' && !Voz.yaBajada() ? preguntar(leer) : leer());
   if (Voz.estado() === 'falta' && Voz.yaBajada()) Voz.descargar().catch(() => {});
   Voz.adelantar(dice());
   return () => { if (/lista|dispositivo/.test(Voz.estado())) leer(); }; // lectura automática

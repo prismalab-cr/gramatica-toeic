@@ -3,10 +3,28 @@ const CLAVE = 'gramatica-sonido';
 let ctx, activo = true;
 try { activo = localStorage.getItem(CLAVE) !== 'no'; } catch { /* sin almacenamiento */ }
 export const encendido = () => activo;
+
+// Volumen de cada cosa, de 0 a 100. El botón de la barra calla todo a la vez.
+const VOL = 'gramatica-volumen', vol = { voz: 100, efectos: 80, musica: 35 }, canales = {}, oyentes = new Set();
+try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(VOL)) || {})) if (k in vol && v >= 0 && v <= 100) vol[k] = v; } catch { /* sin almacenamiento */ }
+export const volumen = (k) => vol[k];
+export const alCambiar = (f) => oyentes.add(f);
+const fuerza = (k) => (vol[k] / 100) ** 1.5; // en curva, el oído lo siente parejo
+export function ponVolumen(k, v) {
+  vol[k] = v; try { localStorage.setItem(VOL, JSON.stringify(vol)); } catch { /* sin almacenamiento */ }
+  if (canales[k]) canales[k].gain.setTargetAtTime(fuerza(k), ctx.currentTime, 0.03);
+  oyentes.forEach((f) => f());
+}
+// Salida de cada cosa: 'voz', 'efectos' o 'musica'.
+export function canal(k) {
+  if (!canales[k]) { canales[k] = ctx.createGain(); canales[k].gain.value = fuerza(k); canales[k].connect(ctx.destination); }
+  return canales[k];
+}
 export function alternar() {
   activo = !activo;
   try { localStorage.setItem(CLAVE, activo ? 'si' : 'no'); } catch { /* sin almacenamiento */ }
   if (activo) sonar('bien');
+  oyentes.forEach((f) => f());
   return activo;
 }
 // El navegador solo permite audio después de un toque.
@@ -20,14 +38,14 @@ function nota(f, en, dur, vol, tipo = 'sine', hasta = f) {
   const t = ctx.currentTime + en, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = tipo; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(canal('efectos')); o.start(t); o.stop(t + dur + 0.02);
 }
 function soplo(dur, vol, de, a) {
   const n = ctx.sampleRate * dur, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / n) * Math.PI);
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
   s.buffer = b; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(de, t); f.frequency.exponentialRampToValueAtTime(a, t + dur);
-  g.gain.value = vol; s.connect(f).connect(g).connect(ctx.destination); s.start();
+  g.gain.value = vol; s.connect(f).connect(g).connect(canal('efectos')); s.start();
 }
 // Marimba y campana: cada nota suma parciales afinados que se apagan antes que
 // la base. Ataque corto, caída suave y un eco leve; nunca dos veces igual.
@@ -36,7 +54,7 @@ function salida() {
   if (sala?.c === ctx) return sala.e;
   const e = ctx.createGain(), filtro = ctx.createBiquadFilter(), eco = ctx.createDelay(0.5), vuelve = ctx.createGain(), moja = ctx.createGain();
   filtro.type = 'lowpass'; filtro.frequency.value = 5200; eco.delayTime.value = 0.13; vuelve.gain.value = 0.32; moja.gain.value = 0.22;
-  e.connect(filtro).connect(ctx.destination); e.connect(eco).connect(vuelve).connect(eco); eco.connect(moja).connect(filtro);
+  e.connect(filtro).connect(canal('efectos')); e.connect(eco).connect(vuelve).connect(eco); eco.connect(moja).connect(filtro);
   sala = { c: ctx, e }; return e;
 }
 function tecla(semitonos, en, vol = 0.2, dura = 0.55) {
