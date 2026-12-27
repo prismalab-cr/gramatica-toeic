@@ -15,6 +15,7 @@ import { largo } from '../data/porque-largo.js';
 import { TIEMPOS, tiemposDe, verbos } from '../data/verbos.js';
 import { ingles } from '../js/ingles.js';
 import * as P from '../js/progreso.js';
+import { armaRepaso } from '../js/memoria.js';
 import { arma, escenas, oracion } from '../data/oraciones.js';
 import { armaGuion, guiones } from '../data/historias.js';
 
@@ -98,14 +99,40 @@ test('las confusiones se cuentan y se borran al acertar', () => {
   P.etapa(p, 'A1', 0, 5); P.etapa(p, 'A1', 0, 2); P.etapa(p, 'A1', 1, 4.5); P.etapa(p, 'A1', 2, 4); P.etapa(p, 'A1', 3, 3.5); assert.deepEqual(P.etapasHechas(p, 'A1'), [3, 2, 1, 0, 0]);
 });
 
-test('un tema fallado vuelve a 1, 3 y 7 días y luego sale', () => {
-  const p = P.nuevo();
-  P.responder(p, 'tipos', false, '2026-12-30');
-  assert.deepEqual(P.pendientes(p, '2026-12-30'), []);
-  P.repasado(p, 'tipos', '2026-12-30'); assert.equal(p.caja.tipos.e, 0);
-  P.repasado(p, 'tipos', '2026-12-31'); assert.equal(p.caja.tipos.para, '2027-01-03');
-  P.repasado(p, 'tipos', '2027-01-03'); assert.equal(p.caja.tipos.para, '2027-01-10');
-  P.repasado(p, 'tipos', '2027-01-10'); assert.equal(p.caja.tipos, undefined);
+test('lo aprendido vuelve a 1, 3, 7, 16, 35 y 75 días', () => {
+  const p = P.nuevo(), k = 'W|A1-0|apple'; let hoy = '2026-12-30'; P.aprender(p, k, hoy, 5);
+  for (const n of [1, 3, 7, 16, 35, 75, 75]) {
+    assert.equal(p.memoria[k][1], P.masDias(hoy, n)); assert.deepEqual(P.debidas(p, P.masDias(hoy, n - 1)), []);
+    P.repasar(p, k, 1, 'elige', P.masDias(hoy, n - 1)); assert.equal(p.memoria[k][1], P.masDias(hoy, n)); // antes de la fecha no adelanta
+    hoy = P.masDias(hoy, n); assert.equal(P.debidas(p, hoy)[0].k, k); P.repasar(p, k, 1, 'elige', hoy); P.repasar(p, k, 1, 'elige', hoy);
+  }
+  assert.equal(P.recordadas(p), 1);
+  P.repasar(p, k, 0.5, 'oye', hoy); assert.deepEqual(p.memoria[k].slice(0, 3), [5, P.masDias(hoy, 1), 'oye']);
+  P.repasar(p, k, 0, 'oye', hoy); assert.deepEqual([p.memoria[k][0], p.memoria[k][4]], [3, 1]);
+});
+
+test('un fallo corregido hoy sale de la lista y vuelve mañana', () => {
+  const p = P.nuevo(), t = new Date(2026, 11, 30, 12).getTime();
+  P.fallar(p, 'V|go|p', t); P.corregir(p, 'V|go|p', t); assert.deepEqual(P.fallosDe(p), []); assert.deepEqual(p.memoria['V|go|todo'].slice(0, 2), [0, '2026-12-31']);
+  P.fallar(p, 'H|CA1-0|0', t); P.corregir(p, 'H|CA1-0|0', t); assert.equal(Object.keys(p.memoria).length, 1);
+});
+
+test('la memoria se guarda, se une y se reparte para quien ya tenía progreso', () => {
+  const p = P.nuevo(), l = Array.from({ length: 60 }, (_, i) => `W|A1-0|w${i}`.replace(/\d+$/, (n) => 'x'.repeat(+n % 7) + String.fromCharCode(97 + (n % 26)) + n)); P.aprender(p, l[0], '2026-12-30', 9);
+  assert.equal(P.sembrar(p, l, '2026-12-30'), 59); const por = {}; for (const m of Object.values(p.memoria)) por[m[1]] = (por[m[1]] || 0) + 1;
+  assert.equal(Object.keys(por).length, 14); assert.ok(Math.max(...Object.values(por)) < 8);
+  p.trucos[l[0]] = [P.truco('la "maleta" ñandú 🎒<b>'), 3]; const q = P.importar(P.exportar(p), []); assert.deepEqual(q.memoria, p.memoria); assert.deepEqual(q.trucos[l[0]], ['la maleta ñandú b', 3]);
+  const r = P.importar(P.exportar(p), []); P.repasar(r, l[1], 1, 'oye', '2027-02-01'); assert.equal(P.unir(p, r).memoria[l[1]][0], 1); assert.equal(P.unir(r, p).memoria[l[1]][0], 1);
+});
+
+test('el repaso de hoy no pone dos temas ni dos formatos iguales seguidos', () => {
+  const f = (k) => (k[0] === 'V' ? { facil: ['elige'], fuerte: ['escribe', 'pasado', 'oye'] } : k[0] === 'L' ? { facil: ['elige'], fuerte: ['corrige', 'escribe'] } : { facil: ['significado', 'elige'], fuerte: ['escribe', 'figura'] });
+  const l = ['go', 'eat', 'see', 'do'].map((v) => `V|${v}|todo`).concat(['tipos', 'presente', 'pasado'].flatMap((x) => [`L|${x}|0`, `L|${x}|1`]), ['A1-0', 'A2-1', 'B1-0'].flatMap((x) => [`W|${x}|a`, `W|${x}|b`])).map((k, i) => ({ k, e: i % 6, f: 'escribe' }));
+  for (let v = 0; v < 200; v++) {
+    const r = armaRepaso(l, 10, f); assert.equal(r.length, 10); assert.equal(new Set(r.map((x) => x.k)).size, 10);
+    r.forEach((x, i) => { assert.notEqual(x.f, 'escribe'); if (l.find((y) => y.k === x.k).e > 1) assert.ok(f(x.k).fuerte.includes(x.f)); if (i) { assert.notEqual(x.g, r[i - 1].g); assert.notEqual(x.f, r[i - 1].f); } });
+  }
+  assert.deepEqual(armaRepaso([], 10, f), []); assert.equal(armaRepaso([{ k: 'L|lectura-1|0', e: 4, f: 'elige' }], 10, () => ({ facil: ['elige'], fuerte: [] }))[0].f, 'elige');
 });
 
 test('los seis niveles de una lección se abren y el examen la da por dominada', () => {
@@ -189,7 +216,7 @@ test('unir dos dispositivos no pierde avances ni duplica sesiones', () => {
   P.paso(a, 'tipos', 1, 5); P.paso(b, 'tipos', 0, 1); P.paso(b, 'presente', 3, 4); P.cerrarSesion(a, 'tipos', 4, 5, '2026-12-26'); P.cerrarSesion(b, 'tipos', 4, 5, '2026-12-26'); P.cerrarSesion(b, 'tipos', 5, 5, '2026-12-27');
   P.responder(a, 'tipos', true); P.responder(b, 'tipos', true); P.responder(b, 'tipos', false);
   const u = P.unir(a, b);
-  assert.deepEqual(u.pasos, { tipos: [1, 5, 0, 0, 0], presente: [0, 0, 0, 4, 0] }); assert.equal(u.sesiones.tipos.length, 2); assert.deepEqual(u.temas.tipos, [1, 2]); assert.ok(u.caja.tipos);
+  assert.deepEqual(u.pasos, { tipos: [1, 5, 0, 0, 0], presente: [0, 0, 0, 4, 0] }); assert.equal(u.sesiones.tipos.length, 2); assert.deepEqual(u.temas.tipos, [1, 2]);
   assert.deepEqual(P.unir(u, u), u); assert.deepEqual(P.importar(P.exportar(u), ['tipos', 'presente']), u);
 });
 

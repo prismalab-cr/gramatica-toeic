@@ -1,5 +1,4 @@
 // Progreso del estudiante: funciones puras, sin tocar la página.
-export const DIAS = [1, 3, 7]; // el tema fallado vuelve después de 1, 3 y 7 días
 export const META = 0.8; // se pasa con 80 de 100
 // De un resultado cualquiera a la escala de 5 que se guarda: 4 es pasar (80) y 5 solo si todo salió bien.
 export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / n) * 10) / 2));
@@ -7,7 +6,7 @@ export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / 
 export const medalla = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
 // Al corregir lo que falló, lo recuperado se suma al resultado anterior: a = { ok, n } o nada.
 export const trasCorregir = (a, ok, n) => (a ? [ok === n ? a.n : Math.floor((a.ok + (a.n - a.ok) * (ok / n)) * 4) / 4, a.n] : [ok, n]);
-export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, sugerido: '' });
+export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, sugerido: '' });
 
 export const fecha = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -35,25 +34,41 @@ export function tramo(p, n, atras = 0, hoy = fecha()) {
   return r;
 }
 
-// Registra el PRIMER intento. Al fallar, el tema entra al repaso.
+// Registra el PRIMER intento de una lección.
 export function responder(p, tema, ok, hoy = fecha()) {
   const t = (p.temas[tema] ||= [0, 0]);
   t[1]++;
   contar(p, ok, hoy);
-  if (ok) t[0]++; else p.caja[tema] = { e: 0, para: masDias(hoy, DIAS[0]) };
+  if (ok) t[0]++;
 }
 
-// Un tema repasado sin errores avanza a 3 días, a 7 y luego sale.
-export function repasado(p, tema, hoy = fecha()) {
-  const c = p.caja[tema];
-  if (!c || c.para > hoy) return;
-  if (c.e + 1 >= DIAS.length) delete p.caja[tema];
-  else p.caja[tema] = { e: c.e + 1, para: masDias(hoy, DIAS[c.e + 1]) };
+// Memoria: todo lo aprendido vuelve cada vez más separado.
+// { clave: [etapa, día en que toca, último formato, cuándo cambió, repasos fallados] }
+// Claves: L|lección|variante, V|verbo|todo y W|tema|palabra.
+export const SEPARA = [1, 3, 7, 16, 35, 75];
+export const claveM = (k) => (k[0] === 'V' ? k.replace(/\|[^|]*$/, '|todo') : /^[LW]/.test(k) ? k : null);
+// Lo nuevo toca mañana. Lo que ya estaba conserva su etapa, pero no se queda para después de mañana.
+export function aprender(p, k, hoy = fecha(), ahora = Date.now()) {
+  const m = p.memoria[k], manana = masDias(hoy, SEPARA[0]);
+  p.memoria[k] = m ? [m[0], m[1] < manana ? m[1] : manana, m[2], ahora, m[4] || 0] : [0, manana, '', ahora, 0];
 }
-
-export const pendientes = (p, hoy = fecha()) =>
-  Object.keys(p.caja).filter((id) => p.caja[id].para <= hoy).sort((a, b) => (p.caja[a].para < p.caja[b].para ? -1 : 1));
-export const proximo = (p) => Object.values(p.caja).map((c) => c.para).sort()[0];
+// Lo completado antes de que existiera la memoria entra repartido en 14 días. Con cambio 1, cualquier repaso real le gana.
+export function sembrar(p, claves, hoy = fecha()) {
+  const l = claves.filter((k) => !p.memoria[k]); l.forEach((k, i) => { p.memoria[k] = [0, masDias(hoy, 1 + (i % 14)), '', 1, 0]; });
+  return l.length;
+}
+// Resultado de un repaso. Acertar antes de la fecha no adelanta nada.
+export function repasar(p, k, valor, formato, hoy = fecha(), ahora = Date.now()) {
+  const [e, para, , , malas = 0] = p.memoria[k] || [0, hoy, '', 0, 0], manana = masDias(hoy, 1);
+  if (valor >= 1 && para > hoy) return;
+  const sube = Math.min(e + 1, SEPARA.length - 1);
+  p.memoria[k] = valor >= 1 ? [sube, masDias(hoy, SEPARA[sube]), formato, ahora, malas] : valor > 0 ? [e, manana, formato, ahora, malas] : [Math.max(0, e - 2), manana, formato, ahora, Math.min(malas + 1, 9)];
+}
+// Lo que toca hoy: primero lo más atrasado en proporción a su intervalo.
+const atraso = ([e, para], hoy) => (Date.parse(hoy) - Date.parse(para)) / 864e5 / SEPARA[e];
+export const debidas = (p, hoy = fecha()) => Object.entries(p.memoria).filter(([, m]) => m[1] <= hoy).sort(([, a], [, b]) => atraso(b, hoy) - atraso(a, hoy)).map(([k, m]) => ({ k, e: m[0], f: m[2] }));
+// Lo que se recordó después de más de dos semanas sin verlo.
+export const recordadas = (p) => Object.values(p.memoria).filter((m) => m[0] >= 4).length;
 
 // Lista de fallos: { clave: [veces que falta corregirlo, cuándo cambió] }. La clave dice qué
 // practicar otra vez, no la oración: L|lección|variante, V|verbo|forma, W|tema|palabra,
@@ -64,7 +79,11 @@ export function fallar(p, k, ahora = Date.now()) {
   if (!k) return; p.fallos[k] = [Math.min((p.fallos[k]?.[0] || 0) + 1, 3), ahora];
   const l = Object.entries(p.fallos); if (l.length > TOPE) l.sort(([, a], [, b]) => (a[0] > 0) - (b[0] > 0) || a[1] - b[1]).slice(0, l.length - TOPE).forEach(([x]) => delete p.fallos[x]);
 }
-export function corregir(p, k, ahora = Date.now()) { if (p.fallos[k]?.[0]) p.fallos[k] = [p.fallos[k][0] - 1, ahora]; }
+export function corregir(p, k, ahora = Date.now()) {
+  if (!p.fallos[k]?.[0]) return; p.fallos[k] = [p.fallos[k][0] - 1, ahora];
+  // Corregido hoy, vuelve mañana: acertar enseguida no prueba que se recordará.
+  if (!p.fallos[k][0] && claveM(k)) aprender(p, claveM(k), fecha(new Date(ahora)), ahora);
+}
 // Los que faltan: primero los más repetidos y luego los más viejos.
 export const fallosDe = (p) => Object.entries(p.fallos).filter(([, v]) => v[0]).sort(([, a], [, b]) => b[0] - a[0] || a[1] - b[1]).map(([k, v]) => [k, v[0]]);
 
@@ -113,6 +132,8 @@ export function confundir(p, buena, dicha) { p.conf[buena + dicha] = Math.min((p
 export function acertar(p, buena) { for (const k of Object.keys(p.conf)) if (k[0] === buena && !--p.conf[k]) delete p.conf[k]; }
 export const confusiones = (p) => Object.entries(p.conf).sort((a, b) => b[1] - a[1]);
 
+// El truco de memoria que escribe cada persona, sin caracteres que rompan el guardado.
+export const truco = (t) => t.replace(/[^\x20-\x7e\xa1-\xff]|[<>&"]/g, '').trim().slice(0, 90);
 export const exportar = (p) => btoa(JSON.stringify(p));
 
 // La primera versión tenía cinco lecciones numeradas.
@@ -141,7 +162,7 @@ export function importar(codigo, temas) {
       if (par(x.temas?.[id]) && x.temas[id][0] <= x.temas[id][1]) p.temas[id] = x.temas[id].slice(0, 2);
       if (Array.isArray(x.pasos?.[id])) p.pasos[id] = [1, 5, 5, 5, 10, 5].slice(0, Math.max(5, x.pasos[id].length)).map((tope, k) => { const v = x.pasos[id][k]; return int(v * 4) ? Math.min(v, tope) : 0; }); // hay cuartos de punto
       const c = x.caja?.[id];
-      if (c && int(c.e) && c.e < DIAS.length && dia(c.para)) p.caja[id] = { e: c.e, para: c.para };
+      if (c && int(c.e) && c.e < 3 && dia(c.para)) p.caja[id] = { e: c.e, para: c.para };
     }
     for (const id of [...temas, 'simulacro', 'nivel', ...['a0', 'a1', 'a2', 'b1', 'b2', 'c1'].map((n) => 'examen-' + n)]) {
       const s = x.sesiones?.[id];
@@ -154,6 +175,9 @@ export function importar(codigo, temas) {
     for (const [k, v] of Object.entries(x.vocab || {})) if (/^[SCL]?[ABC]\d-\d$/.test(k) && Array.isArray(v) && /[45]/.test(v.length) && v.every(medio)) p.vocab[k] = v;
     for (const [k, v] of Object.entries(x.conf || {})) if (/^([nvjr])(?!\1)[nvjr]$/.test(k) && int(v) && v) p.conf[k] = Math.min(v, 9);
     for (const [k, v] of Object.entries(x.fallos || {}).slice(0, TOPE)) if (/^[LVWHT]\|[\w-]{1,30}\|[\w' -]{1,40}$/.test(k) && par(v)) p.fallos[k] = [Math.min(v[0], 3), v[1]];
+    const clave = /^[LVW]\|[\w-]{1,30}\|[\w' -]{1,40}$/;
+    for (const [k, m] of Object.entries(x.memoria || {}).slice(0, 2000)) if (clave.test(k) && Array.isArray(m) && int(m[0]) && m[0] < SEPARA.length && dia(m[1]) && /^[a-z]{0,12}$/.test(m[2]) && int(m[3])) p.memoria[k] = [m[0], m[1], m[2] || '', m[3], int(m[4]) ? Math.min(m[4], 9) : 0];
+    for (const [k, t] of Object.entries(x.trucos || {}).slice(0, 300)) if (clave.test(k) && Array.isArray(t) && typeof t[0] === 'string' && int(t[1])) p.trucos[k] = [truco(t[0]), t[1]];
     if (/^(A0|A1|A2|B1|B2|C1)$/.test(x.sugerido)) p.sugerido = x.sugerido;
     return p;
   } catch { return null; }
@@ -171,6 +195,7 @@ export function unir(a, b) {
     return ultimas(l.sort((r, s) => (r[0] < s[0] ? -1 : r[0] > s[0] ? 1 : 0)));
   });
   p.fallos = junta(a.fallos || {}, b.fallos || {}, (x, y) => (y[1] > x[1] ? y : x));
+  for (const [c, i] of [['memoria', 3], ['trucos', 1]]) p[c] = junta(a[c] || {}, b[c] || {}, (x, y) => (y[i] > x[i] ? y : x));
   p.sugerido = a.sugerido || b.sugerido;
   return structuredClone(p);
 }

@@ -301,3 +301,4 @@ div.pide h1{font-size:inherit;line-height:inherit;font-weight:600}div.pide p{fon
 .ficha-e:has(b){flex-shrink:0}.fila-e:has(b){gap:8px;inset-inline:3%}
 @media(max-width:560px){.ficha-e:nth-child(n+5){display:none}.fila-e{inset-inline:3%;gap:6px}.fila-e b{font-size:17px;padding:8px 11px;border-radius:12px}.fila-e:has(b) img{height:66px}.fin .cifra{font-size:76px}.fin{gap:16px}.nota-m.marco{padding:8px 20px;margin-bottom:12px}}
 @media(max-width:560px){.muestra{display:flex;flex-wrap:nowrap;gap:4px}.ex-p .muestra img{width:36px;height:36px}}
+.di{color:var(--ok);font-weight:600}.truco{display:grid;gap:10px;max-width:560px}.truco .escribe{margin:0}

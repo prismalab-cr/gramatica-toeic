@@ -30,6 +30,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/historias.js`: conversaciones y lecturas por tema, en 5 etapas. Los guiones están en `data/historias.js`; cambian de nombres, datos y guion.
 - `js/examen.js` y `data/examen.js`: examen final de cada nivel, de 10, 20 o 30 preguntas. Solo se escribe donde hay una respuesta posible.
 - `js/escenas.js`: la escena del final según el tema o la lección, y el confeti.
+- `js/memoria.js`: el "Repaso de hoy", que mezcla lo aprendido y cambia el formato. Las fechas (1, 3, 7, 16, 35 y 75 días) están en `js/progreso.js`.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).

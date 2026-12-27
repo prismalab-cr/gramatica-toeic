@@ -214,9 +214,10 @@ export function hazPractica(k) {
     else if (e === 4) escribe({ ...aciegas(x), frase, largo, buena: w, otras: f.palabras.map((y) => y.w).filter((y) => y !== w), porque }, i, ...a);
     else escribe({ ...partes(que[0], w, x), arriba: grande, frase, largo, buena: w, otras: f.palabras.map((y) => y.w).filter((y) => y !== w), porque, facil: /^A/.test(f.nivel) }, i, ...a);
   }
+  const alInicio = (frase, g) => (/(^|[.!?] |\])___/.test(frase) ? g[0].toUpperCase() + g.slice(1) : g);
   function preguntaS(f, e, que, i, ...a) {
     const w = e === 3 ? que[1] : que, x = f.palabras.find((y) => y.w === w), otras = mezclar(f.palabras.filter((y) => y !== x)).slice(0, 3), arriba = `<b class="suelta" lang="en">${w}</b>`, frase = e ? deX(x, true) : '', largo = largoW(f, x, frase), facil = /^A/.test(f.nivel);
-    const porque = `<b lang="en">${w}</b>: ${x.es}. Formal: <b lang="en">${x.formal}</b>. <span class="uso u-${x.uso}">${USOS[x.uso]}</span>`, en = (g) => (/(^|[.!?] |\])___/.test(frase) ? g[0].toUpperCase() + g.slice(1) : g);
+    const porque = `<b lang="en">${w}</b>: ${x.es}. Formal: <b lang="en">${x.formal}</b>. <span class="uso u-${x.uso}">${USOS[x.uso]}</span>`, en = (g) => alInicio(frase, g);
     if (e === 0) elige({ pide: '¿Qué quiere decir?', arriba, ops: mezclar([x, ...otras]).map((y) => y.es), buena: x.es, di: w, en: false, porque, largo }, i, ...a);
     else if (e === 1) elige({ pide: '¿Qué expresión cabe?', arriba: `<b class="suelta es">${x.es}</b>`, frase, ops: mezclar([x, ...otras]).map((y) => en(y.w)), buena: en(w), porque, largo, facil }, i, ...a);
     else if (e === 2) elige({ pide: 'Dilo de manera formal', arriba, frase, ops: mezclar([x, ...otras]).map((y) => en(y.formal)), buena: en(x.formal), porque, largo, facil }, i, ...a);
@@ -257,6 +258,36 @@ export function hazPractica(k) {
     const f = temaDe(a), e = Math.random() < 0.4 ? (f.slang ? 1 : 2) : 3; (f.slang ? preguntaS : pregunta)(f, e, e === 3 ? ['media', b] : b, ...r);
   }
 
+  // Para el repaso con fecha: los formatos de cada cosa, fáciles (elegir) y de recordar (escribir).
+  // Lo oído solo sale con la voz encendida.
+  const cuantas = (w) => `${w.split(' ').map((y) => y.replace(/[^a-z]/gi, '').length).join(' + ')} letras`;
+  function formatosDe(clave) {
+    const [c, a] = clave.split('|'), oido = sola() ? ['oye'] : [];
+    if (c === 'V') return { facil: ['elige', 'significado'], fuerte: ['escribe', ...(a === 'be' ? [] : ['pasado', 'participio']), ...oido] };
+    return temaDe(a).slang ? { facil: ['significado', 'elige', 'formal'], fuerte: ['escribe', 'informal', ...oido] } : { facil: ['significado', 'elige'], fuerte: ['escribe', 'figura', ...oido] };
+  }
+  const boton = (n) => `<button id="oye" class="n${n}" aria-label="Escuchar otra vez">${k.ALTAVOZ}</button>`;
+  // y = { k: clave, f: formato }. Deja en y.clave lo que hay que anotar si falla.
+  function repasa(y, ...r) {
+    const [c, a, w] = y.k.split('|'); y.clave = y.k;
+    if (c === 'V') {
+      const v = verbo[a], t = y.f === 'pasado' ? 'p' : y.f === 'participio' ? 'pp' : mezclar(cuatro(v))[0]; y.clave = `V|${a}|${y.f === 'significado' ? 'es' : t}`;
+      if (y.f === 'significado') elige(PASOS.es(v), ...r); else if (y.f === 'elige') elige(PASOS.elige(v, t), ...r); else if (y.f === 'oye') escribe(PASOS.oye(v, t), ...r);
+      else if (y.f === 'escribe') escribe({ ...PASOS.escribe(v, t), pide: 'Escribe el verbo como va aquí', pista: '' }, ...r);
+      else escribe({ pide: `Escribe el ${y.f}`, arriba: carta(v), pista: '', regla: `${DE[t]} de <b lang="en">${a}</b>`, buena: v[t], otras: [v.b, v.s, v.p, v.pp, v.g].filter((z) => z !== v[t]), porque: `<b lang="en">${a}, ${v.p}, ${v.pp}</b>`, largo: () => deVerbo(v, t, '', v[t]) }, ...r);
+      return;
+    }
+    const f = temaDe(a), x = f.palabras.find((z) => z.w === w), fn = f.slang ? preguntaS : pregunta;
+    if (y.f === 'significado') { fn(f, f.slang ? 0 : 1, w, ...r); return; }
+    if (y.f === 'elige' || y.f === 'formal') { fn(f, f.slang ? (y.f === 'formal' ? 2 : 1) : 2, w, ...r); return; }
+    const frase = y.f === 'escribe' ? deX(x, f.slang) : '', buena = f.slang && frase ? alInicio(frase, w) : w;
+    escribe({ pide: { oye: 'Escribe lo que oyes', figura: 'Escribe cómo se llama', informal: 'Escríbelo de forma informal', escribe: '¿Qué va en el espacio?' }[y.f], frase, buena, es: x.es, pista: `${x.es}. ${cuantas(w)}`,
+      arriba: y.f === 'oye' ? boton(f.nivel) : y.f === 'figura' ? foto(x, 'grande') : y.f === 'informal' ? `<b class="suelta" lang="en">${x.formal}</b>` : '<b class="suelta">?</b>',
+      otras: f.palabras.map((z) => z.w).filter((z) => z !== w), porque: `<b lang="en">${w}</b> es ${x.es}.`, largo: largoW(f, x, frase), facil: /^A/.test(f.nivel) }, ...r);
+  }
+  // Todo lo que ya se completó, con las claves de la memoria.
+  const aprendido = () => { const p = k.prog(); return [...verbos.filter((v) => P.verboListo(p, v.b)).map((v) => `V|${v.b}|todo`), ...[...figuras, ...slang].filter((f) => P.vocabHecho(p, f.id)[3]).flatMap((f) => f.palabras.map((x) => `W|${f.id}|${x.w}`))]; };
+
   // Devuelve true si la dirección es de esta parte.
   function ruta(h) {
     if (h === 'verbos') { lista(k.estrena()); return true; }
@@ -267,5 +298,5 @@ export function hazPractica(k) {
     const s = slang.find((x) => h === dirDe(x)); if (s) { tema(s); return true; }
     return false;
   }
-  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, una, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
+  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
 }

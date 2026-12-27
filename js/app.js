@@ -15,7 +15,8 @@ import { cuenta, privacidad, puerta } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './voz.js';
 import { chispas, foto, hazPractica } from './practica.js';
 import { hazHistorias } from './historias.js';
-import { DE_LECCION, deTema, lluvia, pintaEscena } from './escenas.js';
+import { armaRepaso } from './memoria.js';
+import { DE_LECCION, deTema, lluvia, pintaEscena, vale } from './escenas.js';
 import { medallaEx, hazExamen } from './examen.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
@@ -34,10 +35,18 @@ const IDS = temas.map((x) => x.id);
 // Guardado en este dispositivo. Todo pasa por leer() y guardar(), para poder
 // subirlo también a la cuenta (nube.js) sin tocar el resto.
 const CLAVE = 'gramatica-progreso', FRASES = 'gramatica-frases';
-let prog = leer();
+let prog = leer(); prepara();
 function leer() {
   try { const s = localStorage.getItem(CLAVE); return (s && P.importar(btoa(s), IDS)) || P.nuevo(); } catch { return P.nuevo(); }
 }
+// Pasa a la memoria lo completado antes de que existiera y las fechas del repaso anterior.
+function prepara() {
+  for (const [id, { e, para }] of Object.entries(prog.caja)) tema[id]?.plantillas.forEach((_, i) => { prog.memoria[`L|${id}|${i}`] ||= [e, para, '', 1, 0]; });
+  prog.caja = {};
+}
+// Las variantes de las lecciones en las que ya se completó "Escribe".
+const leccionesHechas = () => temas.filter((x) => P.medalla(prog.pasos[x.id]?.[3] || 0)).flatMap((x) => x.plantillas.map((_, i) => `L|${x.id}|${i}`));
+const aprendido = () => [...leccionesHechas(), ...practica.aprendido()];
 // Huellas de las frases que ya salieron: una frase usada no vuelve a salir.
 let usadas = new Set();
 try { usadas = new Set((localStorage.getItem(FRASES) || '').split(',').filter(Boolean)); } catch { /* sin almacenamiento */ }
@@ -178,7 +187,7 @@ function reserva(q) {
 
 /* ---------- Pantallas ---------- */
 function inicio() {
-  const sig = siguiente(), pend = porRepasar(), empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
+  const sig = siguiente(), pend = porRepasar(), toca = porRecordar(), empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
   pantalla(`
   <section class="portada">
     <div class="lienzo"></div>
@@ -187,7 +196,8 @@ function inicio() {
       <p>Desde cero hasta C1. Cada frase es nueva.</p>
       <div class="fila">
         <a class="b" href="${sig ? `#leccion-${sig.id}` : '#simulacro'}">${empezo ? 'Seguir' : 'Empezar'}</a>
-        ${pend ? `<a class="b claro" href="#repaso">Repasar ${pend} ${pend === 1 ? 'fallo' : 'fallos'}</a>` : prog.sesiones.nivel ? '' : '<a class="b claro" href="#nivel">¿Cuál es mi nivel?</a>'}
+        ${toca ? `<a class="b claro" href="#hoy">Repaso de hoy: ${toca}</a>` : ''}
+        ${pend ? `<a class="${toca ? 'enlace' : 'b claro'}" href="#repaso">Repasar ${pend} ${pend === 1 ? 'fallo' : 'fallos'}</a>` : toca || prog.sesiones.nivel ? '' : '<a class="b claro" href="#nivel">¿Cuál es mi nivel?</a>'}
       </div>
     </div>
   </section>
@@ -259,7 +269,9 @@ function reporte() {
   if (!Object.keys(prog.dias).length && !flojas.length) return '<p class="vacio">Practica un poco y aquí verás cómo avanzas y qué te cuesta.</p>';
   const dice = !esta[1] ? 'Esta semana todavía no practicas.' : `Esta semana acertaste ${pc(esta)} de cada 100${dif ? `, ${Math.abs(dif)} ${dif > 0 ? 'más' : 'menos'} que la anterior` : ''}.`;
   const dato = (n, t) => `<div class="dato"><b data-n="${n}">${n}</b><span>${t}</span></div>`, [vb, vt] = practica.verbos(), [pb, pt] = practica.palabras(), racha = P.racha(prog);
+  const queda = P.recordadas(prog);
   return `<h2>Tu semana</h2><p class="dice">${dice}</p>
+    <p class="dice">${queda ? `Recuerdas <b>${queda}</b> ${queda === 1 ? 'palabra o patrón' : 'palabras y patrones'} después de más de dos semanas. Repasar con días de por medio cuesta más, y por eso se queda.` : 'Aquí verás cuánto recuerdas después de dos semanas. Sube con el repaso de hoy.'}</p>
     <div class="datos">${dato(racha, racha === 1 ? 'día seguido' : 'días seguidos')}${dato(esta[1], 'respuestas en 7 días')}${dato(vb, `de ${vt} verbos`)}${dato(pb, `de ${pt} palabras`)}</div>
     <figure class="barras"><figcaption>Respuestas por día, últimas 2 semanas</figcaption><div class="ejes">${dias.map(([d, [ok, n]], i) => `<button class="dia" data-t="${largo(d)}: ${n ? `${n} ${n === 1 ? 'respuesta' : 'respuestas'}, ${pc([ok, n])}% bien` : 'sin práctica'}" aria-label="${largo(d)}: ${n} respuestas, ${ok} bien"><i style="height:${(n / alto) * 100}%;animation-delay:${i * 0.04}s"></i><span>${+d.slice(8)}</span></button>`).join('')}</div><p class="lee" role="status">${dias.some(([, d]) => d[1]) ? 'Toca un día para ver el detalle.' : ''}</p></figure>
     <h2>Avance por nivel</h2><div class="niveles-r">${niveles.map((n) => `<a href="#nivel-${n.id.toLowerCase()}"><b class="chip n${n.id}">${n.id}</b><span class="pista"><i class="n${n.id}" style="width:${avanceNivel(n.id) * 100}%"></i></span><span>${Math.round(avanceNivel(n.id) * 100)}%</span></a>`).join('')}</div>
@@ -458,6 +470,7 @@ function ronda(r, pinta) {
       valor = +valor; res.push(valor); if (valor < 1) fallado.push(r.plan[i]);
       for (const [b, d] of m.conf || []) { P.confundir(prog, b, d); conf.push([b, d]); }
       if (m.q) { detalle.push({ q: m.q, ok: valor === 1, dicho: m.dicho, clase: m.clase }); P.responder(prog, m.q.tema, valor > 0); } else P.contar(prog, valor > 0);
+      m.detalle = (m.detalle || '') + (r.alResponder?.(valor, r.plan[i]) || '');
       const clave = m.q ? claveL(m.q) : r.clave?.(r.plan[i]), claves = m.claves || [clave];
       for (const k of claves) if (k) { if (valor < 1) P.fallar(prog, k); else if (r.corrige) P.corregir(prog, k); }
       guardar();
@@ -568,15 +581,17 @@ function pistaEscrita(q) {
   return `<span lang="en">${w.map((y) => `${y[0]}…`).join(' ')}</span> ${s}`;
 }
 // Escribe: se completa la oración con la palabra escrita.
-function escribe(q, i, total, res, volver, fin, serio, media) {
+// oida: se escucha la oración completa y se escribe la palabra que falta.
+function escribe(q, i, total, res, volver, fin, serio, media, oida) {
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res, serio ? '' : traducir)}
-    <p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>${tr(q)}
-    <p class="da">${media ? `<span class="tapada" lang="en">${tapada(q.buena)}</span>` : pistaEscrita(q)}${serio ? '' : ` ${AYUDA}`}</p>
+    ${oida ? '<h1 class="pide">Escucha y escribe lo que falta</h1>' : ''}<p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>${tr(q)}
+    <p class="da">${oida ? 'Toca el altavoz para oírla otra vez.' : media ? `<span class="tapada" lang="en">${tapada(q.buena)}</span>` : pistaEscrita(q)}${serio ? '' : ` ${AYUDA}`}</p>
     ${FORMA}
     <div class="resp" aria-live="polite"></div>
     <div class="lienzo"></div></section>`);
   reserva(q);
-  let listo = false, vista = false; if (!serio) activar(app, () => (listo ? llena(q) : sinResolver(q)), q.tema.startsWith('a0-'));
+  let listo = false, vista = false; const leer = serio ? null : activar(app, () => (listo || oida ? llena(q) : sinResolver(q)), q.tema.startsWith('a0-')), n = tarea;
+  if (oida) setTimeout(() => { if (n === tarea && !listo && sola()) leer(); }, 500);
   escena(ESC(q)); ponAyuda(app, { buena: q.buena, regla: porque[q.tema][0], alVer: () => { vista = true; } });
   const f = app.querySelector('form'), e = f.querySelector('input'); e.focus({ preventScroll: true });
   f.onsubmit = (ev) => {
@@ -916,7 +931,7 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
       if (listo || !bot[k] || bot[k].disabled) return;
       const [w, t] = ops[k], ok = w === q.buena;
       intentos++;
-      if (intentos === 1) { P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (!ok && modo !== 'nivel') P.fallar(prog, claveL(q)); else if (ok && (arreglo || modo === 'repaso')) P.corregir(prog, claveL(q)); guardar(); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
+      if (intentos === 1) { P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (!ok && modo !== 'nivel') P.fallar(prog, claveL(q)); else if (ok && arreglo) P.corregir(prog, claveL(q)); guardar(); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
       ver(); bot[k].disabled = true; bot[k].classList.add(ok ? 'bien' : 'falla'); etiqueta(bot[k], t);
       if (q.texto) Son.sonar(ok ? 'bien' : 'mal'); else {
         const ultima = !ok && (intentos > 1 || unico);
@@ -946,8 +961,7 @@ addEventListener('keydown', (e) => { if (tecla && !e.target.matches('input,texta
 
 function terminar(modo, res, tiempo, arreglo) {
   const x = tema[modo], [ok, n] = P.trasCorregir(arreglo, res.filter((r) => r.ok).length, res.length);
-  if (modo === 'repaso') { for (const id of new Set(res.map((r) => r.q.tema))) if (res.every((r) => r.q.tema !== id || r.ok)) P.repasado(prog, id); }
-  else P.cerrarSesion(prog, modo, ok, n);
+  P.cerrarSesion(prog, modo, ok, n);
   let titulo, sig, otra, arreglar;
   if (modo === 'nivel') {
     const por = niveles.map((v) => res.filter((r) => r.ok && tema[r.q.tema].nivel === v.id).length);
@@ -957,7 +971,7 @@ function terminar(modo, res, tiempo, arreglo) {
     otra = () => abrir[2](x);
     if (ok / n >= P.META) { titulo = 'Nivel 3 listo'; sig = seguir(x, 3); }
     if (ok < n) { arreglar = () => practicar(x.id, dobles(res.filter((r) => !r.ok).map((r) => [x.id, r.q.v])), { arreglo: { ok, n } }); }
-  } else if (modo !== 'repaso') otra = () => especial(modo);
+  } else otra = () => especial(modo);
   guardar();
   const conf = res.filter((r) => !r.ok && r.q.tipo && r.dicho[1] && r.dicho[1] !== r.q.tipo).map((r) => [r.q.tipo, r.dicho[1]]);
   cierre({ x, ok, n, res, conf, titulo, tiempo, sig, otra, arreglar });
@@ -977,7 +991,8 @@ function nivelDeRuta(h) {
   const l = h.startsWith('leccion-') ? tema[h.slice(8)]?.nivel : h.startsWith('verbo-') ? practica.nivelDeVerbo(h.slice(6)) : h.match(/^(?:nivel|piezas|palabras|historias|figuras|hablar|leer|slang|examen)-([abc]\d)/)?.[1].toUpperCase();
   return niveles.some((n) => n.id === l) ? l : '';
 }
-function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, otraTexto = 'Otra vez, frases nuevas', salida, arreglar, tema: figs }) {
+function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, otraTexto = 'Otra vez, frases nuevas', salida, arreglar, tema: figs, dice }) {
+  for (const k of aprendido()) if (!prog.memoria[k]) P.aprender(prog, k); guardar(); // lo recién completado vuelve mañana
   const buena = ok / n >= P.META, m = P.medalla(P.quinto(ok, n)), porTema = {}, niv = document.documentElement.dataset.nivel;
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
   const flojos = x ? [] : Object.keys(porTema).filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]);
@@ -989,7 +1004,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>
     <div><div class="nota-m${metal(m)}" data-m="${m}"><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p></div>
-    <h1>${completo ? `Nivel ${niv} completo` : titulo || (buena ? elige(['Muy bien', 'Así se hace', 'Qué buen trabajo', 'Vas avanzando'], 1)[0] : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1>${buena ? '' : '<p>Se pasa con 80.</p>'}
+    <h1>${completo ? `Nivel ${niv} completo` : titulo || (buena ? elige(['Muy bien', 'Así se hace', 'Qué buen trabajo', 'Vas avanzando'], 1)[0] : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1>${dice ? `<p>${dice}</p>` : buena ? '' : '<p>Se pasa con 80.</p>'}
     ${niv ? `<div class="sube-n" role="img" aria-label="Llevas ${Math.round(van * 100)} por ciento del nivel ${niv}"><b class="chip n${niv}">${niv}</b><span><i style="width:${antes * 100}%"></i></span><b>${van && van < 0.01 ? 1 : Math.floor(van * 100)}%</b></div>` : ''}</div>
     <div class="fila">${prin ? '<button class="b" id="sigue"></button>' : ''}${otra ? `<button class="b ${prin ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="#inicio">Volver al inicio</a></div>
     ${porRepasar() && !/^#repaso/.test(location.hash) ? `<p class="nota"><a href="#repaso">Repasar tus fallos</a> (${porRepasar()})</p>` : ''}
@@ -1027,7 +1042,7 @@ const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 
 const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/${x.w}.webp" alt="" width="48" height="48">`).join('');
 
 /* ---------- Repasar fallos ---------- */
-const porRepasar = () => P.fallosDe(prog).filter(([k]) => nombreDe(k)).length || P.pendientes(prog).length;
+const porRepasar = () => P.fallosDe(prog).filter(([k]) => nombreDe(k)).length;
 // [nivel, qué es, detalle, grupo] de una clave de la lista, o null si ya no existe.
 function nombreDe(k) {
   const [c, a, b] = k.split('|');
@@ -1036,15 +1051,15 @@ function nombreDe(k) {
   return c === 'H' ? historias.nombreDe(a, +b) : practica.nombreDe(c, a, b);
 }
 function repaso() {
-  const l = P.fallosDe(prog).map(([k, n]) => [k, n, nombreDe(k)]).filter((x) => x[2]), hoy = P.pendientes(prog).slice(0, 5), grupos = [...new Set(l.map((x) => x[2][3]))];
+  const l = P.fallosDe(prog).map(([k, n]) => [k, n, nombreDe(k)]).filter((x) => x[2]), toca = porRecordar(), grupos = [...new Set(l.map((x) => x[2][3]))];
   pantalla(`<section class="ancho avances"><h1>Repasar fallos</h1>
     ${l.length ? `<p class="gordo">${l.length === 1 ? 'Te queda 1 fallo' : `Te quedan ${l.length} fallos`} por corregir</p><p>Cada uno vuelve en oraciones nuevas. Sale de la lista cuando lo aciertas tantas veces como lo fallaste, hasta 3.</p>
     <div class="fila"><button class="b" id="todos">Corregir ${Math.min(10, l.length) === 1 ? 'ahora' : `${Math.min(10, l.length)} ahora`}</button></div>
     ${grupos.map((g) => { const de = l.filter((x) => x[2][3] === g); return `<h2>${g} <small>${de.length}</small></h2><div class="plan suelto fallos">${de.slice(0, 40).map(([k, n, [nivel, que, det]]) => `<button data-k="${k}"><span class="chip n${nivel}">${nivel}</span><span>${que}<small>${det}</small></span><b aria-label="Faltan ${n} aciertos">${'●'.repeat(n)}</b></button>`).join('')}</div>`; }).join('')}` : '<p class="gordo">No tienes fallos pendientes</p><p>Lo que falles en cualquier práctica aparecerá aquí para corregirlo.</p>'}
-    ${hoy.length ? `<h2>Hoy toca recordar</h2><p>Ya los fallaste antes. Practícalos hoy para que no se olviden.</p><div class="plan suelto">${hoy.map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span></a>`).join('')}</div><div class="fila"><button class="b ${l.length ? 'claro' : ''}" id="hoy">Recordar ahora</button></div>` : ''}
-    ${l.length || hoy.length ? '' : '<div class="fila"><a class="b" href="#inicio">Volver al inicio</a></div>'}</section>`);
+    ${toca ? `<h2>Repaso de hoy</h2><p>Lo que ya aprendiste, para que no se olvide.</p><div class="fila"><a class="b ${l.length ? 'claro' : ''}" href="#hoy">Repasar ${toca} ahora</a></div>` : ''}
+    ${l.length || toca ? '' : '<div class="fila"><a class="b" href="#inicio">Volver al inicio</a></div>'}</section>`);
   const va = (id, f) => { const b = app.querySelector(id); if (b) b.onclick = f; };
-  va('#todos', () => corrigeFallos(l.slice(0, 10).map((x) => [x[0], x[1]]))); va('#hoy', () => practicar('repaso', mezclar([...hoy, ...hoy])));
+  va('#todos', () => corrigeFallos(l.slice(0, 10).map((x) => [x[0], x[1]]))); 
   app.querySelectorAll('.fallos button').forEach((b) => { b.onclick = () => corrigeFallos([[b.dataset.k, 3]]); });
 }
 // Una ronda con los fallos elegidos. Si son pocos, cada uno sale más de una vez.
@@ -1052,11 +1067,46 @@ function corrigeFallos(l) {
   const plan = mezclar(l.map((x) => x[0])); for (let v = 1; v < 3; v++) for (const [k, n] of mezclar(l)) if (n > v && plan.length < 10) plan.push(k);
   ronda({ volver: '#repaso', plan, corrige: true, clave: (k) => k, fin(ok, conf, res) {
     const quedan = porRepasar();
-    cierre({ ok, n: plan.length, conf, titulo: P.fallosDe(prog).length ? `Te queda${quedan === 1 ? '' : 'n'} ${quedan} por corregir` : 'Lista de fallos vacía', tema: quedan ? ['@m2', 'toolbox', 'target'] : ['award', '@h2', '@m1'], salida: ['Ver la lista', '#repaso'], sig: P.fallosDe(prog).length && ['Seguir corrigiendo', () => corrigeFallos(P.fallosDe(prog).filter(([k]) => nombreDe(k)).slice(0, 10))] });
+    cierre({ ok, n: plan.length, conf, dice: P.fallosDe(prog).length ? 'Cada fallo corregido vuelve mañana, en otra forma.' : 'Corregidos. Mañana los verás otra vez, en otra forma.', titulo: P.fallosDe(prog).length ? `Te queda${quedan === 1 ? '' : 'n'} ${quedan} por corregir` : 'Lista de fallos vacía', tema: quedan ? ['@m2', 'toolbox', 'target'] : ['award', '@h2', '@m1'], salida: ['Ver la lista', '#repaso'], sig: P.fallosDe(prog).length && ['Seguir corrigiendo', () => corrigeFallos(P.fallosDe(prog).filter(([k]) => nombreDe(k)).slice(0, 10))] });
   } }, (k, ...a) => {
     const [c, x, b] = k.split('|');
     if (c === 'L') { const y = tema[x]; if (y.lectura) opcion(nueva(x, +b), ...a); else { const q = nueva(x, +b); if (sePuede(q) && Math.random() < 0.5) escribe(q, ...a, false, true); else corrige(q, ...a); } }
     else if (c === 'T') piezas(1, x, ...a, b); else if (c === 'H') historias.una(x, +b, ...a); else practica.una(c, x, b, ...a);
+  });
+}
+
+/* ---------- Repaso de hoy: lo aprendido vuelve a 1, 3, 7, 16, 35 y 75 días ---------- */
+const vivas = () => P.debidas(prog).filter(({ k }) => { const [c, a, b] = k.split('|'); return c === 'L' ? tema[a]?.plantillas[b] : practica.nombreDe(c, a, c === 'V' ? 'es' : b); });
+const porRecordar = () => Math.min(10, vivas().length); // nunca se enseña una cuenta enorme
+function formatosDe(k) {
+  const [c, a, b] = k.split('|'); if (c !== 'L') return practica.formatosDe(k);
+  if (tema[a].lectura) return { facil: ['elige'], fuerte: [] };
+  return { facil: ['elige'], fuerte: ['corrige', ...(Array.from({ length: 6 }, () => tema[a].plantillas[b]()).some(sePuede) ? ['escribe', ...(sola() ? ['oye'] : [])] : [])] };
+}
+const nombreM = (k) => nombreDe(k.replace(/^(V.*)todo$/, '$1es'));
+function deHoy() {
+  const plan = armaRepaso(vivas(), 10, formatosDe);
+  if (!plan.length) {
+    const prox = Object.values(prog.memoria).map((m) => m[1]).sort()[0], cuando = prox && new Date(`${prox}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+    pantalla(`<section class="ancho avances"><h1>Repaso de hoy</h1><p class="gordo">${prox ? 'Ya está todo por hoy' : 'Todavía no hay nada que repasar'}</p><p>${prox ? `Lo próximo toca el ${cuando}.` : 'Cuando completes palabras, verbos o lecciones, volverán aquí antes de que se te olviden.'}</p><div class="fila"><a class="b" href="#inicio">Volver al inicio</a></div></section>`); return;
+  }
+  const dificil = () => plan.map((y) => y.k).find((k) => k[0] === 'W' && prog.memoria[k]?.[4] >= 3 && !prog.trucos[k]);
+  ronda({ volver: '#inicio', plan, clave: (y) => y.clave || y.k,
+    alResponder(valor, y) {
+      P.repasar(prog, y.k, valor, y.f); const t = prog.trucos[y.k];
+      if (valor < 1) return t ? `<small>Tu truco: ${t[0]}</small>` : '';
+      return y.k[0] !== 'L' && sola() && Math.random() < 0.25 ? '<small class="di">Ahora dilo en voz alta</small>' : '';
+    },
+    fin(ok, conf) {
+      const quedan = porRecordar(), n = plan.length, d = dificil(), figs = plan.filter((y) => y.k[0] === 'W').map((y) => y.k.split('|')[2]).filter(vale).slice(0, 4);
+      cierre({ ok, n, conf, titulo: 'Repaso de hoy listo', dice: ok === n ? 'Lo recordaste todo. Vuelve más adelante.' : 'Lo que recordaste vuelve más adelante. Lo que falló, mañana.', tema: figs.length > 1 ? figs : [`@${elige(['m0', 'm1', 'm2', 'm3'], 1)[0]}`, 'calendar', 'target'], sig: quedan && [`Seguir con ${quedan} más`, deHoy] });
+      if (!d) return;
+      // Solo para lo que ya falló tres repasos: la persona inventa su propio truco.
+      const [, que, det] = nombreM(d); app.querySelector('.fin').insertAdjacentHTML('beforeend', `<form class="truco"><p><b>${que}</b> se te resiste (${det}). Escribe algo que te ayude a recordar, como una palabra en español que suene parecido.</p><div class="escribe"><input aria-label="Tu truco para recordarla" maxlength="90" autocomplete="off"><button class="b claro">Guardar</button></div></form>`);
+      const fo = app.querySelector('.truco'); fo.onsubmit = (ev) => { ev.preventDefault(); const t = P.truco(fo.querySelector('input').value); if (!t) return; prog.trucos[d] = [t, Date.now()]; guardar(); fo.innerHTML = '<p>Guardado. Lo verás si vuelve a fallar.</p>'; };
+    } }, (y, ...a) => {
+    const [c, id, v] = y.k.split('|'); if (c !== 'L') { practica.repasa(y, ...a); return; }
+    if (y.f === 'elige') opcion(nueva(id, +v), ...a); else if (y.f === 'corrige') corrige(nueva(id, +v), ...a); else escribe(escribible(id, +v), ...a, false, false, y.f === 'oye');
   });
 }
 
@@ -1081,6 +1131,7 @@ function ruta() {
   else if (h === 'privacidad') privacidad(pantalla);
   else if (h === 'nivel' || h === 'simulacro') especial(h);
   else if (h === 'repaso') repaso();
+  else if (h === 'hoy') deHoy();
   else { inicio(); if (/^(niveles|atlas)$/.test(h)) document.getElementById(h).scrollIntoView(); }
 }
 addEventListener('hashchange', ruta);
@@ -1112,6 +1163,7 @@ Nube.alCambiar(() => {
   if (enCuenta && e.modo === 'dentro' && era === 'sin-verificar') location.hash = 'inicio';
   else if (enCuenta ? e.modo !== era || !app.querySelector('form:focus-within') : cambia) ruta();
 });
-Nube.iniciar({ ids: IDS, leer: () => prog, poner: (p) => { prog = p; escribeAqui(); if (!document.body.classList.contains('fija') && /^#?(inicio|plan|progreso|nivel-.*)?$/.test(location.hash)) ruta(); } });
+Nube.iniciar({ ids: IDS, leer: () => prog, poner: (p) => { prog = p; prepara(); P.sembrar(prog, aprendido()); escribeAqui(); if (!document.body.classList.contains('fija') && /^#?(inicio|plan|progreso|nivel-.*)?$/.test(location.hash)) ruta(); } });
 abierta = Nube.abierta();
+if (P.sembrar(prog, aprendido())) escribeAqui();
 ruta();
