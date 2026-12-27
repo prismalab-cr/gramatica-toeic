@@ -7,7 +7,7 @@ import * as P from './progreso.js';
 import { conHora } from './hora.js';
 import * as Son from './sonido.js';
 import * as Nube from './nube.js';
-import { cuenta, privacidad } from './cuenta.js';
+import { cuenta, privacidad, puerta } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, traer } from './voz.js';
 import { activar, botonVoz, cerrar, en24, oir, palabras, poner24, traducir } from './palabras.js';
 
@@ -179,7 +179,7 @@ function plan() {
   const semana = (i, casas, hoy) => `<li class="${hoy ? 'hoy' : ''}"><div class="num"><b>${i}</b><span>${hoy ? 'Esta semana' : 'Semana'}</span></div><div class="casas">${casas}</div></li>`;
   pantalla(`<section class="ancho"><h1>Tu plan de ${sem.length + 1} semanas</h1>
     <p>4 lecciones por semana y 5 minutos de repaso al día.</p>
-    <div class="camino" role="img" aria-label="Avance por nivel">${niveles.map((n) => `<span style="flex:${deNivel(n.id).length}"><i class="n${n.id}" style="width:${avanceNivel(n.id) * 100}%"></i><b>${n.id}</b></span>`).join('')}</div>
+    <div class="camino" role="img" aria-label="Avance por nivel">${niveles.map((n) => `<span style="flex:${deNivel(n.id).length}"><i class="n${n.id}" style="width:${avanceNivel(n.id) * 100}%"></i><b${n.id === 'C1' && avanceNivel(n.id) > 0.15 ? ' style="color:#fff"' : ''}>${n.id}</b></span>`).join('')}</div>
     <ol class="semanas">${sem.map((l, i) => semana(i + 1,
     l.map((x) => {
       const suyas = deNivel(x.nivel), n = x.nivel, h = n.toLowerCase();
@@ -188,10 +188,6 @@ function plan() {
         + (x === suyas.at(-1) ? casa(`examen-${h}`, `borde b${n}`, `Examen ${n}`, '<span>10 preguntas</span>', P.aprobada(prog, `examen-${h}`)) : '');
     }).join(''), l.includes(sig))).join('')}
       ${semana(sem.length + 1, casa('simulacro', 'sim', 'Simulacros', '<span>30 preguntas con reloj</span>') + casa('repaso', 'sim', 'Repaso', '<span>Lo que más te cuesta</span>'), !sig)}</ol></section>`);
-}
-
-function patrones() {
-  pantalla(`<section class="ancho"><h1>Patrones</h1>${niveles.map((n) => `<details${n.id === (prog.sugerido || 'A1') ? ' open' : ''}><summary><span class="chip n${n.id}">${n.id}</span>${n.nombre}</summary>${deNivel(n.id).map((x) => `<h3>${x.nombre}</h3><div class="rejilla">${x.patrones.map(patron).join('')}</div>`).join('')}</details>`).join('')}</section>`);
 }
 
 function progreso(aviso = '') {
@@ -205,8 +201,8 @@ function progreso(aviso = '') {
     ${flojas.length ? `<h2>Para reforzar</h2><div class="casas">${flojas.map(([id]) => `<a class="casa n${tema[id].nivel}" href="#leccion-${id}"><b>${tema[id].nombre}</b>${puntos(id)}</a>`).join('')}</div>` : ''}
     <h2>Ajustes</h2>
     <div class="ajuste"><span>Voz</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
-    <div class="ajuste"><span>Hora</span>${par('horas', '3:00 p.m.', '15:00', en24())}</div>
-    ${Nube.disponible ? `<div class="ajuste"><span>${Nube.estado().modo === 'dentro' ? 'Guardado en tu cuenta' : 'Guarda tu progreso'}</span><a class="b claro" href="#cuenta">${Nube.estado().modo === 'dentro' ? 'Ver' : 'Crear cuenta'}</a></div></section>` : `<div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
+    <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div>
+    ${Nube.disponible ? `<div class="ajuste"><span>Tu cuenta</span><a class="b claro" href="#cuenta">Ver</a></div></section>` : `<div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
     <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`}`);
   const dice = (t) => { app.querySelector('#aviso').textContent = t; };
   const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
@@ -357,7 +353,7 @@ function corrige(q, i, total, res, volver, fin, serio) {
     <div class="lienzo"></div>
     <h1 class="pide">Lo amarillo está bien. Toca el error.</h1>
     <p class="frase centro verpista" lang="en">${serio ? '' : oir}${trozos.map(pieza).join('')}</p>
-    <div class="ops tres ${ops.some(([w]) => w.length > 11) ? 'una' : ''} espera" lang="en">${ops.map(([w]) => `<button disabled>${w}</button>`).join('')}</div>
+    <div class="ops tres ${ops.some(([w]) => w.length > (innerWidth > 480 ? 11 : 7)) ? 'una' : ''} espera" lang="en">${ops.map(([w]) => `<button disabled>${w}</button>`).join('')}</div>
     <div class="resp" aria-live="polite"></div></section>`);
   let listo = false;
   if (!serio) activar(app, () => (listo ? llena(q) : q.frase.replace(/[[\]]/g, '').replace('___', mala[0])));
@@ -725,7 +721,6 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     ${errores.length ? `<div><h2>${recomienda.length ? 'Lo que falló' : 'Necesitas repasar'}</h2><ul class="err">${errores.map(linea).join('')}</ul></div>` : ''}
     ${confundes(conf)}
     ${firmes.length && !x ? `<div><h2>Ya te sale</h2><p class="firmes">${firmes.map((id) => `<span><b class="chip n${tema[id].nivel}">${tema[id].nivel}</b>${tema[id].nombre}</span>`).join('')}</p></div>` : ''}
-    ${Nube.disponible && Nube.estado().modo === 'fuera' ? '<p><a href="#cuenta">Crea tu cuenta</a> para no perder este avance.</p>' : ''}
     ${flojos.length ? '<p class="nota">Lo que falló vuelve en Repasar mañana, a los 3 días y a los 7.</p>' : ''}
   </section>`);
   escena((t, lugar) => t.fiesta(lugar, buena));
@@ -743,16 +738,21 @@ function especial(modo) {
   return practicar(modo, mezclar([...ids, ...ids]).slice(0, 10), { unico: true });
 }
 
+const LIBRES = /^(cuenta|entrar|privacidad)$/;
 function ruta() {
   const h = location.hash.slice(1), x = h.startsWith('leccion-') && tema[h.slice(8)], n = niveles.find((v) => h === `nivel-${v.id.toLowerCase()}`), pz = niveles.find((v) => h === `piezas-${v.id.toLowerCase()}`);
   const pend = P.pendientes(prog).slice(0, 5);
-  if (x) leccion(x);
+  // Para practicar hay que entrar. La cuenta y el aviso de privacidad se ven sin haber entrado.
+  const cerrada = !Nube.abierta() && !LIBRES.test(h);
+  if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
+  puerta(cerrada, ruta);
+  if (cerrada) inicio();
+  else if (x) leccion(x);
   else if (n) nivel(n);
   else if (pz) reto(pz);
   else if (h === 'plan') plan();
-  else if (h === 'patrones') patrones();
   else if (h === 'progreso') progreso();
-  else if (h === 'cuenta' && Nube.disponible) cuenta(app, pantalla);
+  else if ((h === 'cuenta' || h === 'entrar') && Nube.disponible) cuenta(app, pantalla, h === 'entrar' ? 'entrar' : 'crear');
   else if (h === 'privacidad') privacidad(pantalla);
   else if (h === 'nivel' || h === 'simulacro' || niveles.some((v) => h === `examen-${v.id.toLowerCase()}`)) especial(h);
   else if (h === 'repaso') { if (pend.length) practicar('repaso', mezclar([...pend, ...pend])); else progreso(); }
@@ -778,11 +778,14 @@ bs.onclick = () => { Son.alternar(); pintaSon(); }; pintaSon();
 // Cuenta: al cambiar de estado se actualiza el icono y la pantalla de la cuenta,
 // y al llegar avance de otro dispositivo se repinta lo que no sea un ejercicio.
 const ic = document.getElementById('cuenta'); ic.hidden = !Nube.disponible;
-let antes = '', modo = 'fuera';
+let antes = '', modo = 'fuera', abierta = true;
 Nube.alCambiar(() => {
   const e = Nube.estado(), ahora = JSON.stringify(e); ic.classList.toggle('dentro', e.modo === 'dentro');
   if (ahora === antes) return; antes = ahora;
-  if (location.hash === '#cuenta' && !app.querySelector('form:focus-within') || e.modo !== modo) { modo = e.modo; if (/^#(cuenta|progreso)$/.test(location.hash)) ruta(); }
+  const era = modo, enCuenta = /^#(cuenta|entrar)$/.test(location.hash), cambia = abierta !== Nube.abierta(); modo = e.modo; abierta = Nube.abierta();
+  if (enCuenta && e.modo === 'dentro' && era === 'sin-verificar') location.hash = 'inicio';
+  else if (enCuenta ? e.modo !== era || !app.querySelector('form:focus-within') : cambia) ruta();
 });
 Nube.iniciar({ ids: IDS, leer: () => prog, poner: (p) => { prog = p; escribeAqui(); if (!document.body.classList.contains('fija') && /^#?(inicio|plan|progreso|nivel-.*)?$/.test(location.hash)) ruta(); } });
+abierta = Nube.abierta();
 ruta();
