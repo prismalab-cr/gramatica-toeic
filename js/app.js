@@ -7,6 +7,7 @@ import { porque } from '../data/porque.js';
 import { compara, estropea } from './ortografia.js';
 import * as P from './progreso.js';
 import { conHora } from './hora.js';
+import { ingles } from './ingles.js';
 import * as Son from './sonido.js';
 import * as Nube from './nube.js';
 import { cuenta, privacidad, puerta } from './cuenta.js';
@@ -309,7 +310,7 @@ let seguidas = 0;
 function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue, largo }) {
   const r = app.querySelector('.resp');
   if (sigue) { seguidas = ok ? seguidas + 1 : medio ? seguidas : 0; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas</span>`; }
-  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${detalle}</p>` : ''}${porque ? `<p>${porque}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
+  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${ingles(detalle)}</p>` : ''}${porque ? `<p>${ingles(porque)}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
   if (sigue && largo) r.querySelector('#largo').onclick = () => abreHoja(largo(), () => r.querySelector('#sig')?.focus({ preventScroll: true }));
   if (sigue) { const s = r.querySelector('#sig'); s.onclick = sigue; s.focus({ preventScroll: true }); }
 }
@@ -320,8 +321,8 @@ function mira(x, i = 0, q = null) {
   const pt = x.patrones[i - 1];
   pantalla(`<section class="quiz">${cabeza(i, total, `#leccion-${x.id}`, [], ej ? traducir : '')}
     ${ej && q.texto ? texto(q, true, true) : '<div class="lienzo"></div>'}
-    ${i === 0 ? `<div class="idea"><h1>${idea}</h1><p><b>Cuidado:</b> ${cuidado}</p></div>`
-      : !ej ? `<div class="idea">${fichas(pt)}<h1>${motivos[i - 1]}</h1></div>`
+    ${i === 0 ? `<div class="idea"><h1>${ingles(idea)}</h1><p><b>Cuidado:</b> ${ingles(cuidado)}</p></div>`
+      : !ej ? `<div class="idea">${fichas(pt)}<h1>${ingles(motivos[i - 1])}</h1></div>`
         : `<p class="frase centro ${q.texto ? '' : 'verpista'}" lang="en">${q.texto ? palabras(q.frase) : oir + conHueco(q.frase, true)}</p>${tr(q)}<div class="pie" aria-live="polite"></div>`}
     <div class="fila centro botones">${i ? '<button class="b claro" id="ant">Anterior</button>' : ''}<button class="b" id="sig">${ult ? 'Nivel 2: Identifica' : 'Siguiente'}</button></div>
   </section>`);
@@ -342,7 +343,7 @@ function mira(x, i = 0, q = null) {
       await pausa(1200); if (!vivo()) return;
       app.querySelector('.hoja').classList.add('verpista'); Son.sonar('toc'); centra(app.querySelector('.hoja'));
       await pausa(700); if (!vivo()) return;
-      Son.sonar('bien'); p.innerHTML = `<b class="p p-x" lang="en">${q.buena}</b><span>${q.porque}</span>`;
+      Son.sonar('bien'); p.innerHTML = `<b class="p p-x" lang="en">${q.buena}</b><span>${ingles(q.porque)}</span>`;
     })();
     return;
   }
@@ -355,7 +356,7 @@ function mira(x, i = 0, q = null) {
     }
     await Promise.all([mueve(q, q.opciones[0], true), pausa(700)]); if (!vivo()) return;
     pon(q);
-    p.innerHTML = `${q.tipo ? tipo(q.tipo) : ''}<span>${q.porque}</span>`;
+    p.innerHTML = `${q.tipo ? tipo(q.tipo) : ''}<span>${ingles(q.porque)}</span>`;
     await pausa(600); if (vivo() && Son.encendido()) leer();
   });
 }
@@ -842,7 +843,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
   const ids = Object.keys(porTema), flojos = ids.filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]), firmes = ids.filter((id) => !flojos.includes(id));
   const errores = x ? res.filter((r) => !r.ok) : [], [aNombre, aRuta] = salida || (x ? [x.nivel, volverA(x)] : ['Inicio', '#inicio']);
-  const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${q.porque}</p></li>`;
+  const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}</p></li>`;
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>
     <div><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p>

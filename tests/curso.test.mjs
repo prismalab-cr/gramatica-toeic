@@ -13,6 +13,7 @@ import { figuras } from '../data/figuras.js';
 import { slang } from '../data/slang.js';
 import { largo } from '../data/porque-largo.js';
 import { TIEMPOS, tiemposDe, verbos } from '../data/verbos.js';
+import { ingles } from '../js/ingles.js';
 import * as P from '../js/progreso.js';
 
 test('hay lecciones en cada nivel y los nombres no se repiten', () => {
@@ -184,4 +185,13 @@ test('unir dos dispositivos no pierde avances ni duplica sesiones', () => {
   const u = P.unir(a, b);
   assert.deepEqual(u.pasos, { tipos: [1, 5, 0, 0, 0], presente: [0, 0, 0, 4, 0] }); assert.equal(u.sesiones.tipos.length, 2); assert.deepEqual(u.temas.tipos, [1, 2]); assert.ok(u.caja.tipos);
   assert.deepEqual(P.unir(u, u), u); assert.deepEqual(P.importar(P.exportar(u), ['tipos', 'presente']), u);
+});
+
+test('el inglés dentro de una explicación sale resaltado y el español no', () => {
+  const v = (t) => ingles(t).replace(/<b lang="en">/g, '[').replace(/<\/b>/g, ']');
+  assert.equal(v('Con he, she o it, el verbo lleva -s.'), 'Con [he], [she] o [it], el verbo lleva [-s].');
+  assert.equal(v('La -s va una sola vez: doesn’t work, no doesn’t works.'), 'La [-s] va una sola vez: [doesn’t work], no [doesn’t works].');
+  assert.equal(v('Un trabajo lleva a: is a nurse. En español no se dice "una".'), 'Un trabajo lleva [a]: [is a nurse]. En español no se dice "una".');
+  assert.equal(v('El primer verbo decide cómo va el segundo.'), 'El primer verbo decide cómo va el segundo.');
+  assert.equal(ingles('Va <b lang="en">she works</b> aquí'), 'Va <b lang="en">she works</b> aquí');
 });

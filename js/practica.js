@@ -6,6 +6,7 @@ import { niveles } from '../data/temas.js';
 import { TIEMPOS, tiemposDe, verbo, verbos } from '../data/verbos.js';
 import { compara } from './ortografia.js';
 import { AYUDA, deVerbo, ponAyuda, tapada } from './explica.js';
+import { ingles } from './ingles.js';
 import * as P from './progreso.js';
 import * as Son from './sonido.js';
 import { decirPalabra } from './voz.js';
@@ -61,7 +62,7 @@ export function hazPractica(k) {
       <div class="tarjeta">${d.arriba}</div>
       <h1 class="pide">${d.pide}</h1>
       ${d.frase ? `<p class="frase centro" lang="en">${oir}${palabras(d.frase).replace('___', HUECO)}</p>` : ''}
-      <p class="da">${d.pista} ${AYUDA}</p>
+      <p class="da">${ingles(d.pista)} ${AYUDA}</p>
       ${FORMA}
       <div class="resp" aria-live="polite"></div></section>`);
     let listo = false, vista = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : 'blank'), d.facil);

@@ -5,6 +5,7 @@ import { porque } from '../data/porque.js';
 import { FORMAS_LARGO, largo, TIPOS_LARGO } from '../data/porque-largo.js';
 import { tema } from '../data/temas.js';
 import { verbos } from '../data/verbos.js';
+import { ingles } from './ingles.js';
 import { decirPalabra } from './voz.js';
 
 const FORMAS = ['b', 's', 'p', 'pp', 'g'], TIPO = { n: 'noun', v: 'verb', j: 'adjective', r: 'adverb' };
@@ -19,7 +20,7 @@ export const tapada = (t) => t.split(' ').map((w) => (w.length < 3 ? `${w[0]}${'
 export function tablaVerbo(v, activa) {
   return `<table class="tabla"><caption>${en(v.b)}: ${v.es}</caption>${FORMAS.map((f) => `<tr${f === activa ? ' class="esta"' : ''}><th>${FORMAS_LARGO[f][0]}</th><td><button class="dila" data-w="${v[f]}" lang="en">${v[f]}</button></td></tr>`).join('')}</table>`;
 }
-const dice = (w) => { const s = significado(w); return s ? `${en(w)}: ${s.es}${s.nota ? ` <small>(${s.nota})</small>` : ''}` : ''; };
+const dice = (w) => { const s = significado(w); return s ? `${en(w)}: ${s.es}${s.nota ? ` <small>(${ingles(s.nota)})</small>` : ''}` : ''; };
 
 let hoja;
 export function abreHoja(html, alCerrar) {
@@ -39,17 +40,17 @@ export function deLeccion(q, dicho) {
   const suya = dicho && dicho.toLowerCase() !== q.buena.toLowerCase() && dicho.split(' ').length < 4 ? dicho.split(' ').map(dice).filter(Boolean).join('<br>') : '';
   return `<h2>Por qué va ${en(q.buena)}</h2>
     ${q.texto ? '' : `<p class="completa" lang="en">${q.frase.replace(/\[/g, '<mark>').replace(/\]/g, '</mark>').replace('___', `<b class="p p-${q.tipo || 'x'}">${q.buena}</b>`)}</p>`}${q.es ? `<p>${q.es}</p>` : ''}
-    <h3>La pista</h3><p>${pista.length < 90 ? `Mira ${en(pista)}. ` : ''}${q.porque}</p>
+    <h3>La pista</h3><p>${pista.length < 90 ? `Mira ${en(pista)}. ` : ''}${ingles(q.porque)}</p>
     ${suya ? `<h3>Lo que pusiste</h3><p>${suya}</p>` : ''}
-    <h3>Cómo funciona</h3><p>${idea}</p><p>${largo[q.tema]}</p>
-    <h3>Los casos de este tema</h3><ul>${x.patrones.map((p, i) => `<li><span lang="en">${p[0].replace('_', en(p[1]))}</span>${motivos[i]}</li>`).join('')}</ul>
+    <h3>Cómo funciona</h3><p>${ingles(idea)}</p><p>${ingles(largo[q.tema])}</p>
+    <h3>Los casos de este tema</h3><ul>${x.patrones.map((p, i) => `<li><span lang="en">${p[0].replace('_', en(p[1]))}</span>${ingles(motivos[i])}</li>`).join('')}</ul>
     ${v ? `<h3>Las formas del verbo</h3>${tablaVerbo(v)}` : ''}
-    <h3>Cuidado</h3><p>${cuidado}</p>`;
+    <h3>Cuidado</h3><p>${ingles(cuidado)}</p>`;
 }
-export const deTipos = (tipos, frase) => `<h2>Cómo reconocer cada pieza</h2>${frase ? `<p class="completa" lang="en">${frase}</p>` : ''}${tipos.map((t) => `<h3 lang="en" class="c-${t}">${TIPO[t]}</h3><ul>${TIPOS_LARGO[t].map((l) => `<li>${l}</li>`).join('')}</ul>`).join('')}`;
+export const deTipos = (tipos, frase) => `<h2>Cómo reconocer cada pieza</h2>${frase ? `<p class="completa" lang="en">${frase}</p>` : ''}${tipos.map((t) => `<h3 lang="en" class="c-${t}">${TIPO[t]}</h3><ul>${TIPOS_LARGO[t].map((l) => `<li>${ingles(l)}</li>`).join('')}</ul>`).join('')}`;
 export const deVerbo = (v, f, frase, buena) => `<h2>${f ? `Por qué va ${en(buena)}` : en(v.b)}</h2>${frase ? `<p class="completa" lang="en">${frase.replace('___', `<b class="p p-v">${buena}</b>`)}</p>` : ''}
-  ${f ? `<h3>${FORMAS_LARGO[f][0]}</h3><p>${FORMAS_LARGO[f][1]}</p>` : ''}<p>${v.irregular ? `${en(v.b)} es irregular: su pasado y su participio se aprenden de memoria.` : `${en(v.b)} es regular: el pasado y el participio son iguales y llevan ${en('-ed')}.`}${v.quieto ? ' Casi nunca se usa con -ing.' : ''}</p>
-  <h3>Todas sus formas</h3>${tablaVerbo(v, f)}<h3>Cuándo se usa cada una</h3><ul>${FORMAS.map((k) => `<li>${en(v[k])}${FORMAS_LARGO[k][1]}</li>`).join('')}</ul>`;
+  ${f ? `<h3>${FORMAS_LARGO[f][0]}</h3><p>${ingles(FORMAS_LARGO[f][1])}</p>` : ''}<p>${v.irregular ? `${en(v.b)} es irregular: su pasado y su participio se aprenden de memoria.` : `${en(v.b)} es regular: el pasado y el participio son iguales y llevan ${en('-ed')}.`}${v.quieto ? ' Casi nunca se usa con -ing.' : ''}</p>
+  <h3>Todas sus formas</h3>${tablaVerbo(v, f)}<h3>Cuándo se usa cada una</h3><ul>${FORMAS.map((k) => `<li>${en(v[k])}${ingles(FORMAS_LARGO[k][1])}</li>`).join('')}</ul>`;
 
 // Botón "¿No te acuerdas?": significado, formas y la mitad de las letras. Si pide ver
 // la palabra entera, alVer() lo anota: vale medio punto y vuelve a salir.
@@ -59,7 +60,7 @@ export function ponAyuda(zona, { buena, es, regla = '', alVer }) {
   b.onclick = () => {
     const v = verboDe(buena), s = es || buena.split(' ').map(dice).filter(Boolean).join('<br>');
     // La tabla no marca cuál va: eso lo dice la regla.
-    const h = abreHoja(`<h2>Ayuda</h2><p class="completa" lang="en">${tapada(buena)}</p><h3>Qué significa</h3><p>${es ? s : s.replaceAll(new RegExp(`<b lang="en">${buena.split(' ').join('|')}</b>`, 'gi'), en('…'))}</p>${v ? `<h3>Las formas del verbo</h3>${tablaVerbo(v)}` : ''}${regla ? `<h3>La regla</h3><p>${regla}</p>` : ''}<p><button class="b claro" id="verla">Ver la palabra</button></p><p class="nota">Si la ves, vale medio punto y la practicas otra vez.</p>`, () => e?.focus({ preventScroll: true }));
+    const h = abreHoja(`<h2>Ayuda</h2><p class="completa" lang="en">${tapada(buena)}</p><h3>Qué significa</h3><p>${es ? s : s.replaceAll(new RegExp(`<b lang="en">${buena.split(' ').join('|')}</b>`, 'gi'), en('…'))}</p>${v ? `<h3>Las formas del verbo</h3>${tablaVerbo(v)}` : ''}${regla ? `<h3>La regla</h3><p>${ingles(regla)}</p>` : ''}<p><button class="b claro" id="verla">Ver la palabra</button></p><p class="nota">Si la ves, vale medio punto y la practicas otra vez.</p>`, () => e?.focus({ preventScroll: true }));
     h.querySelector('#verla').onclick = (ev) => { alVer(); ev.target.outerHTML = `<b class="completa" lang="en">${buena}</b>`; decirPalabra(buena).catch(() => {}); };
   };
 }
