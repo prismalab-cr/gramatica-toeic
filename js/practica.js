@@ -61,7 +61,7 @@ export function hazPractica(k) {
       ${d.arriba ? `<div class="tarjeta">${d.arriba}</div>` : ''}
       <h1 class="pide">${d.pide}</h1>
       ${d.frase ? escrita(d.frase) : ''}
-      <div class="ops ${d.ops.some((o) => o.length > 26) ? 'una' : ''}" ${d.en === false ? '' : 'lang="en"'}>${d.ops.map((o) => `<button${d.en === false ? ' data-mudo' : d.frase ? es(o) : ''}>${o}</button>`).join('')}</div>
+      <div class="ops ${d.ops.some((o) => o.length > 26) ? 'una' : ''}" ${d.en === false ? '' : 'lang="en"'}>${d.ops.map((o) => `<button${d.en === false ? ' data-mudo' : d.frase && !d.sinEs ? es(o) : ''}>${o}</button>`).join('')}</div>
       <div class="resp" aria-live="polite"></div></section>`);
     let listo = false; if (d.frase) app.querySelector('.hueco')?.scrollIntoView({ block: 'nearest' }); if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : '___'), d.facil);
     const bot = [...app.querySelectorAll('.ops button')];
@@ -219,7 +219,7 @@ export function hazPractica(k) {
     const w = e === 3 ? que[1] : que, x = f.palabras.find((y) => y.w === w), otras = mezclar(f.palabras.filter((y) => y !== x)).slice(0, 3), arriba = `<b class="suelta" lang="en">${w}</b>`, frase = e ? deX(x, true) : '', largo = largoW(f, x, frase), facil = /^A/.test(f.nivel);
     const porque = `<b lang="en">${w}</b>: ${x.es}. Formal: <b lang="en">${x.formal}</b>. <span class="uso u-${x.uso}">${USOS[x.uso]}</span>`, en = (g) => alInicio(frase, g);
     if (e === 0) elige({ pide: '¿Qué quiere decir?', arriba, ops: mezclar([x, ...otras]).map((y) => y.es), buena: x.es, di: w, en: false, porque, largo }, i, ...a);
-    else if (e === 1) elige({ pide: '¿Qué expresión cabe?', arriba: `<b class="suelta es">${x.es}</b>`, frase, ops: mezclar([x, ...otras]).map((y) => en(y.w)), buena: en(w), porque, largo, facil }, i, ...a);
+    else if (e === 1) elige({ pide: '¿Qué expresión cabe?', sinEs: true, /* palabra por palabra engaña: hang out no es colgar fuera */ arriba: `<b class="suelta es">${x.es}</b>`, frase, ops: mezclar([x, ...otras]).map((y) => en(y.w)), buena: en(w), porque, largo, facil }, i, ...a);
     else if (e === 2) elige({ pide: 'Dilo de manera formal', arriba, frase, ops: mezclar([x, ...otras]).map((y) => en(y.formal)), buena: en(x.formal), porque, largo, facil }, i, ...a);
     else if (e === 4) escribe({ ...aciegas(x, true), frase, buena: en(w), porque, largo }, i, ...a);
     else escribe({ ...partes(que[0], w, x), arriba: `<b class="suelta" lang="en">${x.formal}</b>`, frase, buena: en(w), porque, largo, facil }, i, ...a);
