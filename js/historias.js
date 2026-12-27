@@ -80,7 +80,7 @@ export function hazHistorias(k) {
       const n = plan.length;
       ronda({ volver, plan, corrige: arreglo, clave: (d) => (d.m ? `W|${f.id}|${d.m.w}` : `H|${id}|${e}`), fin(ok, conf, res, mal) {
         const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), bien = P.medalla(v); P.vocabA(k.prog(), id, e, v); k.guardar();
-        cierre({ ok: t, n: m, salida: [f.nombre, volver], titulo: bien ? (e === 4 ? `${NOMBRE[c]} completa` : `Etapa ${e + 1} lista`) : '', otraTexto: c === 'C' ? 'Otra conversación' : 'Otra lectura', otra: () => etapa(c, f, e), arreglar: mal.length && (() => etapa(c, f, e, mal, { ok: t, n: m })),
+        cierre({ ok: t, n: m, salida: [f.nombre, volver], tema: c === 'C' ? ['@m1', '@h2', ...mezclar(f.palabras).slice(0, 2).map((y) => y.w)] : f.palabras.map((y) => y.w), titulo: bien ? (e === 4 ? `${NOMBRE[c]} completa` : `Etapa ${e + 1} lista`) : '', otraTexto: c === 'C' ? 'Otra conversación' : 'Otra lectura', otra: () => etapa(c, f, e), arreglar: mal.length && (() => etapa(c, f, e, mal, { ok: t, n: m })),
           sig: bien && (e < 4 ? [ETAPAS[c][e + 1][0], () => etapa(c, f, e + 1)] : c === 'C' ? ['Ahora una lectura', () => { location.hash = dir('L', f); }] : ['Más temas', () => { location.hash = `historias-${f.nivel.toLowerCase()}`; }]) });
       } }, (d, ...a) => dibuja(d, f, ...a));
     }

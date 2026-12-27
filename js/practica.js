@@ -163,7 +163,7 @@ export function hazPractica(k) {
     ronda({ volver: `#verbo-${v.b}`, plan, corrige: arreglo, clave: ([p, t]) => `V|${v.b}|${t || p}`, fin(ok, conf, res, mal) {
       const [t, m] = P.trasCorregir(arreglo, ok, n), nota = P.quinto(t, m), todo = P.medalla(nota); P.verboA(k.prog(), v.b, nota); k.guardar();
       const s = proximo(v);
-      cierre({ ok: t, n: m, salida: ['Ver la lista', '#verbos'], titulo: todo ? `<span lang="en">${v.b}</span> completo` : '', otra: () => practicaVerbo(v), arreglar: mal.length && (() => practicaVerbo(v, dobles(mal), { ok: t, n: m })), sig: todo && s && [`Siguiente verbo: ${s.b}`, () => { location.hash = `verbo-${s.b}`; }] });
+      cierre({ ok: t, n: m, salida: ['Ver la lista', '#verbos'], tema: [`"${v.b}`, `"${v.p}`, ...(v.pp === v.p ? [] : [`"${v.pp}`]), `@${mezclar(['m0', 'm1', 'm2', 'm3', 'h0', 'h1', 'h2', 'h3'])[0]}`], titulo: todo ? `<span lang="en">${v.b}</span> completo` : '', otra: () => practicaVerbo(v), arreglar: mal.length && (() => practicaVerbo(v, dobles(mal), { ok: t, n: m })), sig: todo && s && [`Siguiente verbo: ${s.b}`, () => { location.hash = `verbo-${s.b}`; }] });
       if (todo) { app.querySelector('.fin').insertAdjacentHTML('beforeend', `<div class="verbos una"><span class="verbo c${v.nivel}" id="nuevo"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${CHECK}</span></div>`); const z = app.querySelector('#nuevo'); setTimeout(() => { z.classList.add('lleno'); z.style.setProperty('--va', '100%'); salta(z, true); chispas(z, 24); }, 700); k.estrena(v.b); }
     } }, ([p, t], ...a) => (/^(es|pasado|elige)$/.test(p) ? elige : escribe)(PASOS[p](v, t), ...a));
   }
@@ -195,7 +195,7 @@ export function hazPractica(k) {
     plan ||= e === 3 ? [...todas.map((w) => ['media', w]), ...mezclar(todas).map((w) => ['entera', w])] : e || f.slang ? todas : [todas.slice(0, 4), todas.slice(4)];
     const n = plan.length, va = () => ronda({ volver: `#${dirDe(f)}`, plan, corrige: arreglo, clave: (y) => (e || f.slang ? `W|${f.id}|${e === 3 ? y[1] : y}` : null), fin(ok, conf, res, mal) {
       const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.medalla(v); P.vocabA(k.prog(), f.id, e, v); k.guardar();
-      cierre({ ok: t, n: m, salida: [f.nombre, `#${dirDe(f)}`], titulo: todo ? (e === 4 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), { ok: t, n: m })), sig: todo && (e < 4 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang ? ['Más slang', () => { location.hash = 'slang'; }] : [`Más palabras ${f.nivel}`, () => { location.hash = `palabras-${f.nivel.toLowerCase()}`; }]) });
+      cierre({ ok: t, n: m, salida: [f.nombre, `#${dirDe(f)}`], tema: f.slang ? [`@${mezclar(['m0', 'm1', 'm2', 'm3'])[0]}`, `"${mezclar(f.palabras.filter((y) => y.w.length < 12))[0].w}`, `@${mezclar(['h0', 'h1', 'h2', 'h3'])[0]}`] : f.palabras.map((y) => y.w), titulo: todo ? (e === 4 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), { ok: t, n: m })), sig: todo && (e < 4 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang ? ['Más slang', () => { location.hash = 'slang'; }] : [`Más palabras ${f.nivel}`, () => { location.hash = `palabras-${f.nivel.toLowerCase()}`; }]) });
     } }, (que, i, ...a) => (f.slang ? preguntaS(f, e, que, i, ...a) : e === 0 ? asocia(f, que, i, ...a) : pregunta(f, e, que, i, ...a)));
     if (e !== 3) { va(); return; }
     const usa = new Set(plan.map((y) => y[1])); // antes de escribir se ven las palabras que van a salir
@@ -267,5 +267,5 @@ export function hazPractica(k) {
     const s = slang.find((x) => h === dirDe(x)); if (s) { tema(s); return true; }
     return false;
   }
-  return { ruta, nombreDe, una, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
+  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, una, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
 }

@@ -245,3 +245,9 @@ test('el examen de cada nivel trae las preguntas pedidas, de todo el nivel y con
   assert.equal(califica({ tipo: 'escribe', buena: "don't" }, 'do not'), 1); assert.equal(califica({ tipo: 'escribe', buena: "don't" }, 'dont'), 0.75);
   const p = P.nuevo(); P.cerrarSesion(p, 'examen-a1', 10, 10); for (let i = 0; i < 25; i++) P.cerrarSesion(p, 'examen-a1', 5.75, 10); assert.equal(p.sesiones['examen-a1'].length, 20); assert.ok(P.aprobada(p, 'examen-a1')); assert.deepEqual(P.importar(P.exportar(p), []).sesiones['examen-a1'], p.sesiones['examen-a1']);
 });
+
+test('cada lección tiene su escena final con figuras que existen', async () => {
+  globalThis.matchMedia ||= () => ({ matches: true }); const { DE_LECCION, deTema, vale } = await import('../js/escenas.js'), T = await import('../data/temas.js'), { figuras } = await import('../data/figuras.js');
+  for (const x of T.temas) { assert.ok(x.id in DE_LECCION, x.id); for (const t of DE_LECCION[x.id]?.split(' ') || []) assert.ok(vale(t), `${x.id}: ${t}`); }
+  for (const f of figuras) { const l = deTema(f.palabras.map((y) => y.w)); assert.ok(l.length >= 4 && l.length <= 5 && l.every(vale), f.id); }
+});

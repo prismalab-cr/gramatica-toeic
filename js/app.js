@@ -15,6 +15,7 @@ import { cuenta, privacidad, puerta } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './voz.js';
 import { chispas, foto, hazPractica } from './practica.js';
 import { hazHistorias } from './historias.js';
+import { DE_LECCION, deTema, lluvia, pintaEscena } from './escenas.js';
 import { medallaEx, hazExamen } from './examen.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
@@ -223,7 +224,7 @@ function nivel(n) {
   pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>${n.puntos ? `TOEIC ${n.puntos}+` : 'Para quien empieza sin saber nada'}</p></div></section>
   <section><div class="cartas">
     <a class="carta piezas-c${marco(P.etapasHechas(prog, n.id))}" href="#piezas-${n.id.toLowerCase()}"><span class="cuatro">${TS.map((t) => icono(t)).join('')}</span><h3>Piezas de la oración</h3>${puntosDe(P.etapasHechas(prog, n.id), 'etapas')}</a>
-    <a class="carta ex-p${marco(practica.temasDe(n.id))}" href="#palabras-${n.id.toLowerCase()}"><span class="muestra">${figurasDe(n.id, 3)}</span><h3>Palabras con figuras</h3>${puntosDe(practica.temasDe(n.id), 'etapas')}</a>
+    <a class="carta ex-p${marco(practica.temasDe(n.id))}" href="#palabras-${n.id.toLowerCase()}"><span class="muestra">${figurasDe(n.id, 3)}</span><h3>Palabras con figuras</h3>${puntosDe([0, 5, 10].map((i) => practica.temasDe(n.id).slice(i, i + 5).every(Boolean)), 'temas')}</a>
     <a class="carta ex-h${marco(historias.etapasDe(n.id))}" href="#historias-${n.id.toLowerCase()}"><span class="muestra"><img src="figuras/personas/m1.webp" alt="" width="52" height="60"><img src="figuras/personas/h2.webp" alt="" width="52" height="60"></span><h3>Conversaciones y lecturas</h3>${puntosDe(historias.hechas(n.id), 'temas')}</a>
     ${deNivel(n.id).map((x) => `<a class="carta n${n.id}${marco(deLeccionH(x))}" href="#leccion-${x.id}"><span class="gran" lang="en" aria-hidden="true">${x.clave}</span><h3>${x.nombre}</h3>${puntos(x.id)}</a>`).join('')}
     <a class="carta ex-s${marco(P.vocabHecho(prog, `S${n.id}-0`))}" href="#slang-${n.id.toLowerCase()}"><span class="gran" lang="en" aria-hidden="true">slang</span><h3>Slang ${n.id}</h3>${puntosDe(P.vocabHecho(prog, `S${n.id}-0`), 'etapas')}</a>
@@ -366,6 +367,7 @@ const centra = (hoja) => { const m = hoja.querySelector('mark, .es'); if (m) hoj
 let seguidas = 0;
 function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue, largo }) {
   const r = app.querySelector('.resp');
+  if (sigue) app.querySelector('.avance .ya')?.classList.add(ok ? 'gano' : medio ? 'casi' : 'erro');
   if (sigue) { seguidas = ok ? seguidas + 1 : medio ? seguidas : 0; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas</span>`; }
   r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${ingles(detalle)}</p>` : ''}${porque ? `<p>${ingles(porque)}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
   if (sigue && largo) r.querySelector('#largo').onclick = () => abreHoja(largo(), () => r.querySelector('#sig')?.focus({ preventScroll: true }));
@@ -968,30 +970,40 @@ function confundes(conf) {
 }
 
 // Cierre: primero qué repasar, con el botón para hacerlo, y luego lo que ya sale.
-function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, otraTexto = 'Otra vez, frases nuevas', salida, arreglar, aviso }) {
-  const buena = ok / n >= P.META, porTema = {};
+// Cuánto de un nivel está completo, y cuánto lo estaba al empezar, para ver subir la barra.
+const lleno = (n) => { const h = deNivelH(n); return h.filter(Boolean).length / h.length; }, pctAntes = {};
+// El nivel de la pantalla, según su dirección: da el color del fondo.
+function nivelDeRuta(h) {
+  const l = h.startsWith('leccion-') ? tema[h.slice(8)]?.nivel : h.startsWith('verbo-') ? practica.nivelDeVerbo(h.slice(6)) : h.match(/^(?:nivel|piezas|palabras|historias|figuras|hablar|leer|slang|examen)-([abc]\d)/)?.[1].toUpperCase();
+  return niveles.some((n) => n.id === l) ? l : '';
+}
+function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, otraTexto = 'Otra vez, frases nuevas', salida, arreglar, tema: figs }) {
+  const buena = ok / n >= P.META, m = P.medalla(P.quinto(ok, n)), porTema = {}, niv = document.documentElement.dataset.nivel;
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
-  const ids = Object.keys(porTema), flojos = ids.filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]), firmes = ids.filter((id) => !flojos.includes(id));
-  const errores = x ? res.filter((r) => !r.ok) : [], [aNombre, aRuta] = salida || (x ? [x.nivel, volverA(x)] : ['Volver al inicio', '#inicio']);
+  const flojos = x ? [] : Object.keys(porTema).filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]);
+  const errores = x ? res.filter((r) => !r.ok) : [];
+  // Un solo botón principal: seguir o, si no pasó, corregir. Después otra vez y volver al inicio.
+  const prin = sig || (arreglar && ['Corregir lo que falló', arreglar]) || (salida && [salida[0], () => { location.hash = salida[1].slice(1); }]);
   const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}</p></li>`;
+  const van = niv && lleno(niv), antes = niv ? pctAntes[niv] ?? van : 0, completo = van === 1 && antes < 1; if (niv) pctAntes[niv] = van;
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>
-    <div><div class="nota-m${metal(P.medalla(P.quinto(ok, n)))}" data-m="${P.medalla(P.quinto(ok, n))}"><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p></div>
-    <h1>${titulo || (buena ? 'Muy bien' : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1><p>${aviso || (ok === n ? 'Ganaste el marco de oro. Salió perfecto.' : ok / n >= 0.9 ? 'Ganaste el marco de plata. Con 100 ganas el de oro.' : buena ? 'Ganaste el marco de bronce. Con 90 ganas el de plata y con 100, el de oro.' : 'Se pasa con 80.')}</p></div>
-    <div class="fila">${sig ? '<button class="b" id="sigue"></button>' : ''}${arreglar ? `<button class="b ${sig ? 'claro' : ''}" id="arregla">Corregir lo que falló</button>` : ''}${flojos.length && !x ? `<button class="b ${sig ? 'claro' : ''}" id="repasa">Repasar lo que falló</button>` : ''}${otra ? `<button class="b ${sig || arreglar || (flojos.length && !x) ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="${aRuta}">${aNombre}</a>${aRuta === '#inicio' ? '' : '<a class="b claro" href="#inicio">Volver al inicio</a>'}</div>
+    <div><div class="nota-m${metal(m)}" data-m="${m}"><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p></div>
+    <h1>${completo ? `Nivel ${niv} completo` : titulo || (buena ? elige(['Muy bien', 'Así se hace', 'Qué buen trabajo', 'Vas avanzando'], 1)[0] : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1>${buena ? '' : '<p>Se pasa con 80.</p>'}
+    ${niv ? `<div class="sube-n" role="img" aria-label="Llevas ${Math.round(van * 100)} por ciento del nivel ${niv}"><b class="chip n${niv}">${niv}</b><span><i style="width:${antes * 100}%"></i></span><b>${van && van < 0.01 ? 1 : Math.floor(van * 100)}%</b></div>` : ''}</div>
+    <div class="fila">${prin ? '<button class="b" id="sigue"></button>' : ''}${otra ? `<button class="b ${prin ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="#inicio">Volver al inicio</a></div>
+    ${porRepasar() && !/^#repaso/.test(location.hash) ? `<p class="nota"><a href="#repaso">Repasar tus fallos</a> (${porRepasar()})</p>` : ''}
     ${recomienda.length ? `<div><h2>Te recomiendo repasar</h2><div class="plan suelto recs">${recomienda.map(([a, b]) => `<button><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>` : ''}
-    ${flojos.length && !x ? `<div><h2>Necesitas repasar</h2><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></div>` : ''}
-    ${errores.length ? `<div><h2>${recomienda.length ? 'Lo que falló' : 'Necesitas repasar'}</h2><ul class="err">${errores.map(linea).join('')}</ul></div>` : ''}
-    ${confundes(conf)}
-    ${firmes.length && !x ? `<div><h2>Ya te sale</h2><p class="firmes">${firmes.map((id) => `<span><b class="chip n${tema[id].nivel}">${tema[id].nivel}</b>${tema[id].nombre}</span>`).join('')}</p></div>` : ''}
-    ${!aviso && porRepasar() ? `<p class="nota">Te recomiendo <a href="#repaso">repasar tus fallos</a>: ${porRepasar() === 1 ? 'queda 1' : `quedan ${porRepasar()}`} por corregir.</p>` : ''}
+    ${flojos.length ? `<details><summary>Lecciones por repasar (${flojos.length})</summary><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></details>` : ''}
+    ${errores.length ? `<details><summary>Ver lo que falló (${errores.length})</summary><ul class="err">${errores.map(linea).join('')}</ul>${confundes(conf)}</details>` : confundes(conf)}
   </section>`);
-  escena((t, lugar) => t.fiesta(lugar, buena)); estrena();
+  const lugar = app.querySelector('.fin .lienzo'), t = figs || (x && DE_LECCION[x.id]?.split(' '));
+  if (t) { pintaEscena(lugar, t.length > 5 ? deTema(t) : t); Son.sonar(buena ? 'fin' : 'toc'); } else escena((tb, l) => tb.fiesta(l, buena));
+  estrena(); if (buena) lluvia(completo ? 160 : m === 3 ? 90 : 36);
+  requestAnimationFrame(() => setTimeout(() => { const i = app.querySelector('.sube-n i'); if (i) i.style.width = `${van * 100}%`; }, 500));
   app.querySelectorAll('.recs button').forEach((b, i) => { b.onclick = recomienda[i][2]; });
-  if (sig) { const b = app.querySelector('#sigue'); b.textContent = sig[0]; b.onclick = sig[1]; }
+  if (prin) { const b = app.querySelector('#sigue'); b.textContent = prin[0]; b.onclick = prin[1]; }
   if (otra) app.querySelector('#otra').onclick = otra;
-  if (arreglar) app.querySelector('#arregla').onclick = arreglar;
-  const rp = app.querySelector('#repasa'); if (rp) rp.onclick = () => { const f = flojos.slice(0, 5); practicar('repaso', mezclar([...f, ...f])); };
 }
 
 const sinLectura = (n) => deNivel(n).filter((x) => !x.lectura).map((x) => x.id);
@@ -1040,7 +1052,7 @@ function corrigeFallos(l) {
   const plan = mezclar(l.map((x) => x[0])); for (let v = 1; v < 3; v++) for (const [k, n] of mezclar(l)) if (n > v && plan.length < 10) plan.push(k);
   ronda({ volver: '#repaso', plan, corrige: true, clave: (k) => k, fin(ok, conf, res) {
     const quedan = porRepasar();
-    cierre({ ok, n: plan.length, conf, titulo: P.fallosDe(prog).length ? `Te queda${quedan === 1 ? '' : 'n'} ${quedan} por corregir` : 'Lista de fallos vacía', aviso: quedan ? 'Los que acertaste bajan o salen de la lista.' : 'Los corregiste todos.', salida: ['Ver la lista', '#repaso'], sig: P.fallosDe(prog).length && ['Seguir corrigiendo', () => corrigeFallos(P.fallosDe(prog).filter(([k]) => nombreDe(k)).slice(0, 10))] });
+    cierre({ ok, n: plan.length, conf, titulo: P.fallosDe(prog).length ? `Te queda${quedan === 1 ? '' : 'n'} ${quedan} por corregir` : 'Lista de fallos vacía', tema: quedan ? ['@m2', 'toolbox', 'target'] : ['award', '@h2', '@m1'], salida: ['Ver la lista', '#repaso'], sig: P.fallosDe(prog).length && ['Seguir corrigiendo', () => corrigeFallos(P.fallosDe(prog).filter(([k]) => nombreDe(k)).slice(0, 10))] });
   } }, (k, ...a) => {
     const [c, x, b] = k.split('|');
     if (c === 'L') { const y = tema[x]; if (y.lectura) opcion(nueva(x, +b), ...a); else { const q = nueva(x, +b); if (sePuede(q) && Math.random() < 0.5) escribe(q, ...a, false, true); else corrige(q, ...a); } }
@@ -1055,6 +1067,8 @@ function ruta() {
   const cerrada = !Nube.abierta() && !LIBRES.test(h);
   if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
   puerta(cerrada, ruta);
+  const color = cerrada ? '' : nivelDeRuta(h); document.documentElement.dataset.nivel = color; if (color) pctAntes[color] = lleno(color);
+  document.querySelector('meta[name=theme-color]').content = { A0: '#c3e5b1', A2: '#ffd0a6', B1: '#b1e0e4', B2: '#d6ccfb', C1: '#c9d2f0' }[color] || '#ffe39a';
   if (cerrada) inicio();
   else if (x) leccion(x);
   else if (n) nivel(n);
