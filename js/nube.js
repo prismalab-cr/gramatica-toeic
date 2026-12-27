@@ -13,8 +13,9 @@ let guardado = '', pendiente = false, reloj, enCurso = null, borrando = false;
 const oyentes = new Set(), avisa = () => { for (const f of oyentes) f(); };
 export const alCambiar = (f) => { oyentes.add(f); };
 
+const conGoogle = (u) => !!u?.providerData.some((p) => p.providerId === 'google.com');
 // 'fuera', 'sin-verificar' o 'dentro'. guardado: '', 'si', 'guardando' o 'error'.
-export const estado = () => { const u = auth?.currentUser; return { modo: !u ? 'fuera' : u.emailVerified ? 'dentro' : 'sin-verificar', correo: u?.email || '', guardado }; };
+export const estado = () => { const u = auth?.currentUser; return { modo: !u ? 'fuera' : u.emailVerified ? 'dentro' : 'sin-verificar', correo: u?.email || '', google: conGoogle(u), guardado }; };
 
 export function cargar() {
   listo ||= (async () => {
@@ -69,6 +70,8 @@ export function sincroniza() {
 const vuelta = () => ({ url: `${location.origin}${location.pathname}#cuenta` });
 export async function crear(correo, clave) { await cargar(); const { user } = await A.createUserWithEmailAndPassword(auth, correo, clave); await A.sendEmailVerification(user, vuelta()); avisa(); }
 export async function entrar(correo, clave) { await cargar(); await A.signInWithEmailAndPassword(auth, correo, clave); await sincroniza(); }
+// Si ya cargó, la ventana se abre sin esperas: así el navegador no la bloquea.
+export async function entrarGoogle() { if (!auth) await cargar(); await A.signInWithPopup(auth, new A.GoogleAuthProvider()); avisa(); await sincroniza(); }
 export const reenviar = () => A.sendEmailVerification(auth.currentUser, vuelta());
 export async function olvide(correo) { await cargar(); await A.sendPasswordResetEmail(auth, correo, vuelta()); }
 // Vuelve a preguntar si ya se abrió el enlace del correo.
@@ -83,8 +86,11 @@ export async function salir() {
   borrando = true; try { await A.signOut(auth); } finally { borrando = false; }
   anota(''); guardado = ''; if (modo === 'dentro') local.poner(nuevo()); avisa();
 }
+// Antes de borrar confirma quién es: con Google si entra así, o con su contraseña.
 export async function borrar(clave) {
-  const u = auth.currentUser; await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, clave));
+  const u = auth.currentUser;
+  if (conGoogle(u)) await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+  else await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, clave));
   await enCurso; clearTimeout(reloj); borrando = true;
   try { await F.deleteDoc(F.doc(db, 'progreso', u.uid)); await A.deleteUser(u); anota(''); guardado = ''; pendiente = false; } finally { borrando = false; }
   avisa();
@@ -94,6 +100,8 @@ const ERRORES = {
   'auth/email-already-in-use': 'Ese correo ya tiene cuenta. Toca Entrar.', 'auth/invalid-email': 'Revisa el correo: parece incompleto.', 'auth/missing-email': 'Escribe tu correo.',
   'auth/weak-password': 'Usa una contraseña de 8 letras o más.', 'auth/password-does-not-meet-requirements': 'Esa contraseña es muy fácil. Prueba otra más larga.',
   'auth/invalid-credential': 'El correo o la contraseña no coinciden.', 'auth/wrong-password': 'La contraseña no coincide.', 'auth/user-not-found': 'El correo o la contraseña no coinciden.',
-  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.', 'auth/network-request-failed': 'No hay conexión. Inténtalo otra vez.', 'sin-guardar': 'No pudimos guardar tu avance. Revisa tu conexión antes de salir.',
+  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.', 'auth/network-request-failed': 'No hay conexión. Inténtalo otra vez.', 'auth/popup-closed-by-user': 'Se cerró la ventana de Google. Inténtalo otra vez.', 'auth/cancelled-popup-request': 'Se cerró la ventana de Google. Inténtalo otra vez.',
+  'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Permite ventanas emergentes o usa tu correo.', 'auth/user-mismatch': 'Elige la misma cuenta de Google con la que entraste.',
+  'sin-guardar': 'No pudimos guardar tu avance. Revisa tu conexión antes de salir.',
 };
 export const mensaje = (e) => ERRORES[e?.code] || 'Algo falló. Inténtalo otra vez.';
