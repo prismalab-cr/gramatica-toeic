@@ -26,6 +26,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
+- `js/nube.js` y `js/cuenta.js`: cuentas con correo verificado y progreso en línea, con Firebase. Los datos del proyecto van en `js/firebase-config.js` y las reglas de acceso en `firebase/firestore.rules`. Con la configuración vacía, la página funciona sin cuentas.
 - `js/voz.js` y `js/voz-worker.js`: voz de mujer y de hombre. `voz/palabras/` trae las palabras grabadas; las oraciones las crea el modelo de `voz/` en el navegador de cada persona. El modelo pesa 107 MB, se baja solo si la persona acepta y queda guardado en su dispositivo.
 - `js/sonido.js`: efectos de sonido.
 
@@ -33,6 +34,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 
 - Three.js 0.185.0: MIT.
 - onnxruntime-web 1.22.0 (`js/vendor/ort`): MIT, Microsoft Corporation.
+- Firebase JS SDK 13.5.1 (`js/vendor/firebase`): Apache 2.0.
 - Voz Supertonic 3 (`voz/`): el código es MIT (`voz/LICENSE-codigo-MIT.txt`) y el modelo es OpenRAIL-M, que permite usarlo y compartirlo con condiciones de uso: están en `voz/LICENSE-modelo-OpenRAIL-M.txt` (Attachment A) y pasan a quien copie este repositorio. Copyright (c) 2026 Supertone Inc. Los archivos están modificados: divididos en partes y con dos de sus voces. Las voces son sintéticas.
 
 Los puntajes por nivel son los mínimos de Listening + Reading que publica ETS en su tabla del MCER.

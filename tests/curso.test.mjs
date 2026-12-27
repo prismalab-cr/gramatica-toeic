@@ -138,3 +138,12 @@ test('cada área tiene de qué hablar y se reparten por igual', () => {
   const veces = {}; for (let i = 0; i < areas.length * 10; i++) { const a = otraArea().id; veces[a] = (veces[a] || 0) + 1; }
   for (const a of areas) assert.ok(veces[a.id] >= 9 && veces[a.id] <= 11, a.id);
 });
+
+test('unir dos dispositivos no pierde avances ni duplica sesiones', () => {
+  const a = P.nuevo(), b = P.nuevo();
+  P.paso(a, 'tipos', 1, 5); P.paso(b, 'tipos', 0, 1); P.paso(b, 'presente', 3, 4); P.cerrarSesion(a, 'tipos', 4, 5, '2026-12-26'); P.cerrarSesion(b, 'tipos', 4, 5, '2026-12-26'); P.cerrarSesion(b, 'tipos', 5, 5, '2026-12-27');
+  P.responder(a, 'tipos', true); P.responder(b, 'tipos', true); P.responder(b, 'tipos', false);
+  const u = P.unir(a, b);
+  assert.deepEqual(u.pasos, { tipos: [1, 5, 0, 0, 0], presente: [0, 0, 0, 4, 0] }); assert.equal(u.sesiones.tipos.length, 2); assert.deepEqual(u.temas.tipos, [1, 2]); assert.ok(u.caja.tipos);
+  assert.deepEqual(P.unir(u, u), u); assert.deepEqual(P.importar(P.exportar(u), ['tipos', 'presente']), u);
+});

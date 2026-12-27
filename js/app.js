@@ -6,6 +6,8 @@ import { compara, estropea } from './ortografia.js';
 import * as P from './progreso.js';
 import { conHora } from './hora.js';
 import * as Son from './sonido.js';
+import * as Nube from './nube.js';
+import { cuenta, privacidad } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, traer } from './voz.js';
 import { activar, botonVoz, cerrar, en24, oir, palabras, poner24, traducir } from './palabras.js';
 
@@ -22,7 +24,7 @@ const tipo = (t) => `<span class="t" lang="en">${icono(t)}${TIPO[t]}</span>`;
 const IDS = temas.map((x) => x.id);
 
 // Guardado en este dispositivo. Todo pasa por leer() y guardar(), para poder
-// cambiarlo por una cuenta en línea sin tocar el resto.
+// subirlo también a la cuenta (nube.js) sin tocar el resto.
 const CLAVE = 'gramatica-progreso', FRASES = 'gramatica-frases';
 let prog = leer();
 function leer() {
@@ -32,6 +34,9 @@ function leer() {
 let usadas = new Set();
 try { usadas = new Set((localStorage.getItem(FRASES) || '').split(',').filter(Boolean)); } catch { /* sin almacenamiento */ }
 function guardar() {
+  Nube.cambio(); escribeAqui();
+}
+function escribeAqui() {
   try { localStorage.setItem(CLAVE, JSON.stringify(prog)); localStorage.setItem(FRASES, [...usadas].slice(-30000).join(',')); } catch { /* sin almacenamiento */ }
 }
 const recientes = [];
@@ -201,11 +206,12 @@ function progreso(aviso = '') {
     <h2>Ajustes</h2>
     <div class="ajuste"><span>Voz</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
     <div class="ajuste"><span>Hora</span>${par('horas', '3:00 p.m.', '15:00', en24())}</div>
-    <div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
-    <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`);
+    ${Nube.disponible ? `<div class="ajuste"><span>${Nube.estado().modo === 'dentro' ? 'Guardado en tu cuenta' : 'Guarda tu progreso'}</span><a class="b claro" href="#cuenta">${Nube.estado().modo === 'dentro' ? 'Ver' : 'Crear cuenta'}</a></div></section>` : `<div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
+    <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`}`);
   const dice = (t) => { app.querySelector('#aviso').textContent = t; };
   const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
   elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); decirPalabra('thank you'); });
+  if (Nube.disponible) return;
   app.querySelector('#copiar').onclick = async () => {
     const c = P.exportar(prog);
     try { await navigator.clipboard.writeText(c); dice('Copiado. Pégalo en tu otro dispositivo.'); } catch { pegar(c); }
@@ -719,6 +725,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     ${errores.length ? `<div><h2>${recomienda.length ? 'Lo que falló' : 'Necesitas repasar'}</h2><ul class="err">${errores.map(linea).join('')}</ul></div>` : ''}
     ${confundes(conf)}
     ${firmes.length && !x ? `<div><h2>Ya te sale</h2><p class="firmes">${firmes.map((id) => `<span><b class="chip n${tema[id].nivel}">${tema[id].nivel}</b>${tema[id].nombre}</span>`).join('')}</p></div>` : ''}
+    ${Nube.disponible && Nube.estado().modo === 'fuera' ? '<p><a href="#cuenta">Crea tu cuenta</a> para no perder este avance.</p>' : ''}
     ${flojos.length ? '<p class="nota">Lo que falló vuelve en Repasar mañana, a los 3 días y a los 7.</p>' : ''}
   </section>`);
   escena((t, lugar) => t.fiesta(lugar, buena));
@@ -745,6 +752,8 @@ function ruta() {
   else if (h === 'plan') plan();
   else if (h === 'patrones') patrones();
   else if (h === 'progreso') progreso();
+  else if (h === 'cuenta' && Nube.disponible) cuenta(app, pantalla);
+  else if (h === 'privacidad') privacidad(pantalla);
   else if (h === 'nivel' || h === 'simulacro' || niveles.some((v) => h === `examen-${v.id.toLowerCase()}`)) especial(h);
   else if (h === 'repaso') { if (pend.length) practicar('repaso', mezclar([...pend, ...pend])); else progreso(); }
   else { inicio(); if (/^(niveles|atlas)$/.test(h)) document.getElementById(h).scrollIntoView(); }
@@ -765,4 +774,15 @@ addEventListener('keydown', (e) => { if (/^(Tab|Arrow)/.test(e.key)) document.do
 botonVoz(document.getElementById('voz'));
 const bs = document.getElementById('sonido'), pintaSon = () => { bs.setAttribute('aria-pressed', Son.encendido()); bs.setAttribute('aria-label', Son.encendido() ? 'Quitar sonido' : 'Poner sonido'); };
 bs.onclick = () => { Son.alternar(); pintaSon(); }; pintaSon();
+
+// Cuenta: al cambiar de estado se actualiza el icono y la pantalla de la cuenta,
+// y al llegar avance de otro dispositivo se repinta lo que no sea un ejercicio.
+const ic = document.getElementById('cuenta'); ic.hidden = !Nube.disponible;
+let antes = '', modo = 'fuera';
+Nube.alCambiar(() => {
+  const e = Nube.estado(), ahora = JSON.stringify(e); ic.classList.toggle('dentro', e.modo === 'dentro');
+  if (ahora === antes) return; antes = ahora;
+  if (location.hash === '#cuenta' && !app.querySelector('form:focus-within') || e.modo !== modo) { modo = e.modo; if (/^#(cuenta|progreso)$/.test(location.hash)) ruta(); }
+});
+Nube.iniciar({ ids: IDS, leer: () => prog, poner: (p) => { prog = p; escribeAqui(); if (!document.body.classList.contains('fija') && /^#?(inicio|plan|progreso|nivel-.*)?$/.test(location.hash)) ruta(); } });
 ruta();

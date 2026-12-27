@@ -102,3 +102,18 @@ export function importar(codigo, temas) {
     return p;
   } catch { return null; }
 }
+
+// Une el progreso de dos dispositivos sin perder avances: gana lo más alto o lo más practicado.
+export function unir(a, b) {
+  const p = nuevo(), junta = (x, y, f) => Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])].map((k) => [k, x[k] && y[k] ? f(x[k], y[k]) : x[k] || y[k]]));
+  const altos = (x, y) => Array.from({ length: Math.max(x.length, y.length) }, (_, i) => Math.max(x[i] || 0, y[i] || 0));
+  p.temas = junta(a.temas, b.temas, (x, y) => (y[1] > x[1] ? y : x)); p.pasos = junta(a.pasos, b.pasos, altos); p.piezas = junta(a.piezas, b.piezas, altos);
+  p.conf = junta(a.conf, b.conf, Math.max); p.caja = junta(a.caja, b.caja, (x, y) => (y.para > x.para ? y : x));
+  p.sesiones = junta(a.sesiones, b.sesiones, (x, y) => {
+    const veces = (l, k) => l.filter((r) => r.join() === k).length, l = [...x];
+    for (const k of new Set(y.map((r) => r.join()))) for (let i = veces(x, k); i < veces(y, k); i++) l.push(y.find((r) => r.join() === k));
+    return l.sort((r, s) => (r[0] < s[0] ? -1 : r[0] > s[0] ? 1 : 0)).slice(-20);
+  });
+  p.sugerido = a.sugerido || b.sugerido;
+  return structuredClone(p);
+}
