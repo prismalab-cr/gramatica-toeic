@@ -3,7 +3,7 @@ export const DIAS = [1, 3, 7]; // el tema fallado vuelve después de 1, 3 y 7 d�
 export const META = 0.8; // exámenes: 8 de 10. Los niveles de práctica piden todo bien.
 // De un resultado cualquiera a la escala de 5 que se guarda: 5 solo si todo salió bien.
 export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / n) * 10) / 2));
-export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, sugerido: '' });
+export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, sugerido: '' });
 
 export const fecha = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -17,6 +17,18 @@ export function masDias(hoy, n) {
 export function contar(p, ok, hoy = fecha()) {
   const d = (p.dias[hoy] ||= [0, 0]); d[1]++; if (ok) d[0]++;
   const l = Object.keys(p.dias).sort(); if (l.length > 60) delete p.dias[l[0]];
+}
+
+// Días seguidos con práctica, contando hoy o hasta ayer.
+export function racha(p, hoy = fecha()) {
+  let n = 0, d = p.dias[hoy] ? hoy : masDias(hoy, -1);
+  while (p.dias[d]) { n++; d = masDias(d, -1); }
+  return n;
+}
+// [aciertos, respuestas] de los `n` días que terminan hace `atras` días.
+export function tramo(p, n, atras = 0, hoy = fecha()) {
+  const r = [0, 0]; for (let i = atras; i < atras + n; i++) { const d = p.dias[masDias(hoy, -i)]; if (d) { r[0] += d[0]; r[1] += d[1]; } }
+  return r;
 }
 
 // Registra el PRIMER intento. Al fallar, el tema entra al repaso.
@@ -46,7 +58,7 @@ export const aprobada = (p, cual, meta = META) => (p.sesiones[cual] || []).some(
 
 export function paso(p, tema, cual, valor) {
   const a = (p.pasos[tema] ||= [0, 0, 0, 0, 0]);
-  while (a.length < 5) a.push(0);
+  while (a.length < Math.max(5, cual + 1)) a.push(0);
   a[cual] = Math.max(a[cual], valor);
 }
 // Los niveles de una lección: entiende, identifica, elige, corrige, escribe y examen.
@@ -55,6 +67,8 @@ export function pasosHechos(p, tema) {
   const [m = 0, i = 0, c = 0, e = 0, x = 0] = p.pasos[tema] || [];
   return [m > 0, i >= 5, aprobada(p, tema, 1), c >= 5, e >= 5, x / 10 >= META];
 }
+// Después del examen queda un reto extra: escribir la oración completa.
+export const retoHecho = (p, tema) => (p.pasos[tema]?.[5] || 0) >= 5;
 // Dominada: examen final con al menos 8 de 10.
 export const dominada = (p, tema) => pasosHechos(p, tema)[5];
 
@@ -64,6 +78,12 @@ export function etapa(p, nivel, k, ok) {
   a[k] = Math.max(a[k], ok);
 }
 export const etapasHechas = (p, nivel) => (p.piezas[nivel] || [0, 0, 0, 0, 0]).map((x) => x >= 5);
+
+// Verbos: cuánto se lleva de cada uno (5 es completo). Vocabulario: las 4 etapas de cada tema.
+export const verboA = (p, v, n) => { p.verbos[v] = Math.max(p.verbos[v] || 0, n); };
+export const verboListo = (p, v) => (p.verbos[v] || 0) >= 5;
+export function vocabA(p, id, k, n) { const a = (p.vocab[id] ||= [0, 0, 0, 0]); a[k] = Math.max(a[k], n); }
+export const vocabHecho = (p, id) => (p.vocab[id] || [0, 0, 0, 0]).map((x) => x >= 5);
 
 // Confusiones entre tipos de palabra: "rj" es un adverb que se tomó por adjective.
 export function confundir(p, buena, dicha) { p.conf[buena + dicha] = Math.min((p.conf[buena + dicha] || 0) + 1, 9); }
@@ -97,18 +117,21 @@ export function importar(codigo, temas) {
     const par = (a) => Array.isArray(a) && int(a[0]) && int(a[1]);
     for (const id of temas) {
       if (par(x.temas?.[id]) && x.temas[id][0] <= x.temas[id][1]) p.temas[id] = x.temas[id].slice(0, 2);
-      if (Array.isArray(x.pasos?.[id])) p.pasos[id] = [1, 5, 5, 5, 10].map((tope, k) => { const v = x.pasos[id][k]; return int(v * 2) ? Math.min(v, tope) : 0; }); // hay medios puntos
+      if (Array.isArray(x.pasos?.[id])) p.pasos[id] = [1, 5, 5, 5, 10, 5].slice(0, Math.max(5, x.pasos[id].length)).map((tope, k) => { const v = x.pasos[id][k]; return int(v * 2) ? Math.min(v, tope) : 0; }); // hay medios puntos
       const c = x.caja?.[id];
       if (c && int(c.e) && c.e < DIAS.length && dia(c.para)) p.caja[id] = { e: c.e, para: c.para };
     }
-    for (const id of [...temas, 'simulacro', 'nivel', ...['a1', 'a2', 'b1', 'b2', 'c1'].map((n) => 'examen-' + n)]) {
+    for (const id of [...temas, 'simulacro', 'nivel', ...['a0', 'a1', 'a2', 'b1', 'b2', 'c1'].map((n) => 'examen-' + n)]) {
       const s = x.sesiones?.[id];
       if (Array.isArray(s)) p.sesiones[id] = s.filter((r) => Array.isArray(r) && dia(r[0]) && int(r[1]) && int(r[2]) && r[2] > 0 && r[1] <= r[2]).map((r) => r.slice(0, 3)).slice(-20);
     }
-    for (const n of ['A1', 'A2', 'B1', 'B2', 'C1']) { const a = x.piezas?.[n]; if (Array.isArray(a) && a.length >= 4 && a.every((v) => int(v * 2))) p.piezas[n] = [0, 1, 2, 3, 4].map((k) => Math.min(a[k] || 0, 5)); }
+    for (const n of ['A0', 'A1', 'A2', 'B1', 'B2', 'C1']) { const a = x.piezas?.[n]; if (Array.isArray(a) && a.length >= 4 && a.every((v) => int(v * 2))) p.piezas[n] = [0, 1, 2, 3, 4].map((k) => Math.min(a[k] || 0, 5)); }
     for (const [k, v] of Object.entries(x.dias || {})) if (dia(k) && par(v) && v[0] <= v[1]) p.dias[k] = v.slice(0, 2);
+    const medio = (v) => int(v * 2) && v <= 5;
+    for (const [k, v] of Object.entries(x.verbos || {})) if (/^[a-z]{2,20}$/.test(k) && medio(v)) p.verbos[k] = v;
+    for (const [k, v] of Object.entries(x.vocab || {})) if (/^S?[ABC]\d-\d$/.test(k) && Array.isArray(v) && v.length === 4 && v.every(medio)) p.vocab[k] = v;
     for (const [k, v] of Object.entries(x.conf || {})) if (/^([nvjr])(?!\1)[nvjr]$/.test(k) && int(v) && v) p.conf[k] = Math.min(v, 9);
-    if (/^(A1|A2|B1|B2|C1)$/.test(x.sugerido)) p.sugerido = x.sugerido;
+    if (/^(A0|A1|A2|B1|B2|C1)$/.test(x.sugerido)) p.sugerido = x.sugerido;
     return p;
   } catch { return null; }
 }
@@ -117,7 +140,7 @@ export function importar(codigo, temas) {
 export function unir(a, b) {
   const p = nuevo(), junta = (x, y, f) => Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])].map((k) => [k, x[k] && y[k] ? f(x[k], y[k]) : x[k] || y[k]]));
   const altos = (x, y) => Array.from({ length: Math.max(x.length, y.length) }, (_, i) => Math.max(x[i] || 0, y[i] || 0));
-  p.temas = junta(a.temas, b.temas, (x, y) => (y[1] > x[1] ? y : x)); p.pasos = junta(a.pasos, b.pasos, altos); p.piezas = junta(a.piezas, b.piezas, altos);
+  p.temas = junta(a.temas, b.temas, (x, y) => (y[1] > x[1] ? y : x)); p.pasos = junta(a.pasos, b.pasos, altos); p.piezas = junta(a.piezas, b.piezas, altos); p.vocab = junta(a.vocab, b.vocab, altos); p.verbos = junta(a.verbos, b.verbos, Math.max);
   p.dias = junta(a.dias, b.dias, (x, y) => (y[1] > x[1] ? y : x)); p.conf = junta(a.conf, b.conf, Math.max); p.caja = junta(a.caja, b.caja, (x, y) => (y.para > x.para ? y : x));
   p.sesiones = junta(a.sesiones, b.sesiones, (x, y) => {
     const veces = (l, k) => l.filter((r) => r.join() === k).length, l = [...x];

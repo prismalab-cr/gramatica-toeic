@@ -18,6 +18,11 @@ const uso = [['uses', 'printer|laptop|phone|desk'], ['opens', 'door|store|office
 const cosaJ = () => p(muy());
 
 const PLANTILLAS = {
+  A0: [
+    () => `the ${p(l('boy|girl|man|woman|teacher|student|doctor|child|friend|dog|cat|bird'))}:n ${p(l('runs|walks|sleeps|eats|plays|jumps|waits|moves'))}:v ${p(l('fast|well|here|slowly|quietly|today'))}:r`,
+    () => `the ${p(l('small|big|old|young|happy|white|black|tall'))}:j ${p(l('boy|girl|man|woman|teacher|student|child|friend|dog|cat|bird'))}:n ${p(l('runs|walks|sleeps|eats|plays|jumps|waits|moves'))}:v`,
+    () => `the ${p(l('house|car|door|table|chair|phone|window|bus|key|book|bed|shoe'))}:n is:v ${p(l('small|big|new|old|white|black|red|clean|cheap'))}:j`,
+  ],
   A1: [
     () => `the ${p(l('new|young|old|friendly|busy|tall'))}:j ${p(gente())}:n ${p(l('works|drives|speaks|writes|reads|walks|cooks|sings|swims|dances'))}:v ${p(l('quickly|slowly|carefully|well|calmly'))}:r`,
     () => { const o = p(cosas()); return `the ${p(gente())}:n ${p(l('often|always|usually|never'))}:r ${o.s}:v the ${p(l('new|other|first'))}:j ${o.n}:n`; },

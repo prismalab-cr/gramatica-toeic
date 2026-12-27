@@ -6,8 +6,12 @@
 //  - Las malas deben ser incorrectas SIEMPRE, con cualquier combinación.
 import * as V from './vocabulario.js';
 import { areas, deAhora, otraArea } from './areas.js';
+import { cero } from './cero.js';
+import { palabrasDe } from './figuras.js';
+import { verbo } from './verbos.js';
 
 export const niveles = [
+  { id: 'A0', nombre: 'Desde cero', puntos: 0 },
   { id: 'A1', nombre: 'Básico', puntos: 120 },
   { id: 'A2', nombre: 'Básico alto', puntos: 225 },
   { id: 'B1', nombre: 'Intermedio', puntos: 550 },
@@ -28,7 +32,11 @@ const nombre = () => (Math.random() < 0.5 ? M() : F());
 const S = () => (Math.random() < 0.5 ? nombre() : `the ${p(deAhora().roles)}`);
 const dos = () => { const a = nombre(); let b; do b = nombre(); while (b.slice(4) === a.slice(4)); return `${a} and ${b}`; };
 const P = () => (Math.random() < 0.5 ? dos() : `the ${p(deAhora().plurales)}`);
-const vo = () => p(deAhora().verbos), der = () => p(deAhora().derivados);
+// Una de cada tres oraciones usa el vocabulario con figuras del nivel de la lección.
+let nivelAhora = 'A1';
+const SUELTAS = /^(school|tree|growth|scrutiny|leverage|compliance|expertise|savings|turnover|expiration|liability|bankruptcy)$/;
+const DEL_NIVEL = Object.fromEntries(niveles.map((n) => [n.id, palabrasDe(n.id).filter((x) => !SUELTAS.test(x.w) && !verbo[x.v].quieto && verbo[x.v].p !== x.v).map((x) => { const { b, s: s3, p: pas, pp, g } = verbo[x.v]; return { b, s: s3, p: pas, pp, g, o: `the ${x.w}` }; })]));
+const vo = () => p(Math.random() < 0.33 ? DEL_NIVEL[nivelAhora] : deAhora().verbos), der = () => p(deAhora().derivados);
 const fecha = () => `${p(V.meses)} ${int(1, 28)}`;
 const hora = () => `${int(7, 11)}:${p(['00', '15', '30', '45'])} a.m.`;
 const ayer = () => p(['yesterday', 'last week', 'last month', 'last year', `last ${p(V.dias)}`, `on ${fecha()}`.replace('on', 'last'), `${p(l('two|three|four|five|six'))} days ago`, `${p(l('two|three|four'))} weeks ago`]).replace(/^last (\w+) \d+$/, 'last $1');
@@ -77,6 +85,9 @@ const actR = () => { const [v, f, c] = p(V.acciones), [b, ...m] = partes(p(l(f))
 const beJ = () => { const a = p(V.cosasAdj), c = p(a.cosas); return q(`${S()} said that the ${c} [${p(l('are|seem|look'))}] ___`, a.a + ':j', a.otras, 'Después de are, seem o look sin otro verbo se describe la cosa: va un adjective.'); };
 const muyJ = () => { const a = adj(true), c = p(a.cosas), [b, ...m] = partes(p(V.intensos)); return q(`${S()} thought the ${c} was ___ [${a.a}]`, b, m, `___ + ${a.a}: para dar fuerza a un adjective se usa un adverb.`); };
 const lyJ = () => { const [b, ...m] = partes(p(l('friendly:j friend:n friendship:n friends:n|costly:j cost:n costs:v costing:v|timely:j time:n timing:n timer:n'))); const f = { friendly: `the staff at ${lugar()} [is] ___ to all the visitors, according to ${S()}`, costly: `${S()} made [a] ___ [mistake] ${ayer()}`, timely: `${S()} thanked ${nombre()} for the [very] ___ [reply]` }[b.slice(0, -2)]; return q(f, b, m, `${b.slice(0, -2)} termina en -ly, pero es adjective.`); };
+
+/* ================= A0 ================= */
+for (const c of cero) temas.push({ nivel: 'A0', ...c });
 
 /* ================= A1 ================= */
 t('A1', 'tipos', 'Tipos de palabra', 'will _', ['will _=announce=v', 'the _ of=construction=n', 'very _=helpful=j', 'was _ reviewed=carefully=r'], [willV, theOf, veryJ, wasR], { tipado: 'v' });
@@ -395,8 +406,8 @@ t('C1', 'futuro-perfecto', 'Had done, will have done', 'by the time', ['by the t
 ]);
 t('C1', 'participios', 'Written by, working with', 'written by', ['the report _ by her=written', 'the man _ the letter=writing'], [
   () => { const o = vo(); return q(`[${o.o}] ___ [by] ${S()} ${son(o.o) ? 'are' : 'is'} very important to ${lugar()}`, o.pp, [o.g, 'to ' + o.b, `${son(o.o) ? 'are' : 'is'} ${o.pp}`], 'La cosa recibe la acción: participio, sin repetir is.'); },
-  () => { const o = vo(); return q(`the [person] ___ [${o.o}] right now is ${nombre()} from ${depto()}`, o.g, [o.pp, o.b, 'is ' + o.g], 'La persona hace la acción: -ing, sin repetir is.'); },
-  () => { const o = vo(); return q(`[after] ___ ${o.o}, ${S()} went home early ${ayer()}`, o.g, [o.b, o.pp, 'to ' + o.b], 'after + -ing cuando el sujeto es el mismo.'); },
+  () => { const o = vo(); return q(`the [person] ___ [${o.o}] right now is ${nombre()} from ${depto()}`, o.g, [o.pp, o.b, 'is ' + o.g, 'to ' + o.b], 'La persona hace la acción: -ing, sin repetir is.'); },
+  () => { const o = vo(); return q(`[after] ___ ${o.o}, ${S()} went home early ${ayer()}`, o.g, [o.b, o.pp, 'to ' + o.b, o.s], 'after + -ing cuando el sujeto es el mismo.'); },
 ]);
 t('C1', 'inversion', 'Never have I...', 'never have I', ['never _ seen=have I', 'rarely _ call=does she', 'no sooner ... _=than'], [
   () => { const o = vo(), s = S(); return q(`[${p(l('rarely|seldom|never'))}] ___ ${o.o} without help`, `does ${s} ${o.b}`, [`${s} ${o.s}`, `${s} does ${o.b}`, `do ${s} ${o.b}`], 'Empieza con rarely, seldom o never: se invierte como en una pregunta.'); },
@@ -442,7 +453,7 @@ export function huella(s) {
 //  v: qué plantilla usar (la variante del tema). vale: descarta preguntas que no sirven.
 //  peso: cuánto se ha practicado ya; entre varias se queda la menos practicada.
 export function crear(id, usadas, { v, vale = () => true, peso = () => 0 } = {}) {
-  const x = tema[id]; let r, mejor = Infinity, miradas = 0;
+  const x = tema[id]; nivelAhora = x.nivel; let r, mejor = Infinity, miradas = 0;
   for (let i = 0; i < 400 && miradas < 12 && mejor > 0; i++) {
     otraArea(); // cada pregunta cambia de área
     const k = v ?? Math.floor(Math.random() * x.plantillas.length), c = { ...x.plantillas[k](), v: k };
@@ -454,5 +465,5 @@ export function crear(id, usadas, { v, vale = () => true, peso = () => 0 } = {})
   const [buena, tipo] = r.buena.split(/:(?=[nvjr]$)/);
   const vistas = new Set([buena]), malas = [];
   for (const m of r.malas.slice().sort(() => Math.random() - 0.5)) { const [w, k] = m.split(/:(?=[nvjr]$)/); if (!vistas.has(w) && malas.length < 3) { vistas.add(w); malas.push([w, k]); } }
-  return { tema: id, v: r.v, frase: r.frase, texto: r.texto, porque: r.porque, clave: r.clave, buena, tipo, opciones: [[buena, tipo], ...malas] };
+  return { tema: id, v: r.v, frase: r.frase, texto: r.texto, es: r.es, porque: r.porque, clave: r.clave, buena, tipo, opciones: [[buena, tipo], ...malas] };
 }

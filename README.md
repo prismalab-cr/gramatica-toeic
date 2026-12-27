@@ -1,6 +1,6 @@
 # Gramática por patrones
 
-Web en español para practicar la gramática del TOEIC por patrones: 44 lecciones de A1 a C1, cada una con 5 niveles (entiende, identifica, elige, corrige, escribe) y un examen final que recomienda qué repasar; reto de piezas (noun, verb, adjective, adverb) en cinco niveles, traducción y pronunciación al tocar cualquier palabra, examen de nivel, simulacro de la Parte 5, plan de 12 semanas y repaso a 1, 3 y 7 días.
+Web en español para practicar la gramática del TOEIC por patrones: 61 lecciones desde cero (A0) hasta C1, cada una con 5 niveles (entiende, identifica, elige, corrige, escribe) y un examen final que recomienda qué repasar; reto de piezas (noun, verb, adjective, adverb) en cinco niveles, traducción y pronunciación al tocar cualquier palabra, examen de nivel, simulacro de la Parte 5, plan de 12 semanas y repaso a 1, 3 y 7 días.
 
 Es un sitio estático: no se compila nada y no necesita servidor. Las frases se inventan en el navegador combinando plantillas y vocabulario, y cada dispositivo recuerda las que ya salieron para no repetirlas.
 
@@ -18,7 +18,11 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `data/areas.js`: las 14 áreas de las que hablan las frases (oficina, viajes, hotel, restaurante, salud, educación, tecnología, construcción, ambiente, transporte, arte, deporte, tiendas y ciencia). Cada pregunta toma un área distinta. Agregar verbos y objetos aquí multiplica las frases.
 - `data/vocabulario.js`: nombres de personas, ciudades, adjetivos y vocabulario que comparten todas las áreas.
 - `data/temas.js`: niveles, lecciones, patrones y plantillas de preguntas.
-- `data/porque.js`: la explicación de cada lección, en frases cortas.
+- `data/cero.js`: el nivel A0, desde cero, con traducción en cada oración.
+- `data/porque.js` y `data/porque-largo.js`: la explicación corta y la completa de cada lección.
+- `data/verbos.js`, `data/figuras.js`, `data/slang.js`: verbos, palabras con figura y slang por nivel.
+- `js/practica.js`: práctica de verbos, figuras y slang. `js/explica.js`: explicación completa y ayuda.
+- `figuras/`: iconos de Fluent Emoji, de Microsoft, con licencia MIT (`figuras/LICENSE.txt`).
 - `js/ortografia.js`: compara lo escrito letra por letra y da medio punto.
 - `data/piezas.js`: oraciones con cada palabra marcada, para el reto y el atlas.
 - `data/diccionario.js`: significado de cada palabra. Si agregas vocabulario, `npm test` avisa qué palabras faltan aquí o no tienen audio.

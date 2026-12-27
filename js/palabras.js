@@ -1,11 +1,11 @@
 // Tocar una palabra muestra qué significa y la pronuncia, sin decir qué tipo es.
 import { significado } from '../data/diccionario.js';
-import { apellidos, ciudades, empresas } from '../data/vocabulario.js';
+import { apellidos, ciudades, empresas, nombresPila } from '../data/vocabulario.js';
 import { a12, conHora, HORA } from './hora.js';
 import { despuesDe, encendido } from './sonido.js';
 import * as Voz from './voz.js';
 
-const NOMBRES = new Set([...apellidos, ...ciudades, ...empresas].flatMap((x) => x.split(' ')));
+const NOMBRES = new Set([...apellidos, ...nombresPila, ...ciudades, ...empresas].flatMap((x) => x.split(' ')));
 const ALTAVOZ = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
 const TRADUCE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h10M8 3v2M11.5 5C10.5 10 7 13 3 15M5 9c1.5 3 4 5 7 6M12 21l4.5-11L21 21M13.7 17h5.700"/></svg>';
 
@@ -67,7 +67,16 @@ function dila(b) {
   despuesDe(Voz.decirPalabra(t));
 }
 // El botón Traducir pone el significado debajo de cada palabra. Tocar sigue siendo responder.
-let traduce = false;
+// Lo que la persona elige con el botón vale en todas las pantallas, hasta que lo
+// vuelva a tocar. Mientras no elija, los niveles bajos empiezan con traducción.
+const CLAVE_TR = 'gramatica-traduccion';
+let traduce = false, eleccion = null;
+try { eleccion = localStorage.getItem(CLAVE_TR); } catch { /* sin almacenamiento */ }
+document.body.classList.toggle('sin-tr', eleccion === '0');
+function elegir(si) {
+  eleccion = si ? '1' : '0'; try { localStorage.setItem(CLAVE_TR, eleccion); } catch { /* sin almacenamiento */ }
+  document.body.classList.toggle('sin-tr', !si); modo(si);
+}
 function modo(si) {
   traduce = si; document.body.classList.toggle('glosas', si);
   document.querySelectorAll('.tra').forEach((b) => b.setAttribute('aria-pressed', si));
@@ -120,8 +129,8 @@ export const traducir = `<button class="tra" aria-pressed="false" title="Ver el 
 // Activa los iconos de una pantalla. dice() devuelve lo que se debe leer ahora.
 // ver: empieza con los significados a la vista (niveles bajos).
 export function activar(zona, dice, ver = false) {
-  modo(ver); cerrar();
-  const t = zona.querySelector('.tra'); if (t) t.onclick = () => modo(!traduce);
+  modo(eleccion ? eleccion === '1' : ver); cerrar();
+  const t = zona.querySelector('.tra'); if (t) t.onclick = () => elegir(!traduce);
   const o = zona.querySelector('.oir'); if (!o) return () => {};
   const leer = async () => { o.classList.add('ocupa'); try { await Voz.hablar(dice()); } catch { preguntar(leer); } finally { o.classList.remove('ocupa'); } };
   o.onclick = () => (Voz.estado() === 'falta' && !Voz.yaBajada() ? preguntar(leer) : leer());

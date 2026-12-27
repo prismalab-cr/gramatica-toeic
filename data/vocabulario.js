@@ -3,10 +3,12 @@
 //  - Los objetos llevan "the" y son plurales solo si terminan en -s.
 //  - Un objeto debe tener sentido con SU verbo y con cualquier persona.
 import { areas } from './areas.js';
+import { ELLAS, ELLOS } from './cero.js';
 
 const l = (s) => s.split('|');
 
 export const apellidos = l('Rivera|Tanaka|Kim|Soto|Novak|Patel|Chen|Moreau|Silva|Haddad|Olsen|Rossi|Kowalski|Mensah|Nguyen|Garcia|Weber|Ivanov|Suzuki|Park|Dubois|Costa|Ahmed|Larsen|Bianchi|Okafor|Singh|Murphy|Castro|Lind');
+export const nombresPila = [...ELLAS, ...ELLOS];
 export const dias = l('Monday|Tuesday|Wednesday|Thursday|Friday|Saturday');
 export const meses = l('January|February|March|April|May|June|July|August|September|October|November|December');
 export const ciudades = l('Madrid|Toronto|Osaka|Lisbon|Chicago|Seoul|Berlin|Lima|Dublin|Nairobi|Bogota|Vienna|Denver|Milan|Panama City|Boston');

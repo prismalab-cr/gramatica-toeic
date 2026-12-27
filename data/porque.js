@@ -1,3 +1,5 @@
+import { cero } from './cero.js';
+
 // La explicación de cada lección, en frases cortas:
 // idea (qué pasa), cuidado (el error típico) y un porqué para cada patrón, en orden.
 export const porque = {
@@ -36,7 +38,7 @@ export const porque = {
   confusas: ['Se parecen, pero hacen trabajos distintos.', 'Affect es la acción. Effect es la cosa.', ['Después de will va la acción.', 'An ... on pide una cosa.', 'Advice, con c, es la cosa.', 'Personnel es la gente que trabaja ahí.']],
   indirecto: ['Al contar lo que alguien dijo, el verbo da un paso atrás.', 'Told necesita una persona. Said no: she told us, she said.', ['Will se vuelve would.', 'Asked him + to + verbo.', 'Us es la persona: told.']],
   correos: ['Los correos de trabajo repiten las mismas frases.', 'En look forward to, to es preposición: sigue -ing.', ['Please find attached: va adjunto.', 'To + -ing: hearing.', 'Do not hesitate to: hazlo con confianza.']],
-  vocabulario: ['Busca la palabra de la oración que te da el tema.', 'Invoice es lo que debes pagar. Receipt prueba que ya pagaste.', ['Todavía hay que pagar: invoice.', 'Ya se pagó: receipt.', 'Es la última fecha: deadline.', 'La reparación no cuesta: warranty.']],
+  vocabulario: ['Busca la palabra de la oración que te da el tema.', 'Invoice es lo que debes pagar. Receipt prueba que ya pagaste.', ['Todavía hay que pagar: invoice.', 'Son los pasos para cocinar algo: recipe.', 'La receta del médico: prescription.', 'La reparación no cuesta: warranty.']],
   'lectura-2': ['Un correo dice su propósito al principio.', 'No busques la misma palabra: busca la misma idea.', ['Why y who se responden casi siempre al principio.']],
   'futuro-perfecto': ['By the time y by next May marcan un límite: algo queda terminado antes.', 'Mira si el límite ya pasó o todavía no llega.', ['She arrived ya pasó: had + participio.', 'Next May no ha llegado: will have + participio.']],
   participios: ['Una sola forma del verbo describe a la persona o la cosa.', 'Pregunta: ¿lo hace o lo recibe?', ['El informe fue escrito: written.', 'El hombre escribe: writing.']],
@@ -46,3 +48,4 @@ export const porque = {
   'conectores-c1': ['Son conectores formales, y cada uno pide algo distinto después.', 'Los que terminan en of, with o to van con una cosa, no con una oración.', ['No importa el tamaño.', 'En nombre del equipo.', 'Según las reglas.', 'It was late tiene verbo: given that.']],
   'lectura-3': ['El dato está repartido: un texto da una parte y el otro la completa.', 'Si la respuesta sale de un solo texto, revisa otra vez.', ['Encuentra el dato que los dos textos comparten y salta al otro.']],
 };
+for (const c of cero) porque[c.id] = c.porque;

@@ -1,6 +1,8 @@
 import { crear, deNivel, huella, niveles, tema, temas } from '../data/temas.js';
 import { marcada } from '../data/piezas.js';
 import { estaTal, significado } from '../data/diccionario.js';
+import { AYUDA, abreHoja, cierraHoja, deLeccion, deTipos, ponAyuda, tapada } from './explica.js';
+import { palabrasDe } from '../data/figuras.js';
 import { porque } from '../data/porque.js';
 import { compara, estropea } from './ortografia.js';
 import * as P from './progreso.js';
@@ -9,6 +11,7 @@ import * as Son from './sonido.js';
 import * as Nube from './nube.js';
 import { cuenta, privacidad, puerta } from './cuenta.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, traer } from './voz.js';
+import { hazPractica } from './practica.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
 const app = document.getElementById('app');
@@ -61,7 +64,9 @@ function variantes(x, l = x.plantillas.map((_, i) => i)) {
   const r = mezclar(l); while (r.length < 5) r.push(...mezclar(l).slice(0, 5 - r.length)); return r;
 }
 // Lo que falló se practica otra vez, dos preguntas nuevas de cada variante.
-const dobles = (mal) => { const l = [...new Map(mal.map((m) => [JSON.stringify(m), m])).values()]; return mezclar([...l, ...l]); };
+const dobles = (mal) => { const l = [...new Map(mal.map((m) => [JSON.stringify(m), m])).values()]; return mezclar([...l, ...mezclar(l)].slice(0, Math.max(l.length, 12))); };
+// En el nivel desde cero cada oración trae su traducción debajo.
+const tr = (q) => (q.es ? `<p class="tr">${q.es}</p>` : '');
 const facil = (nivel) => /^A/.test(nivel); // con los significados a la vista
 
 // Frase marcada (atlas y reto de piezas) que tampoco ha salido antes.
@@ -89,7 +94,7 @@ const pausa = (ms) => new Promise((f) => setTimeout(f, ms));
 
 // Cambia de pantalla. Lo que quedó esperando en la anterior se cancela.
 function pantalla(html) {
-  tarea++; tecla = null; callar(); cerrar(); app.innerHTML = html;
+  tarea++; tecla = null; callar(); cerrar(); cierraHoja(); app.innerHTML = html;
   traer([...app.querySelectorAll('.ops:not(.piezas) button')].map((b) => b.textContent));
   // Los ejercicios ocupan justo la pantalla: nada se mueve al responder.
   document.body.classList.toggle('fija', html.startsWith('<section class="quiz')); scrollTo(0, 0); app.focus({ preventScroll: true });
@@ -124,7 +129,7 @@ const patron = ([m, w, t]) => `<div class="patron">${fichas([m, w, t])}<p>${m.in
 const cabeza = (i, n, volver, res = [], extra = '') => `<div class="cab"><div class="avance" role="img" aria-label="${i + 1} de ${n}">${Array.from({ length: n }, (_, k) => `<i class="${k < i ? (res[k] === 0.5 ? 'med' : res[k] || res[k] === undefined ? 'si' : 'no') : k === i ? 'ya' : ''}"></i>`).join('')}</div>${extra}<a class="salir" href="${volver}" aria-label="Salir"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>`;
 const avanceNivel = (n) => { const l = deNivel(n), h = l.flatMap((x) => P.pasosHechos(prog, x.id)); return h.filter(Boolean).length / h.length; };
 const siguiente = () => {
-  const i = Math.max(0, temas.findIndex((x) => x.nivel === (prog.sugerido || 'A1'))), orden = [...temas.slice(i), ...temas.slice(0, i)];
+  const i = Math.max(0, temas.findIndex((x) => x.nivel === (prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0')))), orden = [...temas.slice(i), ...temas.slice(0, i)];
   return orden.find((x) => P.pasosHechos(prog, x.id).includes(false)) ;
 };
 const volverA = (x) => `#nivel-${x.nivel.toLowerCase()}`;
@@ -147,7 +152,7 @@ function inicio() {
     <div class="lienzo"></div>
     <div class="texto">
       <h1>Gramática del TOEIC por patrones</h1>
-      <p>De A1 a C1. Cada frase es nueva.</p>
+      <p>Desde cero hasta C1. Cada frase es nueva.</p>
       <div class="fila">
         <a class="b" href="${sig ? `#leccion-${sig.id}` : '#simulacro'}">${empezo ? 'Seguir' : 'Empezar'}</a>
         ${pend ? `<a class="b claro" href="#repaso">Repasar ${pend}</a>` : prog.sesiones.nivel ? '' : '<a class="b claro" href="#nivel">¿Cuál es mi nivel?</a>'}
@@ -156,11 +161,16 @@ function inicio() {
   </section>
   <section id="niveles">
     <h2>Elige tu nivel</h2>
-    <div class="cartas cinco">
-      ${niveles.map((n) => `<a class="carta n${n.id}" href="#nivel-${n.id.toLowerCase()}"><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>TOEIC ${n.puntos}+</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
+    <div class="cartas cinco niv">
+      ${niveles.map((n) => `<a class="carta n${n.id}" href="#nivel-${n.id.toLowerCase()}"><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>${n.puntos ? `TOEIC ${n.puntos}+` : 'Empieza aquí'}</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
       <a class="carta sim" href="#simulacro"><b class="letra">30</b><div><h3>Simulacro</h3><span>Parte 5 con reloj</span></div></a>
     </div>
   </section>
+  <section class="extras"><div class="cartas tres">
+    <a class="carta ex-v" href="#verbos"><h3>Verbos</h3><span class="muestra" lang="en"><i>go</i><i>went</i><i>gone</i></span><span>${practica.verbos().join(' de ')} completos</span></a>
+    <a class="carta ex-p" href="#palabras-${nivelDe().toLowerCase()}"><h3>Palabras con figuras</h3><span class="muestra">${figurasDe(nivelDe(), 3)}</span><span>${practica.palabras().join(' de ')} palabras</span></a>
+    <a class="carta ex-s" href="#slang"><h3>Slang</h3><span class="muestra" lang="en"><i>gonna</i><i>call it a day</i></span><span>Informal y de trabajo</span></a>
+  </div></section>
   <section class="suave atlas" id="atlas"></section>`);
   escena((t, lugar) => t.portada(lugar));
   atlas(app.querySelector('#atlas'), frase(prog.sugerido || 'A2'), '');
@@ -173,16 +183,18 @@ function atlas(s, f, filtro) {
     <div class="fila">${TS.map((t) => `<button class="filtro" data-t="${t}" aria-pressed="${filtro === t}">${icono(t)}<span><b lang="en">${TIPO[t]}</b>${PISTA[t]}</span></button>`).join('')}</div>
     <button class="b" id="otra-frase">Otra frase</button>`;
   s.querySelectorAll('.filtro').forEach((b) => { b.onclick = () => { atlas(s, f, filtro === b.dataset.t ? '' : b.dataset.t); s.querySelector(`[data-t=${b.dataset.t}]`).focus({ preventScroll: true }); }; });
-  s.querySelector('#otra-frase').onclick = () => { atlas(s, frase(niveles[Math.floor(Math.random() * 5)].id), filtro); s.querySelector('#otra-frase').focus({ preventScroll: true }); };
+  s.querySelector('#otra-frase').onclick = () => { atlas(s, frase(niveles[Math.floor(Math.random() * niveles.length)].id), filtro); s.querySelector('#otra-frase').focus({ preventScroll: true }); };
   activar(s, () => dicha(f));
 }
 
 function nivel(n) {
   const ex = prog.sesiones[`examen-${n.id.toLowerCase()}`]?.at(-1);
-  pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>TOEIC ${n.puntos}+</p></div></section>
+  pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>${n.puntos ? `TOEIC ${n.puntos}+` : 'Para quien empieza sin saber nada'}</p></div></section>
   <section><div class="cartas">
     <a class="carta piezas-c" href="#piezas-${n.id.toLowerCase()}"><span class="cuatro">${TS.map((t) => icono(t)).join('')}</span><h3>Piezas de la oración</h3>${puntosDe(P.etapasHechas(prog, n.id), 'etapas')}</a>
+    <a class="carta ex-p" href="#palabras-${n.id.toLowerCase()}"><span class="muestra">${figurasDe(n.id, 3)}</span><h3>Palabras con figuras</h3>${puntosDe(practica.temasDe(n.id), 'etapas')}</a>
     ${deNivel(n.id).map((x) => `<a class="carta n${n.id}" href="#leccion-${x.id}"><span class="gran" lang="en" aria-hidden="true">${x.clave}</span><h3>${x.nombre}</h3>${puntos(x.id)}</a>`).join('')}
+    <a class="carta ex-s" href="#slang-${n.id.toLowerCase()}"><span class="gran" lang="en" aria-hidden="true">slang</span><h3>Slang ${n.id}</h3>${puntosDe(P.vocabHecho(prog, `S${n.id}-0`), 'etapas')}</a>
     <a class="carta sim" href="#examen-${n.id.toLowerCase()}"><h3>Examen ${n.id}</h3><span>${ex ? `${ex[1]} de ${ex[2]}` : '10 preguntas'}</span></a>
   </div></section>`);
 }
@@ -206,20 +218,41 @@ function plan() {
       ${semana(sem.length + 1, casa('simulacro', 'sim', 'Simulacros', '<span>30 preguntas con reloj</span>') + casa('repaso', 'sim', 'Repaso', '<span>Lo que más te cuesta</span>'), !sig)}</ol></section>`);
 }
 
+// Reporte: cómo va la semana, qué avanzó y dónde falla.
+function reporte() {
+  const pc = ([a, b]) => Math.round((a / b) * 100), esta = P.tramo(prog, 7), antes = P.tramo(prog, 7, 7), hoy = P.fecha(), dias = Array.from({ length: 14 }, (_, i) => P.masDias(hoy, i - 13)).map((d) => [d, prog.dias[d] || [0, 0]]);
+  const alto = Math.max(10, ...dias.map(([, d]) => d[1])), largo = (d) => new Date(`${d}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }), dif = antes[1] && esta[1] ? pc(esta) - pc(antes) : 0;
+  const flojas = Object.entries(prog.temas).filter(([id, [ok, n]]) => tema[id] && n > 2 && ok / n < 0.9).sort(([, a], [, b]) => a[0] / a[1] - b[0] / b[1]).slice(0, 5), conf = P.confusiones(prog)[0]?.[0];
+  if (!Object.keys(prog.dias).length && !flojas.length) return '<p class="vacio">Practica un poco y aquí verás cómo avanzas y qué te cuesta.</p>';
+  const dice = !esta[1] ? 'Esta semana todavía no practicas.' : `Esta semana acertaste ${pc(esta)} de cada 100${dif ? `, ${Math.abs(dif)} ${dif > 0 ? 'más' : 'menos'} que la anterior` : ''}.`;
+  const dato = (n, t) => `<div class="dato"><b data-n="${n}">${n}</b><span>${t}</span></div>`, [vb, vt] = practica.verbos(), [pb, pt] = practica.palabras(), racha = P.racha(prog);
+  return `<h2>Tu semana</h2><p class="dice">${dice}</p>
+    <div class="datos">${dato(racha, racha === 1 ? 'día seguido' : 'días seguidos')}${dato(esta[1], 'respuestas en 7 días')}${dato(vb, `de ${vt} verbos`)}${dato(pb, `de ${pt} palabras`)}</div>
+    <figure class="barras"><figcaption>Respuestas por día, últimas 2 semanas</figcaption><div class="ejes">${dias.map(([d, [ok, n]], i) => `<button class="dia" data-t="${largo(d)}: ${n ? `${n} ${n === 1 ? 'respuesta' : 'respuestas'}, ${pc([ok, n])}% bien` : 'sin práctica'}" aria-label="${largo(d)}: ${n} respuestas, ${ok} bien"><i style="height:${(n / alto) * 100}%;animation-delay:${i * 0.04}s"></i><span>${+d.slice(8)}</span></button>`).join('')}</div><p class="lee" role="status">${dias.some(([, d]) => d[1]) ? 'Toca un día para ver el detalle.' : ''}</p></figure>
+    <h2>Avance por nivel</h2><div class="niveles-r">${niveles.map((n) => `<a href="#nivel-${n.id.toLowerCase()}"><b class="chip n${n.id}">${n.id}</b><span class="pista"><i class="n${n.id}" style="width:${avanceNivel(n.id) * 100}%"></i></span><span>${Math.round(avanceNivel(n.id) * 100)}%</span></a>`).join('')}</div>
+    ${flojas.length || conf ? `<h2>Dónde fallas más</h2><div class="plan suelto">${flojas.map(([id, [ok, n]]) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}<small>${n - ok} ${n - ok === 1 ? 'fallo' : 'fallos'} en ${n} respuestas</small></span><b>Practicar</b></a>`).join('')}</div>${conf ? confundes([[conf[0], conf[1]]]) : ''}` : '<p class="vacio">No tienes temas flojos por ahora.</p>'}`;
+}
+function moverReporte() {
+  const lee = app.querySelector('.lee'), dd = [...app.querySelectorAll('.dia')], ve = (b) => { dd.forEach((x) => x.classList.toggle('ve', x === b)); lee.textContent = b.dataset.t; };
+  dd.forEach((b) => { b.onclick = b.onfocus = b.onmouseenter = () => ve(b); });
+  if (quieto.matches) return;
+  app.querySelectorAll('[data-n]').forEach((b) => { const n = +b.dataset.n, t0 = performance.now(), sube = (t) => { const x = Math.min(1, (t - t0) / 800); b.textContent = Math.round(n * (1 - (1 - x) ** 3)); if (x < 1 && b.isConnected) requestAnimationFrame(sube); }; if (n) requestAnimationFrame(sube); });
+}
+
 function progreso(aviso = '') {
   const pend = P.pendientes(prog).length, sig = siguiente(), pct = Math.round(total() * 100), listas = temas.filter((x) => P.dominada(prog, x.id)).length;
-  const flojas = Object.entries(prog.temas).filter(([, [ok, n]]) => n && ok / n < P.META).sort(([, a], [, b]) => a[0] / a[1] - b[0] / b[1]).slice(0, 3);
   const par = (id, a, b, segundo) => `<div class="par" id="${id}"><button aria-pressed="${!segundo}">${a}</button><button aria-pressed="${segundo}">${b}</button></div>`;
   pantalla(`<section class="ancho avances"><h1>Progreso</h1>
     <div class="resumen"><div class="aro" style="--pct:${pct}" role="img" aria-label="${pct} por ciento del curso"><b>${pct}<small>%</small></b></div>
       <div><p class="gordo">${listas} de ${temas.length} lecciones dominadas</p>
       <a class="b" href="#${pend ? 'repaso' : sig ? `leccion-${sig.id}` : 'simulacro'}">${pend ? `Repasar ${pend}` : pct ? 'Seguir' : 'Empezar'}</a></div></div>
-    ${flojas.length ? `<h2>Para reforzar</h2><div class="casas">${flojas.map(([id]) => `<a class="casa n${tema[id].nivel}" href="#leccion-${id}"><b>${tema[id].nombre}</b>${puntos(id)}</a>`).join('')}</div>` : ''}
+    ${reporte()}
     <h2>Ajustes</h2>
     <div class="ajuste"><span>Voz</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
     <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div>
     ${Nube.disponible ? `<div class="ajuste"><span>Tu cuenta</span><a class="b claro" href="#cuenta">Ver</a></div></section>` : `<div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
     <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`}`);
+  moverReporte();
   const dice = (t) => { app.querySelector('#aviso').textContent = t; };
   const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
   elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); decirPalabra('thank you'); });
@@ -238,7 +271,7 @@ function progreso(aviso = '') {
 }
 
 // Niveles de cada lección, del más fácil al examen final.
-const NIVELES = (x) => [['Entiende', 'El porqué, una idea a la vez'], ['Identifica', x.tipado ? 'De una palabra a toda la oración' : x.lectura ? 'Toca dónde está el dato' : 'Toca la pista'], ['Elige', 'Cuatro opciones'], x.lectura ? ['Contra reloj', 'Un solo intento'] : ['Corrige', 'Toca el error y arréglalo'], ['Escribe', 'Combina lo aprendido y escribe la palabra'], ['Examen final', '10 preguntas, sin ayuda']];
+const NIVELES = (x) => [['Entiende', 'El porqué, una idea a la vez'], ['Identifica', x.tipado ? 'De una palabra a toda la oración' : x.lectura ? 'Toca dónde está el dato' : 'Toca la pista'], ['Elige', 'Cuatro opciones'], x.lectura ? ['Contra reloj', 'Un solo intento'] : ['Corrige', 'Toca el error y arréglalo'], ['Escribe', 'Completa las letras y luego escribe la palabra entera'], ['Examen final', '10 preguntas, sin ayuda'], ['Reto', 'Escribe la oración entera de memoria']];
 const abrir = [
   (x) => mira(x),
   (x) => (x.tipado ? leccionR(x, 1, mezclar(TS).map((t, i) => [i < 2 ? 0 : 1, t]).concat([[2, mezclar(TS)[0]], [3, 'v']]), ([k, t], ...a) => piezas(k, x.nivel, ...a, t)) : buscaPista(x)),
@@ -246,8 +279,9 @@ const abrir = [
   (x) => (x.lectura ? practicar(x.id, Array(5).fill(x.id), { unico: true, reloj: true, alFinal: (ok, res) => finDe(x, 3, res.length, () => abrir[3](x))(ok, [], res, []) }) : leccionR(x, 3, variantes(x), (v, ...a) => corrige(nueva(x.id, v), ...a))),
   (x) => escribeTodo(x),
   (x) => examen(x),
+  (x) => deMemoria(x),
 ];
-const seguir = (x, k) => (k < 6 ? [`Nivel ${k + 1}: ${NIVELES(x)[k][0]}`, () => abrir[k](x)] : null);
+const seguir = (x, k) => (k < 7 ? [`Nivel ${k + 1}: ${NIVELES(x)[k][0]}`, () => abrir[k](x)] : null);
 
 function listaNiveles(l, h, bloqueado) {
   const ahora = h.indexOf(false);
@@ -255,7 +289,7 @@ function listaNiveles(l, h, bloqueado) {
 }
 
 function leccion(x) {
-  const h = P.pasosHechos(prog, x.id);
+  const h = [...P.pasosHechos(prog, x.id), P.retoHecho(prog, x.id)];
   pantalla(`<section class="ancho unidad">
     <div><a class="chip n${x.nivel}" href="${volverA(x)}">${x.nivel}</a><h1>${x.nombre}</h1></div>
     <div class="grande">${patron(x.patrones[0])}</div>
@@ -272,10 +306,11 @@ const centra = (hoja) => { const m = hoja.querySelector('mark, .es'); if (m) hoj
 // Zona fija de abajo. El porqué sale siempre, también al acertar: pudo ser suerte.
 // El mensaje a la izquierda y el botón siempre en el mismo sitio.
 let seguidas = 0;
-function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue }) {
+function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue, largo }) {
   const r = app.querySelector('.resp');
   if (sigue) { seguidas = ok ? seguidas + 1 : medio ? seguidas : 0; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas</span>`; }
-  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${detalle}</p>` : ''}${porque ? `<p>${porque}</p>` : ''}</div>${sigue ? `<button class="b" id="sig">${boton}</button>` : ''}`;
+  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${detalle}</p>` : ''}${porque ? `<p>${porque}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
+  if (sigue && largo) r.querySelector('#largo').onclick = () => abreHoja(largo(), () => r.querySelector('#sig')?.focus({ preventScroll: true }));
   if (sigue) { const s = r.querySelector('#sig'); s.onclick = sigue; s.focus({ preventScroll: true }); }
 }
 // Nivel 1: la idea, un porqué por patrón y dos oraciones de ejemplo.
@@ -283,11 +318,11 @@ function mira(x, i = 0, q = null) {
   const [idea, cuidado, motivos] = porque[x.id], np = x.patrones.length, total = np + 3, ult = i === total - 1, ej = i > np;
   if (ej && !q) q = nueva(x.id);
   const pt = x.patrones[i - 1];
-  pantalla(`<section class="quiz">${cabeza(i, total, `#leccion-${x.id}`)}
+  pantalla(`<section class="quiz">${cabeza(i, total, `#leccion-${x.id}`, [], ej ? traducir : '')}
     ${ej && q.texto ? texto(q, true, true) : '<div class="lienzo"></div>'}
     ${i === 0 ? `<div class="idea"><h1>${idea}</h1><p><b>Cuidado:</b> ${cuidado}</p></div>`
       : !ej ? `<div class="idea">${fichas(pt)}<h1>${motivos[i - 1]}</h1></div>`
-        : `<p class="frase centro ${q.texto ? '' : 'verpista'}" lang="en">${q.texto ? palabras(q.frase) : oir + conHueco(q.frase, true)}</p><div class="pie" aria-live="polite"></div>`}
+        : `<p class="frase centro ${q.texto ? '' : 'verpista'}" lang="en">${q.texto ? palabras(q.frase) : oir + conHueco(q.frase, true)}</p>${tr(q)}<div class="pie" aria-live="polite"></div>`}
     <div class="fila centro botones">${i ? '<button class="b claro" id="ant">Anterior</button>' : ''}<button class="b" id="sig">${ult ? 'Nivel 2: Identifica' : 'Siguiente'}</button></div>
   </section>`);
   if (ult) { P.paso(prog, x.id, 0, 1); guardar(); }
@@ -301,7 +336,7 @@ function mira(x, i = 0, q = null) {
     return;
   }
   reserva(q);
-  const leer = activar(app, () => llena(q)), h = app.querySelector('.hueco'), p = app.querySelector('.pie');
+  const leer = activar(app, () => llena(q), facil(x.nivel)), h = app.querySelector('.hueco'), p = app.querySelector('.pie');
   if (q.texto) {
     (async () => {
       await pausa(1200); if (!vivo()) return;
@@ -345,7 +380,7 @@ function ronda(r, pinta) {
       for (const [b, d] of m.conf || []) { P.confundir(prog, b, d); conf.push([b, d]); }
       if (m.q) { detalle.push({ q: m.q, ok: valor === 1, dicho: m.dicho, clase: m.clase }); P.responder(prog, m.q.tema, valor > 0); } else P.contar(prog, valor > 0);
       guardar();
-      responde({ ok: valor === 1, medio: valor === 0.5, titulo: m.titulo || 'Correcto', detalle: m.detalle, porque: m.porque, sigue: sig });
+      responde({ ok: valor === 1, medio: valor === 0.5, titulo: m.titulo || 'Correcto', detalle: m.detalle, porque: m.porque, sigue: sig, largo: m.largo || (m.q && (() => deLeccion(m.q, m.dicho?.[0]))) });
     });
   };
   sig();
@@ -369,7 +404,7 @@ function corrige(q, i, total, res, volver, fin, serio) {
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res, serio ? '' : traducir)}
     <div class="lienzo"></div>
     <h1 class="pide">Lo amarillo está bien. Toca el error.</h1>
-    <p class="frase centro verpista" lang="en">${serio ? '' : oir}${trozos.map(pieza).join('')}</p>
+    <p class="frase centro verpista" lang="en">${serio ? '' : oir}${trozos.map(pieza).join('')}</p>${tr(q)}
     <div class="ops tres ${ops.some(([w]) => w.length > (innerWidth > 480 ? 11 : 7)) ? 'una' : ''} espera" lang="en">${ops.map(([w]) => `<button disabled${es(w)}>${w}</button>`).join('')}</div>
     <div class="resp" aria-live="polite"></div></section>`);
   let listo = false;
@@ -414,23 +449,24 @@ function pistaEscrita(q) {
   return `<span lang="en">${w.map((y) => `${y[0]}…`).join(' ')}</span> ${s}`;
 }
 // Escribe: se completa la oración con la palabra escrita.
-function escribe(q, i, total, res, volver, fin, serio) {
-  pantalla(`<section class="quiz">${cabeza(i, total, volver, res)}
-    <p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>
-    <p class="da">${pistaEscrita(q)}</p>
+function escribe(q, i, total, res, volver, fin, serio, media) {
+  pantalla(`<section class="quiz">${cabeza(i, total, volver, res, serio ? '' : traducir)}
+    <p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>${tr(q)}
+    <p class="da">${media ? `<span class="tapada" lang="en">${tapada(q.buena)}</span>` : pistaEscrita(q)}${serio ? '' : ` ${AYUDA}`}</p>
     ${FORMA}
     <div class="resp" aria-live="polite"></div>
     <div class="lienzo"></div></section>`);
   reserva(q);
-  let listo = false; if (!serio) activar(app, () => (listo ? llena(q) : sinResolver(q)));
-  escena(ESC(q));
+  let listo = false, vista = false; if (!serio) activar(app, () => (listo ? llena(q) : sinResolver(q)), q.tema.startsWith('a0-'));
+  escena(ESC(q)); ponAyuda(app, { buena: q.buena, regla: porque[q.tema][0], alVer: () => { vista = true; } });
   const f = app.querySelector('form'), e = f.querySelector('input'); e.focus({ preventScroll: true });
   f.onsubmit = (ev) => {
     ev.preventDefault(); if (listo || !e.value.trim()) return;
     const malas = q.opciones.slice(1).map((o) => o[0].toLowerCase()), otra = (w) => malas.includes(w) || w.split(' ').every(existe);
     const c = compara(e.value, q.buena, otra), dicho = e.value.trim().replace(/[<>&]/g, '');
-    listo = true; e.disabled = f.querySelector('button').disabled = true; app.querySelector('.frase').classList.add('verpista'); pon(q, !serio);
-    fin(c.valor, { ...calificar(c, q.buena, c.valor === 0 && c.cerca), porque: q.porque, q, dicho: [dicho], clase: 'escribe' });
+    listo = true; e.disabled = f.querySelector('button').disabled = true; app.querySelector('.frase').classList.add('verpista'); pon(q, !serio); app.querySelector('#ayuda')?.remove();
+    const nota = calificar(c, q.buena, c.valor === 0 && c.cerca); if (vista && c.valor === 1) { c.valor = 0.5; nota.titulo = 'Bien, con ayuda'; }
+    fin(c.valor, { ...nota, porque: q.porque, q, dicho: [dicho], clase: 'escribe' });
     carga.then(() => mueve(q, q.opciones[0], true, c.valor > 0));
   };
 }
@@ -463,12 +499,22 @@ const previas = (x) => { const l = deNivel(x.nivel).filter((y) => !y.lectura); r
 const mezcla = (x) => { const l = previas(x); return l.length ? elige(l, 1)[0].id : x.id; };
 // Preguntas cuya respuesta se puede escribir: hasta tres palabras.
 const sePuede = (q) => { const b = q.buena.split(':')[0]; return /^[a-z'’ -]+$/i.test(b) && b.split(' ').length < 4; };
-const escribible = (id, v) => nueva(id, v, sePuede);
-// Todas las variantes que se pueden escribir, una palabra mal escrita y una lección anterior.
+const suBuena = (c) => c.buena.split(/:(?=[nvjr]$)/)[0];
+const escribible = (id, v, cual) => nueva(id, v, (c) => sePuede(c) && (!cual || suBuena(c) === cual));
+// Cinco palabras o más del tema, distintas mientras se pueda: [variante, palabra].
+function porEscribir(x, v) {
+  const ya = new Set();
+  return variantes(x, v).slice(0, Math.max(5, v.length)).map((i) => {
+    let w; for (let k = 0; k < 40; k++) { const c = x.plantillas[i](); if (!sePuede(c)) continue; w = suBuena(c); if (!ya.has(w)) break; }
+    ya.add(w); return [i, w];
+  });
+}
+// Primero se completan las letras de varias palabras; después esas mismas se escriben
+// enteras en otras oraciones. Cierra con una palabra mal escrita y una lección anterior.
 function escribeTodo(x) {
   const v = x.lectura ? [] : x.plantillas.map((_, i) => i).filter((i) => Array.from({ length: 6 }, () => x.plantillas[i]()).some(sePuede));
-  const plan = x.lectura ? ['mezcla', 'mezcla', 'letras', 'mezcla', 'mezcla'] : [...variantes(x, v).slice(0, Math.max(3, v.length)), 'letras', 'mezcla'];
-  leccionR(x, 4, plan, (que, ...a) => (que === 'letras' ? malEscrita(x, ...a) : que === 'mezcla' ? escribe(escribible(mezcla(x)), ...a) : escribe(escribible(x.id, que), ...a)));
+  const plan = x.lectura ? ['mezcla', 'mezcla', 'letras', 'mezcla', 'mezcla'] : ((l) => [...l.map((y) => ['media', ...y]), ...mezclar(l).map((y) => ['entera', ...y]), 'letras', 'mezcla'])(porEscribir(x, v));
+  leccionR(x, 4, plan, (que, ...a) => (que === 'letras' ? malEscrita(x, ...a) : que === 'mezcla' ? escribe(escribible(mezcla(x)), ...a) : escribe(escribible(x.id, que[1], que[2]), ...a, false, que[0] === 'media')));
 }
 
 // Una pregunta de opciones a un solo intento, para el examen final.
@@ -476,7 +522,7 @@ function opcion(q, i, total, res, volver, fin) {
   const ops = mezclar(q.opciones);
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res)}
     ${q.texto ? texto(q) : '<div class="lienzo"></div>'}
-    <p class="frase" lang="en">${q.texto ? q.frase : conHueco(q.frase)}</p>
+    <p class="frase" lang="en">${q.texto ? q.frase : conHueco(q.frase)}</p>${tr(q)}
     <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button>${w}</button>`).join('')}</div>
     <div class="resp" aria-live="polite"></div></section>`);
   reserva(q); if (!q.texto) escena(ESC(q));
@@ -507,6 +553,40 @@ function examen(x) {
     },
   }, ([f, id], ...a) => f(f === escribe ? escribible(id) : nueva(id), ...a, true));
 }
+// Nivel 7: se ve y se oye la oración, se esconde y se escribe entera.
+function deMemoria(x, plan, arreglo) {
+  const uno = () => { const id = x.lectura ? mezcla(x) : x.id, l = Array.from({ length: 6 }, () => nueva(id)); return l.sort((a, b) => llena(a).length - llena(b).length)[0]; };
+  plan ||= Array(5).fill(0);
+  const n = plan.length;
+  ronda({ volver: `#leccion-${x.id}`, plan, fin(ok, conf, res, mal) {
+    const todo = ok === n, prox = temas[temas.indexOf(x) + 1]; P.paso(prog, x.id, 5, todo ? 5 : arreglo ? 0 : P.quinto(ok, n)); guardar();
+    cierre({ x, ok, n, conf, res, titulo: todo ? 'Reto superado' : '', falta: 9, otra: () => deMemoria(x), arreglar: mal.length && (() => deMemoria(x, dobles(mal).concat(mal).slice(0, mal.length * 2), true)), sig: todo && prox && ['Próxima lección', () => { location.hash = `leccion-${prox.id}`; }] });
+  } }, (_, i, total, res, volver, fin) => {
+    const q = uno(), t = llena(q), pistas = t.split(' ').map((w) => `${w.match(/[\w$]/)?.[0] || w[0]}…`).join(' ');
+    pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
+      <h1 class="pide">Memoriza la oración</h1>
+      <p class="frase centro" lang="en">${oir}${palabras(t)}</p>${tr(q)}
+      <div class="fila centro botones"><button class="b" id="tapa">Ya la tengo</button></div>
+      ${FORMA.replace('class="escribe"', 'class="escribe espera"').replace('maxlength="40"', 'maxlength="200"')}
+      <div class="resp" aria-live="polite"></div><div class="lienzo"></div></section>`);
+    const f = app.querySelector('.frase'), fo = app.querySelector('form'), e = fo.querySelector('input'), b = app.querySelector('#tapa'); let listo = false, tapada = false;
+    f.style.height = `${f.scrollHeight}px`; const leer = activar(app, () => t, facil(x.nivel)); escena(ESC(q));
+    const visto = f.innerHTML; const tapar = (si) => {
+      tapada = si; f.innerHTML = si ? `<span class="iniciales">${pistas}</span>` : visto; f.animate?.([{ opacity: 0, transform: 'scaleY(.6)' }, { opacity: 1, transform: 'none' }], { duration: quieto.matches ? 0 : 260 });
+      app.querySelector('.pide').textContent = si ? 'Ahora escríbela completa' : 'Memoriza la oración'; b.textContent = si ? 'Verla otra vez' : 'Ya la tengo'; b.classList.toggle('claro', si);
+      fo.classList.toggle('espera', !si); if (si) { callar(); e.focus({ preventScroll: true }); } else { f.querySelector('.oir').onclick = leer; }
+    };
+    b.onclick = () => tapar(!tapada);
+    fo.onsubmit = (ev) => {
+      ev.preventDefault(); if (listo || !tapada || !e.value.trim()) return;
+      const s = (w) => w.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^\p{L}\d\s'$%:.-]|[.](?=\s|$)/gu, '').replace(/\s+/g, ' ').trim(), c = compara(s(e.value), s(t));
+      const ok = c.valor === 1 ? 1 : c.cerca ? 0.5 : 0; listo = true; e.disabled = fo.querySelector('button').disabled = b.disabled = true;
+      const mias = s(e.value).split(' '); f.innerHTML = t.split(' ').map((w) => (mias.includes(s(w)) ? w : `<mark>${w}</mark>`)).join(' '); f.classList.add('verpista');
+      if (Son.encendido()) leer(); fin(ok, { titulo: ok === 1 ? '' : ok ? 'Medio punto' : 'Compárala con la original', porque: q.porque, q, dicho: [e.value.trim().replace(/[<>&]/g, '')], clase: 'escribe' });
+      carga.then(() => mueve(q, q.opciones[0], ok > 0, ok === 1));
+    };
+  });
+}
 // De lo fallado a la parte exacta que conviene repasar, de más a menos urgente.
 function recomendar(x, ok, conf, res) {
   const mal = res.filter((r) => !r.ok), mios = mal.filter((r) => r.q.tema === x.id), l = [], N = NIVELES(x);
@@ -533,28 +613,33 @@ function reto(n) {
   </section>`);
   app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => etapa(n, i); });
 }
-function etapa(n, k, plan = [...mezclar(TS), mezclar(TS)[0]], arreglo = false) {
+function etapa(n, k, plan = k === 4 ? [...mezclar(TS).map((t) => [t, 'media', t]), ...mezclar(TS).map((t) => [t, 'entera', t])] : [...mezclar(TS), mezclar(TS)[0]], arreglo = false, dichas = {}) {
   const volver = `#piezas-${n.id.toLowerCase()}`;
   ronda({
     volver, plan,
     fin(ok, conf, res, fallado) {
       const todo = ok === plan.length; P.etapa(prog, n.id, k, todo ? 5 : arreglo ? 0 : P.quinto(ok, plan.length)); guardar();
-      cierre({ ok, n: plan.length, conf, salida: [n.id, volver], titulo: todo ? `Etapa ${k + 1} lista` : '', falta: k < 4 ? k + 2 : 9, otra: () => etapa(n, k), arreglar: fallado.length && (() => etapa(n, k, dobles(fallado), true)), sig: todo && (k < 4 ? [ETAPAS[k + 1][0], () => etapa(n, k + 1)] : [`Lecciones ${n.id}`, () => { location.hash = `nivel-${n.id.toLowerCase()}`; }]) });
+      cierre({ ok, n: plan.length, conf, salida: [n.id, volver], titulo: todo ? `Etapa ${k + 1} lista` : '', falta: k < 4 ? k + 2 : 9, otra: () => etapa(n, k), arreglar: fallado.length && (() => etapa(n, k, dobles(fallado), true, dichas)), sig: todo && (k < 4 ? [ETAPAS[k + 1][0], () => etapa(n, k + 1)] : [`Lecciones ${n.id}`, () => { location.hash = `nivel-${n.id.toLowerCase()}`; }]) });
     },
-  }, (t, ...a) => (k === 4 ? escribePieza(n.id, ...a, t) : piezas(k, n.id, ...a, t)));
+  }, (t, ...a) => (k === 4 ? escribePieza(n.id, ...a, t[0], t[1] === 'media', dichas) : piezas(k, n.id, ...a, t)));
 }
 
-// Etapa 5: falta una pieza y se escribe, con su tipo, su primera letra y su significado.
-function escribePieza(nivel, i, total, res, volver, fin, t) {
-  const f = frase(nivel, t), j = mezclar(f.map((w, y) => y).filter((y) => y && f[y][1] === t))[0] ?? f.findIndex((w) => w[1] === t), buena = f[j][0].toLowerCase();
+// Etapa 5: falta una pieza. Primero se completan sus letras y luego la misma palabra
+// se escribe entera, en otra oración si aparece. dichas: la palabra y la oración de cada tipo.
+function escribePieza(nivel, i, total, res, volver, fin, t, media, dichas) {
+  let f = null; const d = dichas[t], esta = (w) => w[1] === t && w[0].toLowerCase() === d.w;
+  if (!media && d) { for (let k = 0; k < 600 && !f; k++) { const g = marcada(nivel); if (g.some((w, y) => y && esta(w))) f = g; } f ||= d.f; }
+  const repite = !!f; f ||= frase(nivel, t);
+  const j = repite ? f.findIndex((w, y) => y && esta(w)) : mezclar(f.map((w, y) => y).filter((y) => y && f[y][1] === t))[0] ?? f.findIndex((w) => w[1] === t), buena = f[j][0].toLowerCase(); dichas[t] = { w: buena, f };
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
     <h1 class="pide">Escribe el ${tipo(t)} que falta</h1>
     <p class="frase centro" lang="en">${oir}${f.map(([w, , c], y) => junto((y === j ? '<span class="hueco" role="img" aria-label="espacio en blanco">&nbsp;</span>' : palabras(w)) + c + (y === f.length - 1 ? '.' : ''))).join(' ')}</p>
-    <p class="da"><span lang="en">${buena[0]}…</span> ${significado(buena)?.es.split(';')[0] || ''}</p>
+    <p class="da">${media ? `<span class="tapada" lang="en">${tapada(buena)}</span>` : `<span lang="en">${buena[0]}…</span>`} ${significado(buena)?.es.split(';')[0] || ''} ${AYUDA}</p>
     ${FORMA}
     <div class="resp" aria-live="polite"></div>
     <div class="lienzo"></div></section>`);
-  let listo = false; activar(app, () => (listo ? dicha(f) : dicha(f.map((w, y) => (y === j ? ['blank', '', w[2]] : w)))), facil(nivel));
+  let listo = false, vista = false; ponAyuda(app, { buena, regla: `Falta un ${tipo(t)}: dice ${PISTA[t]}.`, alVer: () => { vista = true; } });
+  activar(app, () => (listo ? dicha(f) : dicha(f.map((w, y) => (y === j ? ['blank', '', w[2]] : w)))), facil(nivel));
   escena((tb, lugar) => tb.identificar(lugar, null));
   const fo = app.querySelector('form'), e = fo.querySelector('input'); e.focus({ preventScroll: true });
   fo.onsubmit = (ev) => {
@@ -562,10 +647,13 @@ function escribePieza(nivel, i, total, res, volver, fin, t) {
     const c = compara(e.value, buena, existe); listo = true; e.disabled = fo.querySelector('button').disabled = true;
     const h = app.querySelector('.hueco'); h.className = `hueco lleno p-${t}`; h.textContent = f[j][0];
     if (c.valor === 1) P.acertar(prog, t); tablero?.encajar(t, c.valor ? t : TS.find((y) => y !== t)); if (!tablero) Son.sonar(c.valor ? 'bien' : 'mal');
-    fin(c.valor, { ...calificar(c, buena, c.valor === 0 && c.cerca), porque: `<b lang="en">${f[j][0]}</b> dice ${PISTA[t]}.` });
+    const nota = calificar(c, buena, c.valor === 0 && c.cerca); if (vista && c.valor === 1) { c.valor = 0.5; nota.titulo = 'Bien, con ayuda'; } app.querySelector('#ayuda')?.remove();
+    fin(c.valor, { ...nota, porque: `<b lang="en">${f[j][0]}</b> dice ${PISTA[t]}.`, largo: () => deTipos([t], pintada(f)) });
   };
 }
 
+// La oración con cada pieza de su color, para la explicación completa.
+const pintada = (f) => `${f.map(([w, t, c]) => (t ? `<b class="p p-${t}">${w}</b>` : w) + c).join(' ')}.`;
 function piezas(k, nivel, i, total, res, volver, fin, t) {
   const f = frase(nivel, t), marca = f.map((w, j) => (w[1] ? j : -1)).filter((j) => j >= 0), foco = f.findIndex((w) => w[1] === t);
   const otroT = mezclar(TS.filter((y) => y !== t && f.some((w) => w[1] === y)))[0], usa = k === 3 ? TS : k === 2 ? TS.filter((y) => y === t || y === otroT) : [];
@@ -586,7 +674,7 @@ function piezas(k, nivel, i, total, res, volver, fin, t) {
       bot.forEach((b) => { b.disabled = true; if (b.dataset.t === t) b.classList.add('bien'); else if (b.dataset.t === y) b.classList.add('falla'); });
       app.querySelector('.foco').className = `w p p-${t}`;
       if (y === t) P.acertar(prog, t);
-      fin(y === t, { titulo: y === t ? '' : `Es ${nombre(t)}`, detalle: `<b lang="en">${f[foco][0]}</b> dice ${PISTA[t]}: es ${nombre(t)}.${y === t ? '' : ` Un ${nombre(y)} diría ${PISTA[y]}.`}`, conf: y === t ? [] : [[t, y]] });
+      fin(y === t, { titulo: y === t ? '' : `Es ${nombre(t)}`, detalle: `<b lang="en">${f[foco][0]}</b> dice ${PISTA[t]}: es ${nombre(t)}.${y === t ? '' : ` Un ${nombre(y)} diría ${PISTA[y]}.`}`, conf: y === t ? [] : [[t, y]], largo: () => deTipos([...new Set([t, y])], pintada(f)) });
       tablero?.encajar(t, y);
     };
     bot.forEach((b) => { b.onclick = () => elegir(b.dataset.t); });
@@ -599,7 +687,7 @@ function piezas(k, nivel, i, total, res, volver, fin, t) {
       const y = tipoDe(b), ok = y === t;
       pal.forEach((z) => { z.disabled = true; if (tipoDe(z) === t) z.classList.add('p', `p-${t}`); });
       if (!ok) b.classList.add('nope'); else P.acertar(prog, t);
-      fin(ok, { titulo: ok ? '' : `<span lang="en">${b.textContent}</span> es ${nombre(y)}`, detalle: `<b lang="en">${b.textContent}</b> dice ${PISTA[y]}.${ok ? ` Por eso es ${nombre(t)}.` : ` Un ${nombre(t)} dice ${PISTA[t]}.`}`, conf: ok ? [] : [[y, t]] });
+      fin(ok, { titulo: ok ? '' : `<span lang="en">${b.textContent}</span> es ${nombre(y)}`, detalle: `<b lang="en">${b.textContent}</b> dice ${PISTA[y]}.${ok ? ` Por eso es ${nombre(t)}.` : ` Un ${nombre(t)} dice ${PISTA[t]}.`}`, conf: ok ? [] : [[y, t]], largo: () => deTipos([...new Set([t, y])], pintada(f)) });
       tablero?.encajar(t, y);
     }; });
     escena((tb, lugar) => tb.identificar(lugar, null));
@@ -632,7 +720,7 @@ function piezas(k, nivel, i, total, res, volver, fin, t) {
     });
     bot.forEach((b) => { b.disabled = true; b.removeAttribute('aria-pressed'); });
     const perfecto = !falla.size;
-    fin(perfecto ? 1 : bien / meta >= P.META ? 0.5 : 0, { titulo: `${bien} de ${meta}`, detalle: `${perfecto ? '' : 'Las subrayadas ya tienen su color correcto. '}${usa.map((z) => `<span class="nb">${nombre(z)}: ${PISTA[z]}</span>`).join(', ')}.`, conf });
+    fin(perfecto ? 1 : bien / meta >= P.META ? 0.5 : 0, { titulo: `${bien} de ${meta}`, detalle: `${perfecto ? '' : 'Las subrayadas ya tienen su color correcto. '}${usa.map((z) => `<span class="nb">${nombre(z)}: ${PISTA[z]}</span>`).join(', ')}.`, conf, largo: () => deTipos(usa, pintada(f)) });
       tablero?.revisar(usa.filter((z) => !falla.has(z)), [...falla]);
   };
   tecla = (j) => usar(usa[j]);
@@ -648,7 +736,7 @@ function buscaPista(x) {
     const trozos = base.split(/(\[.+?\]|___)/).filter(Boolean).flatMap((s) => (s === '___' ? [['=', q.buena]] : s[0] === '[' ? [['si', s.slice(1, -1)]] : q.texto ? s.split(/(?<=[.!?:]["]?\s|\n)/).map((y) => ['no', y]) : s.split(/(\s+)/).filter(Boolean).map((y) => ['no', y])));
     const pieza = ([k, s]) => (k === '=' ? `<span class="p p-x">${s}</span>` : /^[\s—.,?!"]*$/.test(s) && k === 'no' ? s : `${s.match(/^\s*/)[0]}<button class="toca" data-k="${k}"${es(s)}>${s.trim()}</button>${s.trim() ? s.match(/\s*$/)[0] : ''}`);
     pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
-      ${q.texto ? `<div class="pide"><h1 lang="en">${palabras(q.frase)}</h1><p>Toca la parte del texto que da la respuesta.</p></div><div class="hoja" lang="en">${oir}${trozos.map(pieza).join('')}</div>` : `<div class="lienzo"></div><div class="pide"><h1>¿Qué palabra te hace usar <b class="c-x" lang="en">${q.buena}</b>?</h1>${i ? '' : '<p>La respuesta ya está puesta en morado. Toca la palabra que obliga a usarla: esa es la pista.</p>'}</div><p class="frase centro" lang="en">${oir}${trozos.map(pieza).join('')}</p>`}
+      ${q.texto ? `<div class="pide"><h1 lang="en">${palabras(q.frase)}</h1><p>Toca la parte del texto que da la respuesta.</p></div><div class="hoja" lang="en">${oir}${trozos.map(pieza).join('')}</div>` : `<div class="lienzo"></div><div class="pide"><h1>¿Qué palabra te hace usar <b class="c-x" lang="en">${q.buena}</b>?</h1>${i ? '' : '<p>La respuesta ya está puesta en morado. Toca la palabra que obliga a usarla: esa es la pista.</p>'}</div><p class="frase centro" lang="en">${oir}${trozos.map(pieza).join('')}</p>${tr(q)}`}
       <div class="resp" aria-live="polite"></div></section>`);
     activar(app, () => llena(q), facil(x.nivel) && !q.texto);
     const bot = [...app.querySelectorAll('.toca')];
@@ -660,7 +748,7 @@ function buscaPista(x) {
         if (!ok) b.classList.add('nope');
         if (q.texto) Son.sonar(ok ? 'bien' : 'mal');
         if (q.texto) centra(app.querySelector('.hoja'));
-        fin(ok, { titulo: ok ? '' : q.texto ? 'Estaba en lo amarillo' : `<span lang="en">${b.textContent.replace(/[.,?!]/g, '')}</span> no lo decide`, detalle: ok ? q.porque : !q.texto ? `La pista es <b lang="en">${claves(q.frase)}</b>. ${q.porque}` : `Por eso la respuesta es <b lang="en">${q.buena}</b>. ${q.porque}` });
+        fin(ok, { largo: () => deLeccion(q), titulo: ok ? '' : q.texto ? 'Estaba en lo amarillo' : `<span lang="en">${b.textContent.replace(/[.,?!]/g, '')}</span> no lo decide`, detalle: ok ? q.porque : !q.texto ? `La pista es <b lang="en">${claves(q.frase)}</b>. ${q.porque}` : `Por eso la respuesta es <b lang="en">${q.buena}</b>. ${q.porque}` });
         if (!q.texto) tablero?.mostrarPista(ok);
       };
     });
@@ -678,12 +766,12 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
     const q = nueva(...[ids[i]].flat()), ops = mezclar(q.opciones); let intentos = 0, listo = false;
     pantalla(`<section class="quiz">${cabeza(i, ids.length, volver, res.map((r) => r.ok), (reloj ? `<span class="reloj" role="timer">${tiempo()}</span>` : '') + (unico ? '' : traducir))}
       ${q.texto ? texto(q, !unico) : '<div class="lienzo"></div>'}
-      <p class="frase" lang="en">${q.texto ? (unico ? q.frase : palabras(q.frase)) : (unico ? '' : oir) + conHueco(q.frase, !unico)}</p>
+      <p class="frase" lang="en">${q.texto ? (unico ? q.frase : palabras(q.frase)) : (unico ? '' : oir) + conHueco(q.frase, !unico)}</p>${tr(q)}
       <div class="ops ${ops.some(([w]) => w.length > 16) ? 'una' : ''}" lang="en">${ops.map(([w]) => `<button${unico ? '' : es(w)}>${w}</button>`).join('')}</div>
       <div class="resp" aria-live="polite"></div>
     </section>`);
     // Antes de responder, el espacio se lee "blank"; después, la oración completa.
-    if (!unico) activar(app, () => (listo ? llena(q) : sinResolver(q)));
+    if (!unico) activar(app, () => (listo ? llena(q) : sinResolver(q)), q.tema.startsWith('a0-'));
     const n = tarea, frase = app.querySelector(q.texto ? '.hoja' : '.frase'), bot = [...app.querySelectorAll('.ops button')];
     reserva(q);
     const etiqueta = (b, t) => t && b.insertAdjacentHTML('beforeend', icono(t, `role="img" aria-label="${TIPO[t]}"`));
@@ -714,7 +802,7 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
       bot.forEach((b, j) => { if (!b.disabled) { b.disabled = true; etiqueta(b, ops[j][1]); if (ops[j][0] === q.buena) b.classList.add('bien'); } });
       pon(q, !unico);
       if (!unico) adelantar(llena(q));
-      responde({ ok, titulo: ok ? 'Correcto' : `Es <span lang="en">${q.buena}</span>`, porque: q.porque, sigue: paso });
+      responde({ ok, titulo: ok ? 'Correcto' : `Es <span lang="en">${q.buena}</span>`, porque: q.porque, sigue: paso, largo: () => deLeccion(q, ops[k][0]) });
     };
     bot.forEach((b, k) => { b.onclick = () => elegir(k); });
     tecla = elegir;
@@ -783,6 +871,15 @@ function especial(modo) {
   return practicar(modo, mezclar([...ids, ...ids]).slice(0, 10), { unico: true });
 }
 
+// Verbos y palabras con figuras viven en practica.js y usan estas mismas pantallas.
+let estrenado = '';
+const practica = hazPractica({
+  app, pantalla, cabeza, ronda, responde, cierre, listaNiveles, activar, palabras, oir, traducir, es, FORMA, calificar, existe, dobles, puntosDe, guardar,
+  ALTAVOZ: oir.match(/<svg.*<\/svg>/s)[0], prog: () => prog, teclas: (f) => { tecla = f; }, estrena: (v = '') => { const a = estrenado; estrenado = v; return a; },
+});
+const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0');
+const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/${x.icono}.svg" alt="" width="48" height="48">`).join('');
+
 const LIBRES = /^(cuenta|entrar|privacidad)$/;
 function ruta() {
   const h = location.hash.slice(1), x = h.startsWith('leccion-') && tema[h.slice(8)], n = niveles.find((v) => h === `nivel-${v.id.toLowerCase()}`), pz = niveles.find((v) => h === `piezas-${v.id.toLowerCase()}`);
@@ -795,6 +892,7 @@ function ruta() {
   else if (x) leccion(x);
   else if (n) nivel(n);
   else if (pz) reto(pz);
+  else if (practica.ruta(h)) { /* ya se dibujó */ }
   else if (h === 'plan') plan();
   else if (h === 'progreso') progreso();
   else if ((h === 'cuenta' || h === 'entrar') && Nube.disponible) cuenta(app, pantalla, h === 'entrar' ? 'entrar' : 'crear');

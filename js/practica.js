@@ -1,0 +1,210 @@
+// Práctica de verbos y vocabulario con figuras. Usa las rondas y pantallas de app.js,
+// que llegan en `k`, para que todo se responda y se guarde igual que en las lecciones.
+import { figura, figuras } from '../data/figuras.js';
+import { slang, USOS } from '../data/slang.js';
+import { niveles } from '../data/temas.js';
+import { TIEMPOS, tiemposDe, verbo, verbos } from '../data/verbos.js';
+import { compara } from './ortografia.js';
+import { AYUDA, deVerbo, ponAyuda, tapada } from './explica.js';
+import * as P from './progreso.js';
+import * as Son from './sonido.js';
+import { decirPalabra } from './voz.js';
+
+const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+const CHECK = '<svg class="listo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.500 19 7" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const foto = (x, clase = '') => `<img class="figura ${clase}" src="figuras/${x.icono}.svg" alt="" width="96" height="96">`;
+
+// Chispas de colores que salen de un elemento.
+export function chispas(el, n = 16) {
+  if (!el || quieto.matches) return;
+  const c = el.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2, caja = document.createElement('div'); caja.className = 'chispas';
+  document.body.append(caja);
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('i'), a = (i / n) * 6.283 + Math.random() * 0.4, r = 60 + Math.random() * 90; caja.append(s);
+    s.style.cssText = `left:${x}px;top:${y}px;background:var(--${['n', 'v', 'j', 'r', 'sol'][i % 5]});border-radius:${i % 2 ? '50%' : '3px'}`;
+    s.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(1) rotate(${r * 3}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${Math.cos(a) * r * 1.15}px,${Math.sin(a) * r + 70}px) scale(.6) rotate(${r * 5}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+  }
+  setTimeout(() => caja.remove(), 1300);
+}
+const salta = (el, ok) => { if (el && !quieto.matches) el.animate(ok ? [{ transform: 'scale(1)' }, { transform: 'scale(1.18) rotate(-4deg)', offset: 0.35 }, { transform: 'scale(.96) rotate(2deg)', offset: 0.7 }, { transform: 'scale(1)' }] : [0, -9, 8, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: ok ? 520 : 380, easing: 'ease-out' }); };
+
+export function hazPractica(k) {
+  const { app, pantalla, cabeza, ronda, responde, cierre, listaNiveles, activar, palabras, oir, traducir, es, FORMA, calificar, existe, dobles } = k;
+  const HUECO = '<span class="hueco" role="img" aria-label="espacio en blanco">&nbsp;</span>';
+  const llena = (frase, w) => frase.replace('___', w);
+  const pon = (w) => { const h = app.querySelector('.hueco'); if (!h) return; h.className = 'hueco lleno p-x'; h.removeAttribute('role'); h.removeAttribute('aria-label'); h.textContent = w; };
+  // Lo que pasa al responder: sonido, movimiento de la tarjeta y la palabra dicha.
+  const reaccion = (valor, w) => { const c = app.querySelector('.tarjeta'); Son.sonar(valor ? 'bien' : 'mal'); salta(c, valor > 0); if (valor === 1) chispas(c); if (Son.encendido()) setTimeout(() => decirPalabra(w).catch(() => {}), 450); };
+
+  // Pregunta de opciones. d = { pide, arriba, frase, ops, buena, porque, dice, en: idioma de las opciones }
+  function elige(d, i, total, res, volver, fin) {
+    pantalla(`<section class="quiz">${cabeza(i, total, volver, res, d.frase ? traducir : '')}
+      <div class="tarjeta">${d.arriba}</div>
+      <h1 class="pide">${d.pide}</h1>
+      ${d.frase ? `<p class="frase centro" lang="en">${oir}${palabras(d.frase).replace('___', HUECO)}</p>` : ''}
+      <div class="ops ${d.ops.some((o) => o.length > 26) ? 'una' : ''}" ${d.en === false ? '' : 'lang="en"'}>${d.ops.map((o) => `<button${d.en === false ? ' data-mudo' : d.frase ? es(o) : ''}>${o}</button>`).join('')}</div>
+      <div class="resp" aria-live="polite"></div></section>`);
+    let listo = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : 'blank'), d.facil);
+    const bot = [...app.querySelectorAll('.ops button')];
+    const elegir = (j) => {
+      if (listo || !bot[j]) return; listo = true; const ok = d.ops[j] === d.buena;
+      bot.forEach((b, z) => { b.disabled = true; if (d.ops[z] === d.buena) b.classList.add('bien'); else if (z === j) b.classList.add('falla'); });
+      pon(d.buena); reaccion(ok ? 1 : 0, d.di || d.buena);
+      fin(ok, { titulo: ok ? '' : `Es <span lang="en">${d.buena}</span>`, detalle: d.porque, largo: d.largo });
+    };
+    bot.forEach((b, j) => { b.onclick = () => elegir(j); }); k.teclas(elegir);
+  }
+  // Pregunta para escribir. d.oye: se escucha la palabra en vez de verla.
+  function escribe(d, i, total, res, volver, fin) {
+    pantalla(`<section class="quiz">${cabeza(i, total, volver, res, d.frase ? traducir : '')}
+      <div class="tarjeta">${d.arriba}</div>
+      <h1 class="pide">${d.pide}</h1>
+      ${d.frase ? `<p class="frase centro" lang="en">${oir}${palabras(d.frase).replace('___', HUECO)}</p>` : ''}
+      <p class="da">${d.pista} ${AYUDA}</p>
+      ${FORMA}
+      <div class="resp" aria-live="polite"></div></section>`);
+    let listo = false, vista = false; if (d.frase) activar(app, () => llena(d.frase, listo ? d.buena : 'blank'), d.facil);
+    ponAyuda(app, { buena: d.buena, es: d.es, regla: d.regla, alVer: () => { vista = true; } });
+    const f = app.querySelector('form'), e = f.querySelector('input'), oye = app.querySelector('#oye'); e.focus({ preventScroll: true });
+    if (oye) { const di = () => { salta(oye, true); decirPalabra(d.buena).catch(() => {}); e.focus({ preventScroll: true }); }; oye.onclick = di; setTimeout(() => { if (oye.isConnected) di(); }, 500); }
+    f.onsubmit = (ev) => {
+      ev.preventDefault(); if (listo || !e.value.trim()) return; listo = true; e.disabled = f.querySelector('button').disabled = true;
+      const c = compara(e.value, d.buena, (w) => (d.otras || []).includes(w) || existe(w)); app.querySelector('#ayuda')?.remove();
+      const nota = calificar(c, d.buena, c.valor === 0 && c.cerca); if (vista && c.valor === 1) { c.valor = 0.5; nota.titulo = 'Bien, con ayuda'; }
+      pon(d.buena); reaccion(c.valor, d.buena); fin(c.valor, { ...nota, porque: d.porque, largo: d.largo });
+    };
+  }
+
+  /* ---------- Verbos ---------- */
+  const carta = (v, dentro) => `<div class="verbo-c n${v.nivel}"><b lang="en">${dentro || v.b}</b><span>${v.es}</span></div>`;
+  const listosDe = (n) => verbos.filter((v) => v.nivel === n && P.verboListo(k.prog(), v.b)).length;
+  const proximo = (desde) => { const i = desde ? verbos.indexOf(desde) + 1 : Math.max(0, verbos.findIndex((v) => v.nivel === (k.prog().sugerido || 'A0'))); return [...verbos.slice(i), ...verbos.slice(0, i)].find((v) => v !== desde && !P.verboListo(k.prog(), v.b)); };
+  function lista(estrena) {
+    const hechos = verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, sig = proximo();
+    pantalla(`<section class="ancho"><h1>Verbos</h1><p>Completa cada verbo para llenarlo de color.</p>
+      <div class="cuenta-v"><b>${hechos}</b><span>de ${verbos.length} verbos</span><div class="medidor"><i style="width:${(hechos / verbos.length) * 100}%"></i></div></div>
+      ${sig ? `<div class="fila"><a class="b" href="#verbo-${sig.b}"><span>Practicar <span lang="en">${sig.b}</span></span></a></div>` : ''}
+      ${niveles.map((n) => `<h2 class="nivel-v"><span class="chip n${n.id}">${n.id}</span>${n.nombre}<small>${listosDe(n.id)} de ${verbos.filter((v) => v.nivel === n.id).length}</small></h2>
+        <div class="verbos">${verbos.filter((v) => v.nivel === n.id).map((v) => { const x = k.prog().verbos[v.b] || 0; return `<a class="verbo c${v.nivel}${x >= 5 ? ' lleno' : ''}" style="--va:${Math.min(100, x * 20)}%" href="#verbo-${v.b}" aria-label="${v.b}: ${v.es}${x >= 5 ? ', completo' : ''}"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${x >= 5 ? CHECK : ''}</a>`; }).join('')}</div>`).join('')}</section>`);
+    if (estrena) { const t = app.querySelector(`[href="#verbo-${estrena}"]`); if (t) { t.scrollIntoView({ block: 'center' }); setTimeout(() => { salta(t, true); chispas(t); }, 350); } }
+  }
+  const FORMAS = [['b', 'base'], ['s', 'he, she, it'], ['p', 'pasado'], ['pp', 'participio'], ['g', '-ing']];
+  function verboPant(v) {
+    const x = k.prog().verbos[v.b] || 0, t = TIEMPOS.p(v), dicho = llena(t[0], t[1]);
+    pantalla(`<section class="ancho unidad"><div><a class="chip n${v.nivel}" href="#verbos">Verbos</a><h1><span lang="en">${v.b}</span></h1><p>${v.es}</p></div>
+      <div class="formas">${FORMAS.map(([f, n], i) => `<button class="forma n${v.nivel}" style="animation-delay:${i * 0.07}s" data-w="${v[f]}"><b lang="en">${v[f]}</b><span>${n}</span></button>`).join('')}</div>
+      <p class="ejemplo" lang="en">${oir}${palabras(dicho)}</p>
+      <div class="fila"><button class="b" id="va">${x >= 5 ? 'Practicar otra vez' : x ? 'Seguir practicando' : 'Practicar este verbo'}</button><a class="b claro" href="#verbos">Ver la lista</a></div>
+      <p class="nota">Toca una forma para oírla. Primero marcas la correcta y luego la escribes.</p></section>`);
+    app.querySelectorAll('.forma').forEach((b) => { b.onclick = () => { salta(b, true); decirPalabra(b.dataset.w).catch(() => {}); }; });
+    activar(app.querySelector('.ejemplo'), () => dicho);
+    app.querySelector('#va').onclick = () => practicaVerbo(v);
+  }
+  const formasDe = (v, buena) => { const l = [...new Set([v.b, v.s, v.p, v.pp, v.g])].filter((w) => w !== buena); while (l.length < 3) l.push(`to ${v.b}`); return mezclar([buena, ...mezclar(l).slice(0, 3)]); };
+  
+  // De marcar a escribir: cada paso quita una ayuda.
+  const PASOS = {
+    es: (v) => ({ pide: '¿Qué significa?', arriba: carta({ ...v, es: '' }), ops: mezclar([v.es, ...mezclar(verbos.filter((x) => x.nivel === v.nivel && !x.es.split(', ').some((e) => v.es.includes(e)) && !v.es.split(', ').some((e) => x.es.includes(e)))).slice(0, 3).map((x) => x.es)]), buena: v.es, di: v.b, en: false, porque: `<b lang="en">${v.b}</b> es ${v.es}.`, largo: () => deVerbo(v) }),
+    pasado: (v) => ({ pide: '¿Cuál es el pasado?', arriba: carta(v), ops: formasDe(v, v.p), buena: v.p, porque: v.irregular ? `<b lang="en">${v.b}</b> cambia a <b lang="en">${v.p}</b>.` : `Es regular: <b lang="en">${v.p}</b>.`, largo: () => deVerbo(v, 'p', '', v.p) }),
+    elige: (v, t) => { const [frase, buena, porque] = TIEMPOS[t](v); return { pide: 'Elige la forma correcta', arriba: carta(v), frase, ops: formasDe(v, buena), buena, porque, facil: /^A/.test(v.nivel), largo: () => deVerbo(v, t, frase, buena) }; },
+    media: (v, t) => { const [frase, buena, porque] = TIEMPOS[t](v); return { pide: 'Completa las letras', arriba: carta(v, tapada(buena)), frase, pista: porque, regla: porque, buena, otras: [v.b, v.s, v.p, v.pp, v.g], porque, facil: /^A/.test(v.nivel), largo: () => deVerbo(v, t, frase, buena) }; },
+    escribe: (v, t) => { const [frase, buena, porque] = TIEMPOS[t](v); return { pide: 'Ahora escríbela entera', arriba: carta(v), frase, pista: `<span lang="en">${buena[0]}…</span> ${porque}`, regla: porque, buena, otras: [v.b, v.s, v.p, v.pp, v.g], porque, facil: /^A/.test(v.nivel), largo: () => deVerbo(v, t, frase, buena) }; },
+    oye: (v, t) => ({ pide: 'Escribe lo que oyes', arriba: `<button id="oye" class="n${v.nivel}" aria-label="Escuchar otra vez">${k.ALTAVOZ}</button>`, pista: `Es una forma de <b lang="en">${v.b}</b>.`, regla: `${FORMAS.find((f) => f[0] === t)[1]} de <b lang="en">${v.b}</b>`, largo: () => deVerbo(v, t, '', v[t]), buena: v[t], otras: [v.b, v.s, v.p, v.pp, v.g].filter((w) => w !== v[t]), porque: `<b lang="en">${v[t]}</b>: ${FORMAS.find((f) => f[0] === t)[1]} de <b lang="en">${v.b}</b>.` }),
+    solo: (v, t) => { const [frase, buena, porque] = TIEMPOS[t](v); return { pide: 'Ahora sin pista', arriba: carta(v), frase, pista: 'Decide el tiempo y escribe el verbo.', regla: porque, buena, otras: [v.b, v.s, v.p, v.pp, v.g], porque, largo: () => deVerbo(v, t, frase, buena) }; },
+  };
+  // Se marca, se completan letras, se escriben esas mismas formas enteras, se escribe de oído y al final sin pista.
+  const cuatro = (v) => ['s', 'p', 'pp', v.quieto ? 'b' : 'g'];
+  function practicaVerbo(v, plan = [['es'], ['pasado'], ['elige', 's'], ['elige', 'p'], ...cuatro(v).map((t) => ['media', t]), ...mezclar(cuatro(v)).map((t) => ['escribe', t]), ['oye', mezclar(cuatro(v))[0]], ['solo', mezclar(tiemposDe(v))[0]]], arreglo) {
+    const n = plan.length;
+    ronda({ volver: `#verbo-${v.b}`, plan, fin(ok, conf, res, mal) {
+      const todo = ok === n; P.verboA(k.prog(), v.b, todo ? 5 : arreglo ? 0 : P.quinto(ok, n)); k.guardar();
+      const s = proximo(v);
+      cierre({ ok, n, salida: ['Ver la lista', '#verbos'], titulo: todo ? `<span lang="en">${v.b}</span> completo` : '', falta: 9, otra: () => practicaVerbo(v), arreglar: mal.length && (() => practicaVerbo(v, dobles(mal), true)), sig: todo && s && [`Siguiente verbo: ${s.b}`, () => { location.hash = `verbo-${s.b}`; }] });
+      if (todo) { app.querySelector('.fin').insertAdjacentHTML('beforeend', `<div class="verbos una"><span class="verbo c${v.nivel}" id="nuevo"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${CHECK}</span></div>`); const t = app.querySelector('#nuevo'); setTimeout(() => { t.classList.add('lleno'); t.style.setProperty('--va', '100%'); salta(t, true); chispas(t, 24); }, 700); k.estrena(v.b); }
+    } }, ([p, t], ...a) => (/^(es|pasado|elige)$/.test(p) ? elige : escribe)(PASOS[p](v, t), ...a));
+  }
+
+  /* ---------- Vocabulario con figuras ---------- */
+  const ETAPAS = [['Asocia', 'Une cada figura con su palabra'], ['Reconoce', 'Figura, palabra y significado'], ['En la oración', 'Elige la palabra que cabe'], ['Escribe', 'Mira la figura y escríbela']];
+  const ETAPAS_S = [['Significa', 'Qué quiere decir'], ['En la oración', 'Elige la expresión que cabe'], ['Dilo formal', 'Cómo lo dirías en el trabajo'], ['Escribe', 'Complétala sin ayuda']];
+  const etapasDe = (f) => (f.slang ? ETAPAS_S : ETAPAS), dirDe = (f) => (f.slang ? `slang-${f.nivel.toLowerCase()}` : `figuras-${f.id.toLowerCase()}`);
+  function vocabulario(n) {
+    pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>Palabras con figuras</h1><p>Las verás en las oraciones de este nivel.</p></div></section>
+      <section><div class="cartas tres">${figuras.filter((f) => f.nivel === n.id).map((f) => `<a class="carta mosaico" href="#figuras-${f.id.toLowerCase()}"><span class="ocho">${f.palabras.map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</a>`).join('')}</div>
+      <p><a href="#nivel-${n.id.toLowerCase()}">Volver a ${n.id}</a></p></section>`);
+  }
+  function slangs() {
+    pantalla(`<section class="ancho"><h1>Slang</h1><p>Expresiones que no se entienden palabra por palabra.</p>
+      <div class="usos">${Object.entries(USOS).map(([u, t]) => `<span class="uso u-${u}">${t}</span>`).join('')}</div>
+      <div class="cartas tres">${slang.map((f) => `<a class="carta n${f.nivel}" href="#${dirDe(f)}"><b class="letra">${f.nivel}</b><div><h3 lang="en">${f.palabras[0].w}, ${f.palabras[1].w}…</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</div></a>`).join('')}</div></section>`);
+  }
+  function tema(f) {
+    const h = P.vocabHecho(k.prog(), f.id);
+    pantalla(`<section class="ancho unidad"><div><a class="chip n${f.nivel}" href="#${f.slang ? 'slang' : `palabras-${f.nivel.toLowerCase()}`}">${f.nivel}</a><h1>${f.nombre}</h1></div>
+      <div class="album ${f.slang ? 'dichos' : ''}">${f.palabras.map((x, i) => `<button class="cromo" style="animation-delay:${i * 0.05}s" data-w="${x.w}">${f.slang ? '' : foto(x)}<b lang="en">${x.w}</b><span>${x.es}</span>${f.slang ? `<small class="uso u-${x.uso}">${USOS[x.uso]}</small>` : ''}</button>`).join('')}</div>
+      ${listaNiveles(etapasDe(f), h, (i) => i > 0 && !h[i] && !h[i - 1])}<p>Cada nivel se abre cuando completas el anterior sin errores.</p></section>`);
+    app.querySelectorAll('.cromo').forEach((b) => { b.onclick = () => { salta(b.querySelector('img') || b, true); decirPalabra(b.dataset.w).catch(() => {}); }; });
+    app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => etapa(f, i); });
+  }
+  function etapa(f, e, plan, arreglo) {
+    const todas = mezclar(f.palabras.map((x) => x.w));
+    plan ||= e === 3 ? [...todas.map((w) => ['media', w]), ...mezclar(todas).map((w) => ['entera', w])] : e || f.slang ? todas : [todas.slice(0, 4), todas.slice(4)];
+    const n = plan.length;
+    ronda({ volver: `#${dirDe(f)}`, plan, fin(ok, conf, res, mal) {
+      const todo = ok === n; P.vocabA(k.prog(), f.id, e, todo ? 5 : arreglo ? 0 : P.quinto(ok, n)); k.guardar();
+      cierre({ ok, n, salida: [f.nombre, `#${dirDe(f)}`], titulo: todo ? (e === 3 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', falta: e < 3 ? e + 2 : 9, otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), true)), sig: todo && (e < 3 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang ? ['Más slang', () => { location.hash = 'slang'; }] : [`Más palabras ${f.nivel}`, () => { location.hash = `palabras-${f.nivel.toLowerCase()}`; }]) });
+    } }, (que, i, ...a) => (f.slang ? preguntaS(f, e, que, i, ...a) : e === 0 ? asocia(f, que, i, ...a) : pregunta(f, e, que, i, ...a)));
+  }
+  // Al escribir, primero se completan las letras de las 8 y luego se escriben enteras.
+  const partes = (que, w, x) => ({ pide: que === 'media' ? 'Completa las letras' : 'Ahora escríbela entera', pista: `<span class="tapada" lang="en">${que === 'media' ? tapada(w) : w.split(' ').map((y) => `${y[0]}…`).join(' ')}</span> ${x.es}`, es: x.es });
+  const largoW = (f, x) => () => `<h2><b lang="en">${x.w}</b></h2><p>${x.es}</p><p class="completa" lang="en">${x.frase.replace('___', `<b class="p p-x">${x.w}</b>`)}</p>${x.formal ? `<h3>Cómo decirlo formal</h3><p><b lang="en">${x.formal}</b></p><p class="completa" lang="en">${x.frase.replace('___', `<b class="p p-x">${x.formal}</b>`)}</p><h3>Cuándo usarlo</h3><p>${{ t: 'Es informal pero común en el trabajo. Es del tipo de expresión que puede salir en el TOEIC, sobre todo al escuchar.', i: 'Se dice al hablar con gente de confianza. En un correo de trabajo escribe la forma formal.', c: 'Es de la calle o de amigos. No la uses en el trabajo ni esperes verla en el examen.' }[x.uso]}</p><h3>Cuidado</h3><p>No la traduzcas palabra por palabra: el significado es de la expresión completa.</p>` : ''}<h3>${x.formal ? 'Las otras de este nivel' : 'Las otras de este tema'}</h3><ul>${f.palabras.filter((y) => y !== x).map((y) => `<li><b lang="en">${y.w}</b>${y.es}</li>`).join('')}</ul>`;
+  function pregunta(f, e, que, i, ...a) {
+    const w = e === 3 ? que[1] : que, x = f.palabras.find((y) => y.w === w), otras = mezclar(f.palabras.filter((y) => y !== x)).slice(0, 3), porque = `<b lang="en">${w}</b> es ${x.es}.`, grande = foto(x, 'grande'), largo = largoW(f, x);
+    if (e === 1) elige(i % 2 ? { pide: '¿Qué significa?', arriba: `<b class="suelta" lang="en">${w}</b>`, ops: mezclar([x, ...otras]).map((y) => y.es), buena: x.es, di: w, en: false, porque, largo } : { pide: '¿Cómo se dice?', arriba: grande, ops: mezclar([x, ...otras]).map((y) => y.w), buena: w, porque, largo }, i, ...a);
+    else if (e === 2) elige({ pide: '¿Qué palabra cabe?', arriba: '<b class="suelta">?</b>', frase: x.frase, ops: mezclar([x, ...otras]).map((y) => y.w), buena: w, porque, largo, facil: /^A/.test(f.nivel) }, i, ...a);
+    else escribe({ ...partes(que[0], w, x), arriba: grande, frase: x.frase, largo, buena: w, otras: f.palabras.map((y) => y.w).filter((y) => y !== w), porque, facil: /^A/.test(f.nivel) }, i, ...a);
+  }
+  function preguntaS(f, e, que, i, ...a) {
+    const w = e === 3 ? que[1] : que, x = f.palabras.find((y) => y.w === w), otras = mezclar(f.palabras.filter((y) => y !== x)).slice(0, 3), arriba = `<b class="suelta" lang="en">${w}</b>`, largo = largoW(f, x), facil = /^A/.test(f.nivel);
+    const porque = `<b lang="en">${w}</b>: ${x.es}. Formal: <b lang="en">${x.formal}</b>. <span class="uso u-${x.uso}">${USOS[x.uso]}</span>`, en = (g) => (x.frase.startsWith('___') || x.frase.includes('"___') ? g[0].toUpperCase() + g.slice(1) : g);
+    if (e === 0) elige({ pide: '¿Qué quiere decir?', arriba, ops: mezclar([x, ...otras]).map((y) => y.es), buena: x.es, di: w, en: false, porque, largo }, i, ...a);
+    else if (e === 1) elige({ pide: '¿Qué expresión cabe?', arriba: `<b class="suelta es">${x.es}</b>`, frase: x.frase, ops: mezclar([x, ...otras]).map((y) => en(y.w)), buena: en(w), porque, largo, facil }, i, ...a);
+    else if (e === 2) elige({ pide: 'Dilo de manera formal', arriba, frase: x.frase, ops: mezclar([x, ...otras]).map((y) => en(y.formal)), buena: en(x.formal), porque, largo, facil }, i, ...a);
+    else escribe({ ...partes(que[0], w, x), arriba: `<b class="suelta" lang="en">${x.formal}</b>`, frase: x.frase, buena: en(w), porque, largo, facil }, i, ...a);
+  }
+  // Une figuras y palabras tocando una de cada columna.
+  function asocia(f, ws, i, total, res, volver, fin) {
+    const l = ws.map((w) => f.palabras.find((y) => y.w === w)), izq = mezclar(l), der = mezclar(l);
+    pantalla(`<section class="quiz">${cabeza(i, total, volver, res)}
+      <h1 class="pide">Toca una figura y su palabra</h1>
+      <div class="asocia">${izq.map((x, j) => `<button class="fig" data-w="${x.w}" style="grid-column:1;grid-row:${j + 1}" aria-label="Figura ${j + 1}: ${x.es}">${foto(x)}</button>`).join('')}${der.map((x, j) => `<button class="pal" data-w="${x.w}" lang="en" style="grid-column:2;grid-row:${j + 1}">${x.w}</button>`).join('')}<svg class="hilos" aria-hidden="true"></svg></div>
+      <div class="resp" aria-live="polite"></div></section>`);
+    let a = null, fallos = 0, van = 0; const caja = app.querySelector('.asocia'), hilos = app.querySelector('.hilos');
+    const une = (x, y) => {
+      const c = caja.getBoundingClientRect(), p = x.getBoundingClientRect(), q = y.getBoundingClientRect(), li = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const x1 = p.right - c.left, y1 = p.top + p.height / 2 - c.top, x2 = q.left - c.left, y2 = q.top + q.height / 2 - c.top;
+      li.setAttribute('d', `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`); li.style.stroke = `var(--${['n', 'v', 'r', 'x'][van % 4]})`; hilos.append(li);
+      const n = li.getTotalLength(); li.style.strokeDasharray = n; if (!quieto.matches) li.animate([{ strokeDashoffset: n }, { strokeDashoffset: 0 }], { duration: 380, easing: 'ease-out' });
+    };
+    caja.querySelectorAll('button').forEach((b) => { b.onclick = () => {
+      if (!a || a.className[0] === b.className[0]) { a?.classList.remove('elegida'); a = b; b.classList.add('elegida'); if (b.classList.contains('pal') && Son.encendido()) decirPalabra(b.dataset.w).catch(() => {}); else Son.sonar('clic'); return; }
+      const fig = b.classList.contains('fig') ? b : a, pal = fig === b ? a : b; a.classList.remove('elegida'); a = null;
+      if (fig.dataset.w !== pal.dataset.w) { fallos++; Son.sonar('mal'); salta(fig, false); salta(pal, false); return; }
+      une(fig, pal); [fig, pal].forEach((z) => { z.disabled = true; z.classList.add('unida', `u${van % 4}`); }); van++; Son.sonar('bien'); salta(fig, true); chispas(pal, 10); setTimeout(() => decirPalabra(pal.dataset.w).catch(() => {}), 250);
+      if (van === l.length) fin(fallos ? (fallos === 1 ? 0.5 : 0) : 1, { titulo: fallos ? (fallos === 1 ? 'Un fallo' : `${fallos} fallos`) : '', detalle: l.map((x) => `<span class="nb"><b lang="en">${x.w}</b> ${x.es.split(/[,;]/)[0]}</span>`).join(', ') + '.' });
+    }; });
+  }
+
+  // Devuelve true si la dirección es de esta parte.
+  function ruta(h) {
+    if (h === 'verbos') { lista(k.estrena()); return true; }
+    if (h.startsWith('verbo-') && verbo[h.slice(6)]) { verboPant(verbo[h.slice(6)]); return true; }
+    const n = niveles.find((v) => h === `palabras-${v.id.toLowerCase()}`); if (n) { vocabulario(n); return true; }
+    const f = h.startsWith('figuras-') && figura[h.slice(8).toUpperCase()]; if (f) { tema(f); return true; }
+    if (h === 'slang') { slangs(); return true; }
+    const s = slang.find((x) => h === dirDe(x)); if (s) { tema(s); return true; }
+    return false;
+  }
+  return { ruta, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
+}

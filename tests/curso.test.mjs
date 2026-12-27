@@ -9,6 +9,10 @@ import { significado } from '../data/diccionario.js';
 import * as V from '../data/vocabulario.js';
 import { areas, otraArea } from '../data/areas.js';
 import { existsSync, readFileSync } from 'node:fs';
+import { figuras } from '../data/figuras.js';
+import { slang } from '../data/slang.js';
+import { largo } from '../data/porque-largo.js';
+import { TIEMPOS, tiemposDe, verbos } from '../data/verbos.js';
 import * as P from '../js/progreso.js';
 
 test('hay lecciones en cada nivel y los nombres no se repiten', () => {
@@ -44,8 +48,9 @@ test('toda hora dice a.m. o p.m. y se puede ver en 24 horas', () => {
 test('en 1000 preguntas seguidas por lección no se repite ninguna frase', () => {
   for (const x of temas) {
     const usadas = new Set(), frases = new Set();
-    for (let i = 0; i < 1000; i++) { const q = crear(x.id, usadas); frases.add((q.texto || '') + q.frase); }
-    assert.equal(frases.size, 1000, x.id);
+    const n = x.nivel === 'A0' ? 60 : 1000; // desde cero hay pocas palabras a propósito
+    for (let i = 0; i < n; i++) { const q = crear(x.id, usadas); frases.add((q.texto || '') + q.frase); }
+    assert.equal(frases.size, n, x.id);
   }
 });
 
@@ -58,16 +63,18 @@ test('las oraciones marcadas crecen de A1 a C1 y traen los tipos que se piden', 
       assert.ok(f.every((w) => w[0] && !/undefined/.test(w[0])), f.join(' ')); assert.ok(new Set(t.map((w) => w[1])).size >= 2);
       assert.ok(!f.some((w, k) => k && w[0] === f[k - 1][0]), f.join(' '));
     }
-    assert.equal([...vistos].sort().join(''), 'jnrv'); assert.ok(largo > antes, n.id); antes = largo; assert.ok(frases.size > 800, `${n.id} ${frases.size}`);
+    assert.equal([...vistos].sort().join(''), 'jnrv'); assert.ok(largo > antes, n.id); antes = largo; assert.ok(frases.size > (n.id === 'A0' ? 500 : 800), `${n.id} ${frases.size}`);
   }
 });
 
 // Todas las palabras que puede tocar una persona, menos nombres propios.
-const nombres = new Set([...V.apellidos, ...V.ciudades, ...V.empresas].flatMap((x) => x.split(' ')));
+const nombres = new Set([...V.apellidos, ...V.ciudades, ...V.empresas, ...V.nombresPila].flatMap((x) => x.split(' ')));
 function tocables() {
   const s = new Set(), pon = (t) => { for (const w of t.replace(/\S+@\S+|[[\]_]|\b[ap]\.m\./g, ' ').match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’]*(?:-[A-Za-zÀ-ÿ'’]+)*/g) || []) s.add(w); };
   for (const x of temas) for (let i = 0; i < 1500; i++) { const q = crear(x.id, new Set()); pon(q.frase); pon(q.texto || ''); q.opciones.forEach((o) => pon(o[0])); }
   for (const n of niveles) for (let i = 0; i < 1500; i++) pon(marcada(n.id).map((w) => w[0]).join(' '));
+  for (const f of [...figuras, ...slang]) for (const x of f.palabras) { pon(x.w); pon(x.frase); pon(x.formal || ''); }
+  for (const v of verbos) { for (const k of ['b', 's', 'p', 'pp', 'g']) pon(v[k]); for (const t of tiemposDe(v)) for (let i = 0; i < 12; i++) pon(TIEMPOS[t](v)[0]); }
   return [...s].filter((w) => !nombres.has(w));
 }
 test('toda palabra tiene significado en español y audio con las dos voces', () => {
@@ -117,6 +124,29 @@ test('escribir: medio punto por letras, cero por otra palabra, y marca lo fallad
   assert.equal(v('recieve', 'receive'), 0.5); assert.equal(letras(compara('anouncment', 'announcement')), 'ne');
   assert.equal(v('translate', 'translates'), 0); assert.equal(v('in', 'on'), 0); assert.equal(v('banana', 'hello'), 0);
   for (const w of ['announcement', 'receipt', 'customer', 'efficiently']) { const m = estropea(w, () => false); assert.ok(m && m !== w); assert.equal(compara(w, w).valor, 1); }
+});
+
+test('verbos, figuras y slang: cada uno con su figura, su oración y sin repetir', () => {
+  assert.equal(new Set(verbos.map((v) => v.b)).size, verbos.length);
+  for (const v of verbos) for (const t of tiemposDe(v)) { const [frase, buena] = TIEMPOS[t](v); assert.equal(frase.split('___').length, 2, v.b); assert.ok(buena && v.es, v.b); }
+  for (const n of niveles) { assert.equal(figuras.filter((f) => f.nivel === n.id).length, 3); assert.equal(slang.filter((f) => f.nivel === n.id).length, 1); assert.ok(verbos.some((v) => v.nivel === n.id)); }
+  for (const f of [...figuras, ...slang]) {
+    assert.equal(new Set(f.palabras.map((x) => x.es)).size, 8, f.id);
+    for (const x of f.palabras) { assert.equal(x.frase.split('___').length, 2, x.w); if (f.slang) assert.ok(x.formal && /^[tic]$/.test(x.uso), x.w); else assert.ok(existsSync(new URL(`../figuras/${x.icono}.svg`, import.meta.url)), x.icono); }
+  }
+  const p = P.nuevo(); P.verboA(p, 'go', 4.5); assert.equal(P.verboListo(p, 'go'), false); P.verboA(p, 'go', 5); P.verboA(p, 'go', 2); P.vocabA(p, 'A0-0', 0, 5); P.vocabA(p, 'SB1-0', 3, 4.5);
+  assert.equal(P.verboListo(p, 'go'), true); assert.deepEqual(P.vocabHecho(p, 'A0-0'), [true, false, false, false]); assert.deepEqual(P.importar(P.exportar(p), []), p); assert.deepEqual(P.unir(p, P.nuevo()), p);
+});
+
+test('cada lección tiene su explicación completa', () => {
+  assert.deepEqual(Object.keys(largo).sort(), temas.map((x) => x.id).sort());
+  for (const [id, t] of Object.entries(largo)) { assert.ok(t.length > 180, id); assert.ok(!t.includes('*'), id); }
+});
+
+test('el reporte cuenta la racha y compara semanas', () => {
+  const p = P.nuevo(); for (const [d, ok] of [['2026-12-19', false], ['2026-12-25', true], ['2026-12-26', true]]) P.contar(p, ok, d);
+  assert.equal(P.racha(p, '2026-12-27'), 2); assert.equal(P.racha(p, '2026-12-28'), 0);
+  assert.deepEqual(P.tramo(p, 7, 0, '2026-12-27'), [2, 2]); assert.deepEqual(P.tramo(p, 7, 7, '2026-12-27'), [0, 1]);
 });
 
 test('el código va y vuelve, rechaza basura y lee la versión anterior', () => {

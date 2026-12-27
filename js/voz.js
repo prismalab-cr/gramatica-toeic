@@ -120,6 +120,8 @@ export async function decirPalabra(texto) {
   callar(); const yo = suena, vivo = () => yo === suena; contexto();
   if (!/\d/.test(texto)) {
     const l = sueltas(texto);
+    try { const e = l.length > 1 && await grabada(texto.replace(/[.!?]$/, '')); if (e) { if (vivo()) await tocar(e); return true; } } catch { /* sin conexión */ }
+    if (!vivo()) return true;
     if (l.length > 1 && modo === 'lista') { await hablar(texto); return true; }
     try {
       const bs = await Promise.all(l.map(grabada));
