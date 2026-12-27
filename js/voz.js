@@ -45,11 +45,10 @@ export function descargar() {
 // Una oración a la vez; lo que alguien está esperando pasa antes que lo adelantado.
 const hechas = new Map(), cola = [];
 let ocupado = false;
-const llave = (t) => `${voz}|${t}`;
-function onda(texto, urgente) {
-  const k = llave(texto);
+function onda(texto, urgente, quien = voz) {
+  const k = `${quien}|${texto}`;
   if (hechas.has(k)) { const p = hechas.get(k); hechas.delete(k); hechas.set(k, p); if (urgente) adelanta(k); return p; }
-  const p = new Promise((bien, mal) => { const x = { k, texto, voz, bien, mal }; if (urgente) cola.unshift(x); else cola.push(x); });
+  const p = new Promise((bien, mal) => { const x = { k, texto, voz: quien, bien, mal }; if (urgente) cola.unshift(x); else cola.push(x); });
   p.catch(() => hechas.delete(k));
   hechas.set(k, p); if (hechas.size > 40) hechas.delete(hechas.keys().next().value);
   sigue();
@@ -68,11 +67,15 @@ async function sigue() {
 // Oraciones de un texto, sin cortar en "Ms." ni "a.m.".
 const partes = (t) => paraVoz(t).split(/\n+|(?<=[.!?]["”]?)(?<!\b(?:Mr|Ms|a\.m|p\.m)\.)\s+/).map((x) => x.trim()).filter((x) => /[a-z]|___/i.test(x));
 
+// Un diálogo separa los turnos con " // " y dice quién habla: "[h1]Are you ready? // [m0]Yes!".
+// Devuelve cada trozo con su voz (0 mujer, 1 hombre).
+const turnos = (t) => t.split(' // ').flatMap((x) => { const m = x.match(/^\[([mh])\d\]/); return partes(m ? x.slice(4) : x).map((y) => ({ ...sinHueco(y), de: m ? +(m[1] === 'h') : voz })); });
+
 // Deja lista la siguiente oración mientras la persona lee.
 export function adelantar(texto) {
   if (modo !== 'lista') return;
   while (cola.length > 2) { const x = cola.pop(); hechas.delete(x.k); }
-  const t = partes(texto).map(sinHueco).find((h) => h.texto); if (t) onda(t.texto, false).catch(() => {});
+  const t = turnos(texto).find((h) => h.texto); if (t) onda(t.texto, false, t.de).catch(() => {});
 }
 
 // El espacio de una oración (___) no se dice: la oración se lee de corrido, con una
@@ -121,13 +124,13 @@ function tocar(b) {
 export async function hablar(texto) {
   callar(); const yo = suena, vivo = () => yo === suena;
   contexto();
-  if (modo === 'dispositivo') return sistema(paraVoz(texto.replace(/\s*___/g, '... ')), vivo);
+  if (modo === 'dispositivo') return sistema(paraVoz(texto.replace(/ \/\/ |\[[mh]\d\]/g, ' ').replace(/\s*___/g, '... ')), vivo);
   if (modo !== 'lista') await descargar();
   if (!vivo()) return;
-  const l = partes(texto).map(sinHueco);
+  const l = turnos(texto);
   for (const [i, h] of l.entries()) {
-    const b = h.solo ? soloToque() : await onda(h.texto, true); if (!vivo()) return;
-    if (l[i + 1]?.texto) onda(l[i + 1].texto, false).catch(() => {});
+    const b = h.solo ? soloToque() : await onda(h.texto, true, h.de); if (!vivo()) return;
+    if (l[i + 1]?.texto) onda(l[i + 1].texto, false, l[i + 1].de).catch(() => {});
     await tocar(h.solo || !(h.antes || h.despues || h.medio) ? b : marca(b, h)); if (!vivo()) return;
     if (l[i + 1]) await new Promise((f) => setTimeout(f, h.solo || l[i + 1].solo ? 90 : 260));
   }

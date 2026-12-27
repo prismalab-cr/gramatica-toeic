@@ -63,9 +63,9 @@ def tubo(pts, r, c, cerrado=False, suave=True, r2=None):
     for p in (pts[0], pts[-1]):
         if not cerrado and r2 is None: sph(*p, r, c)
     return o
-def placa(pts, g, c, x=0, y=0, z=0, rot=(0, 0, 0), b=.035, huecos=(), acostada=False):
+def placa(pts, g, c, x=0, y=0, z=0, rot=(0, 0, 0), b=.035, huecos=(), acostada=False, fino=False):
     """Contorno 2D (x, z) con grosor g, parado y mirando al frente."""
-    d = bpy.data.curves.new('p', 'CURVE'); d.dimensions = '2D'; d.fill_mode = 'BOTH'; d.extrude = max(g / 2 - b, .001); d.bevel_depth = b; d.bevel_resolution = 4; d.offset = -b
+    d = bpy.data.curves.new('p', 'CURVE'); d.dimensions = '2D'; d.fill_mode = 'BOTH'; d.extrude = max(g / 2 - b, .001); d.bevel_depth = b; d.bevel_resolution = 4; d.offset = 0 if fino else -b
     for q in (pts, *huecos):
         s = d.splines.new('POLY'); s.points.add(len(q) - 1); s.use_cyclic_u = True
         for p, (u, w) in zip(s.points, q): p.co = (u, w, 0, 1)
@@ -73,7 +73,7 @@ def placa(pts, g, c, x=0, y=0, z=0, rot=(0, 0, 0), b=.035, huecos=(), acostada=F
     M = Matrix() if acostada else Euler((math.radians(90), 0, 0)).to_matrix().to_4x4()
     o.data.materials.append(mat(c)); o.matrix_world = G[-1] @ Matrix.Translation((x, y, z)) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4() @ M; return o
 def txt(t, x, y, z, s, c, g=.06):
-    d = bpy.data.curves.new('x', 'FONT'); d.body = t; d.size = s; d.extrude = g / 2; d.bevel_depth = .012; d.offset = .025 * s; d.align_x = 'CENTER'; d.align_y = 'CENTER'
+    d = bpy.data.curves.new('x', 'FONT'); d.body = t; d.size = s; d.extrude = g / 2; d.bevel_depth = .012; d.offset = .009 * s; d.align_x = 'CENTER'; d.align_y = 'CENTER'
     o = bpy.data.objects.new('x', d); bpy.context.collection.objects.link(o); return pon(o, c, (x, y, z), (90, 0, 0))
 
 # ---- contornos ----
@@ -95,7 +95,7 @@ def rueda(r, n=8, d=.24):
 def visto(x, y, z, s, c='verde', r=.09): tubo([(x - .5 * s, y, z), (x - .12 * s, y, z - .38 * s), (x + .55 * s, y, z + .45 * s)], r, c, suave=False); sph(x - .12 * s, y, z - .38 * s, r, c)
 def equis(x, y, z, s, c='rojo', r=.09):
     for k in (-1, 1): tubo([(x - .4 * s, y, z - .4 * s * k), (x + .4 * s, y, z + .4 * s * k)], r, c, suave=False)
-def mas(x, y, z, s, c='rojo', g=.12): box(x, y, z, s, g, s * .34, c, .04); box(x, y, z, s * .34, g, s, c, .04)
+def mas(x, y, z, s, c='rojo', g=.12): box(x, y, z, s, g, s * .34, c, .04); box(x, y - .008, z, s * .34, g, s, c, .04)
 def flecha(pts, r, c, punta=2.6, suave=True):
     a, b = Vector(pts[-2]), Vector(pts[-1]); d = (b - a).normalized(); tubo([*pts[:-1], tuple(b)], r, c, suave=suave)
     e = d.to_track_quat('Z', 'Y').to_euler(); q = b + d * r * punta * .7; cyl(*q, r * punta, r * punta * 1.7, c, r2=.02, b=.03, rot=[math.degrees(k) for k in e])
@@ -157,7 +157,7 @@ def bombilla(x, y, z, e=1):
     with en(x, y, z, e=e): sph(0, 0, .95, .56, 'luz-sol'); cyl(0, 0, .42, .26, .34, 'sol', r2=.42, b=.02); [cyl(0, 0, .22 - i * .11, .25 - .02 * i, .1, 'acero', b=.04) for i in range(3)]; sph(0, 0, -.06, .13, 'oscuro')
 
 def escena(lado, muestras):
-    s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = muestras; s.cycles.use_denoising = True; s.cycles.device = 'CPU'; s.cycles.max_bounces = 5
+    s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = muestras; s.cycles.use_denoising = True; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = .04; s.cycles.adaptive_min_samples = 16; s.cycles.device = 'CPU'; s.cycles.max_bounces = 5
     s.render.film_transparent = True; s.render.resolution_x = s.render.resolution_y = lado; s.view_settings.view_transform = 'Standard'; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'
     s.render.use_persistent_data = False
     w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, .97, .93, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .62
@@ -168,7 +168,7 @@ def limpia():
 def render(ruta, az=-24, el=20, piso=True):
     s = bpy.context.scene; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); P = []
     for o in bpy.context.collection.objects:
-        e = o.evaluated_get(dg); P += [o.matrix_world @ Vector(c) for c in e.bound_box] if o.type != 'MESH' else [o.matrix_world @ v.co for v in e.data.vertices]
+        e = o.evaluated_get(dg); P += [o.matrix_world @ v.co for v in (e.data if o.type == 'MESH' else e.to_mesh()).vertices]
     a, b = math.radians(az), math.radians(el); d = Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); q = d.to_track_quat('Z', 'Y'); R = q.to_matrix(); ux, uy = R.col[0], R.col[1]
     X = [p @ ux for p in P]; Y = [p @ uy for p in P]; cx, cy = (min(X) + max(X)) / 2, (min(Y) + max(Y)) / 2; t = max(max(X) - min(X), max(Y) - min(Y)); f = t / 2.2; base = min(p.z for p in P)
     m = sum((p @ d for p in P)) / len(P); c = ux * cx + uy * cy + d * m

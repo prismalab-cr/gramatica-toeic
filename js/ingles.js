@@ -3,7 +3,7 @@
 import { significado } from '../data/diccionario.js';
 
 // Se escriben igual en los dos idiomas (o parecen inglés) y en las explicaciones son español.
-const ESPANOL = new Set('animales base depender dos idea ideas m mes no partes regulares sale final uses van personal error once me come tener reds animal finales planes color decide describe describes marketing'.split(' '));
+const ESPANOL = new Set('son simple primer lee sea seas omar animales base depender dos idea ideas m mes no partes regulares sale final uses van personal error once me come tener reds animal finales planes color decide describe describes marketing'.split(' '));
 const PIEZAS = /^(noun|verb|adjective|adverb)s?$/;
 const esIngles = (w) => {
   if (w === 'I') return true;

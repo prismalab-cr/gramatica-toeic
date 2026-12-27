@@ -1,6 +1,6 @@
 # Gramática por patrones
 
-Web en español para practicar la gramática del TOEIC por patrones: 61 lecciones desde cero (A0) hasta C1, cada una con 5 niveles (entiende, identifica, elige, corrige, escribe) y un examen final que recomienda qué repasar; reto de piezas (noun, verb, adjective, adverb) en cinco niveles, traducción y pronunciación al tocar cualquier palabra, examen de nivel, simulacro de la Parte 5, plan de 12 semanas y repaso a 1, 3 y 7 días.
+Web en español para practicar la gramática del TOEIC por patrones: 62 lecciones desde cero (A0) hasta C1, cada una con 5 niveles (entiende, identifica, elige, corrige, escribe) y un examen final que recomienda qué repasar; reto de piezas (noun, verb, adjective, adverb) en cinco niveles, traducción y pronunciación al tocar cualquier palabra, examen de nivel, simulacro de la Parte 5, plan de 12 semanas y repaso a 1, 3 y 7 días.
 
 Es un sitio estático: no se compila nada y no necesita servidor. Las frases se inventan en el navegador combinando plantillas y vocabulario, y cada dispositivo recuerda las que ya salieron para no repetirlas.
 
@@ -22,11 +22,13 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `data/porque.js` y `data/porque-largo.js`: la explicación corta y la completa de cada lección.
 - `data/verbos.js`, `data/figuras.js`, `data/slang.js`: verbos, palabras con figura y slang por nivel.
 - `js/practica.js`: práctica de verbos, figuras y slang. `js/explica.js`: explicación completa y ayuda.
-- `figuras/`: iconos de Fluent Emoji, de Microsoft, con licencia MIT (`figuras/LICENSE.txt`).
-- `js/ortografia.js`: compara lo escrito letra por letra y da medio punto.
-- `data/piezas.js`: oraciones con cada palabra marcada, para el reto y el atlas.
+- `figuras/`: las 144 figuras del vocabulario y `figuras/personas/`, los personajes de los diálogos. Son originales: se modelan y se generan en 3D con `herramientas/figuras.py` y `herramientas/caras.py` (Blender, módulo `bpy`), con las piezas de `herramientas/base3d.py`.
+- `js/ortografia.js`: compara lo escrito letra por letra. Casi bien vale medio punto; si solo falta el apóstrofo, 0.75.
+- `data/piezas.js`: oraciones con cada palabra marcada, para el reto de piezas.
 - `data/diccionario.js`: significado de cada palabra. Si agregas vocabulario, `npm test` avisa qué palabras faltan aquí o no tienen audio.
-- `js/progreso.js`: puntaje, lecciones dominadas y fechas de repaso.
+- `js/progreso.js`: puntaje, estrellas (1 desde 80, 2 desde 90, 3 con 100), lecciones dominadas, fechas de repaso y lista de fallos. Un fallo sale de la lista al acertarlo tantas veces como se falló, hasta 3.
+- `js/historias.js`: conversaciones y lecturas por tema, en 5 etapas. Los guiones están en `data/historias.js`; cambian de nombres, datos y guion.
+- `data/oraciones.js`: oraciones de las palabras con figura y del slang.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.

@@ -15,6 +15,8 @@ import { largo } from '../data/porque-largo.js';
 import { TIEMPOS, tiemposDe, verbos } from '../data/verbos.js';
 import { ingles } from '../js/ingles.js';
 import * as P from '../js/progreso.js';
+import { arma, escenas, oracion } from '../data/oraciones.js';
+import { armaGuion, guiones } from '../data/historias.js';
 
 test('hay lecciones en cada nivel y los nombres no se repiten', () => {
   for (const n of niveles) assert.ok(deNivel(n.id).length >= 6, n.id);
@@ -76,6 +78,9 @@ function tocables() {
   for (const n of niveles) for (let i = 0; i < 1500; i++) pon(marcada(n.id).map((w) => w[0]).join(' '));
   for (const f of [...figuras, ...slang]) for (const x of f.palabras) { pon(x.w); pon(x.frase); pon(x.formal || ''); }
   for (const v of verbos) { for (const k of ['b', 's', 'p', 'pp', 'g']) pon(v[k]); for (const t of tiemposDe(v)) for (let i = 0; i < 12; i++) pon(TIEMPOS[t](v)[0]); }
+  for (const m of Object.values(escenas)) for (const [, l] of m) for (const t of l) for (let i = 0; i < 3; i++) pon(arma(t));
+  const limpio = (t) => t.replace(/\[(?:[^\]:]+:)?([^\]]+)\]/g, '$1');
+  for (const g of Object.values(guiones)) for (const x of [...g.C, ...g.T]) for (let i = 0; i < 30; i++) { const a = armaGuion(x, ['Ana', 'Tom']); pon(a.titulo || ''); a.lineas.forEach((y) => pon(limpio(y[1]))); a.pide.forEach((q) => [q.pide, q.buena, ...q.malas].forEach(pon)); }
   return [...s].filter((w) => !nombres.has(w));
 }
 test('toda palabra tiene significado en español y audio con las dos voces', () => {
@@ -90,7 +95,7 @@ test('las confusiones se cuentan y se borran al acertar', () => {
   const p = P.nuevo(); P.confundir(p, 'r', 'j'); P.confundir(p, 'r', 'j'); P.confundir(p, 'n', 'v');
   assert.deepEqual(P.confusiones(p), [['rj', 2], ['nv', 1]]);
   P.acertar(p, 'r'); P.acertar(p, 'r'); assert.deepEqual(P.confusiones(p), [['nv', 1]]);
-  P.etapa(p, 'A1', 0, 5); P.etapa(p, 'A1', 0, 2); P.etapa(p, 'A1', 1, 4.5); assert.deepEqual(P.etapasHechas(p, 'A1'), [true, false, false, false, false]);
+  P.etapa(p, 'A1', 0, 5); P.etapa(p, 'A1', 0, 2); P.etapa(p, 'A1', 1, 4.5); P.etapa(p, 'A1', 2, 4); P.etapa(p, 'A1', 3, 3.5); assert.deepEqual(P.etapasHechas(p, 'A1'), [3, 2, 1, 0, 0]);
 });
 
 test('un tema fallado vuelve a 1, 3 y 7 días y luego sale', () => {
@@ -104,10 +109,10 @@ test('un tema fallado vuelve a 1, 3 y 7 días y luego sale', () => {
 });
 
 test('los seis niveles de una lección se abren y el examen la da por dominada', () => {
-  const p = P.nuevo(); assert.deepEqual(P.pasosHechos(p, 'tipos'), Array(6).fill(false));
-  P.paso(p, 'tipos', 0, 1); P.paso(p, 'tipos', 1, P.quinto(6, 6)); P.cerrarSesion(p, 'tipos', 5, 6); P.paso(p, 'tipos', 2, P.quinto(6.5, 7)); P.paso(p, 'tipos', 3, 5);
-  assert.deepEqual(P.pasosHechos(p, 'tipos'), [true, true, false, false, true, false]); // practicar pide todo bien
-  P.cerrarSesion(p, 'tipos', 6, 6); assert.equal(P.pasosHechos(p, 'tipos')[2], true);
+  const p = P.nuevo(); assert.deepEqual(P.pasosHechos(p, 'tipos'), Array(6).fill(0));
+  P.paso(p, 'tipos', 0, 1); P.paso(p, 'tipos', 1, P.quinto(6, 6)); P.cerrarSesion(p, 'tipos', 4, 6); P.paso(p, 'tipos', 2, P.quinto(5, 7)); P.paso(p, 'tipos', 3, 5);
+  assert.deepEqual(P.pasosHechos(p, 'tipos'), [3, 3, 0, 0, 3, 0]);
+  P.cerrarSesion(p, 'tipos', 5, 6); assert.equal(P.pasosHechos(p, 'tipos')[2], 1); P.cerrarSesion(p, 'tipos', 6, 6); assert.equal(P.pasosHechos(p, 'tipos')[2], 3); // se queda la mejor
   P.paso(p, 'tipos', 4, 7.5); assert.equal(P.dominada(p, 'tipos'), false);
   P.paso(p, 'tipos', 4, 8); assert.equal(P.dominada(p, 'tipos'), true);
   assert.deepEqual(P.importar(P.exportar(p), ['tipos']), p);
@@ -123,6 +128,7 @@ test('escribir: medio punto por letras, cero por otra palabra, y marca lo fallad
   assert.equal(v('Hello ', 'hello'), 1); assert.equal(v('has worked.', 'has worked'), 1); assert.equal(v("doesn't", 'doesn’t'), 1);
   assert.equal(v('Helo', 'Hello'), 0.5); assert.equal(letras(compara('Helo', 'Hello')), 'l');
   assert.equal(v('recieve', 'receive'), 0.5); assert.equal(letras(compara('anouncment', 'announcement')), 'ne');
+  assert.equal(v('dont', "don't"), 0.75); assert.equal(v('its', "it's"), 0.75); assert.equal(v("it's", 'its'), 0); assert.equal(letras(compara('Im', "I'm")), "'");
   assert.equal(v('translate', 'translates'), 0); assert.equal(v('in', 'on'), 0); assert.equal(v('banana', 'hello'), 0);
   for (const w of ['announcement', 'receipt', 'customer', 'efficiently']) { const m = estropea(w, () => false); assert.ok(m && m !== w); assert.equal(compara(w, w).valor, 1); }
 });
@@ -133,10 +139,10 @@ test('verbos, figuras y slang: cada uno con su figura, su oración y sin repetir
   for (const n of niveles) { assert.equal(figuras.filter((f) => f.nivel === n.id).length, 3); assert.equal(slang.filter((f) => f.nivel === n.id).length, 1); assert.ok(verbos.some((v) => v.nivel === n.id)); }
   for (const f of [...figuras, ...slang]) {
     assert.equal(new Set(f.palabras.map((x) => x.es)).size, 8, f.id);
-    for (const x of f.palabras) { assert.equal(x.frase.split('___').length, 2, x.w); if (f.slang) assert.ok(x.formal && /^[tic]$/.test(x.uso), x.w); else assert.ok(existsSync(new URL(`../figuras/${x.icono}.svg`, import.meta.url)), x.icono); }
+    for (const x of f.palabras) { assert.equal(x.frase.split('___').length, 2, x.w); if (f.slang) assert.ok(x.formal && /^[tic]$/.test(x.uso), x.w); else assert.ok(existsSync(new URL(`../figuras/${x.w}.webp`, import.meta.url)), x.w); }
   }
-  const p = P.nuevo(); P.verboA(p, 'go', 4.5); assert.equal(P.verboListo(p, 'go'), false); P.verboA(p, 'go', 5); P.verboA(p, 'go', 2); P.vocabA(p, 'A0-0', 0, 5); P.vocabA(p, 'SB1-0', 3, 4.5);
-  assert.equal(P.verboListo(p, 'go'), true); assert.deepEqual(P.vocabHecho(p, 'A0-0'), [true, false, false, false]); assert.deepEqual(P.importar(P.exportar(p), []), p); assert.deepEqual(P.unir(p, P.nuevo()), p);
+  const p = P.nuevo(); P.verboA(p, 'go', 3.5); assert.equal(P.verboListo(p, 'go'), false); P.verboA(p, 'go', 5); P.verboA(p, 'go', 2); P.vocabA(p, 'A0-0', 0, 5); P.vocabA(p, 'SB1-0', 3, 4.5);
+  assert.equal(P.verboListo(p, 'go'), true); assert.deepEqual(P.vocabHecho(p, 'A0-0'), [3, 0, 0, 0, 0]); assert.deepEqual(P.importar(P.exportar(p), []), p); assert.deepEqual(P.unir(p, P.nuevo()), p);
 });
 
 test('cada lección tiene su explicación completa', () => {
@@ -194,4 +200,35 @@ test('el inglés dentro de una explicación sale resaltado y el español no', ()
   assert.equal(v('Un trabajo lleva a: is a nurse. En español no se dice "una".'), 'Un trabajo lleva [a]: [is a nurse]. En español no se dice "una".');
   assert.equal(v('El primer verbo decide cómo va el segundo.'), 'El primer verbo decide cómo va el segundo.');
   assert.equal(ingles('Va <b lang="en">she works</b> aquí'), 'Va <b lang="en">she works</b> aquí');
+});
+
+test('cada palabra con figura y cada expresión tiene oraciones de sobra y no repite seguido', () => {
+  for (const [l, es] of [[figuras, false], [slang, true]]) for (const f of l) for (const x of f.palabras) {
+    const usa = {}, vistas = Array.from({ length: 5 }, () => oracion(x, es, usa));
+    assert.ok(vistas.every((t) => t.split('___').length === 2 && !/[{}]|undefined/.test(t)), x.w + vistas); assert.equal(new Set(vistas).size, 5, x.w);
+  }
+  for (const m of Object.values(escenas)) for (const [w, l] of m) for (const t of l) assert.ok(!/[{}]|undefined/.test(arma(t)), w);
+});
+
+test('cada tema tiene tres conversaciones y dos lecturas que usan sus palabras', () => {
+  for (const f of figuras) {
+    const g = guiones[f.id]; assert.equal(g.C.length, 3, f.id); assert.equal(g.T.length, 2, f.id);
+    for (const x of [...g.C, ...g.T]) {
+      const a = armaGuion(x, ['Ana', 'Tom']); assert.ok(a.pide.length >= 2 && a.pide.every((q) => q.malas.length >= 2 && !q.malas.includes(q.buena)), a.id);
+      assert.ok(a.lineas.every((l) => !/[{}]|undefined/.test(l[1])) && a.lineas.some((l) => /\[/.test(l[1])), a.id);
+    }
+  }
+});
+
+test('se pasa con 80: una estrella, dos desde 90 y tres solo con 100', () => {
+  const e = (ok, n) => P.estrellas(P.quinto(ok, n));
+  assert.deepEqual([[7.75, 10], [8, 10], [8.75, 10], [9, 10], [9.75, 10], [10, 10], [4, 5]].map(([a, b]) => e(a, b)), [0, 1, 1, 2, 2, 3, 1]);
+  assert.deepEqual(P.trasCorregir({ ok: 7, n: 10 }, 6, 6), [10, 10]); assert.deepEqual(P.trasCorregir({ ok: 6, n: 10 }, 3, 6), [8, 10]); assert.deepEqual(P.trasCorregir(undefined, 3, 6), [3, 6]);
+});
+
+test('los fallos se acumulan, salen al corregirlos y se unen entre dispositivos', () => {
+  const p = P.nuevo(); P.fallar(p, 'L|tipos|0', 1); P.fallar(p, 'L|tipos|0', 2); P.fallar(p, "W|SA1-0|can't stand", 3); P.fallar(p, 'V|go|p', 4);
+  assert.deepEqual(P.fallosDe(p), [['L|tipos|0', 2], ["W|SA1-0|can't stand", 1], ['V|go|p', 1]]); assert.deepEqual(P.importar(P.exportar(p), []).fallos, p.fallos);
+  const otro = structuredClone(p); P.corregir(p, 'V|go|p', 9); assert.equal(P.fallosDe(p).length, 2); assert.equal(P.fallosDe(P.unir(p, otro)).length, 2); assert.equal(P.fallosDe(P.unir(otro, p)).length, 2);
+  for (let i = 0; i < 500; i++) P.fallar(p, `V|a${i}|p`, 10 + i); assert.equal(Object.keys(p.fallos).length, 400);
 });

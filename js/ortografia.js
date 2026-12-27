@@ -19,14 +19,15 @@ function alinea(a, b) {
   return { n: d[a.length][b.length], sobra, falta };
 }
 
-// valor: 1 exacta, 0.5 es la palabra pero con errores de letras, 0 es otra.
+// valor: 1 exacta, 0.75 si solo falta el apóstrofo, 0.5 es la palabra pero con errores de letras, 0 es otra.
 // esOtra(palabra) dice si lo escrito es una palabra real distinta (eso es
 // gramática, no ortografía). correcta y tuya: [[letra, falló], ...].
 export function compara(escrito, buena, esOtra = () => false) {
   const a = limpia(escrito), b = limpia(buena), { n, sobra, falta } = alinea(a, b), largo = b.replace(/ /g, '').length;
   const cerca = n <= (largo < 4 ? 0 : largo < 8 ? 1 : largo < 14 ? 2 : 3);
+  const sinAp = n && !a.includes("'") && a === b.replace(/'/g, '');
   return {
-    valor: !n ? 1 : cerca && !esOtra(a) ? 0.5 : 0, cerca,
+    valor: !n ? 1 : sinAp ? 0.75 : cerca && !esOtra(a) ? 0.5 : 0, cerca: cerca || !!sinAp,
     correcta: [...buena].map((c, k) => [c, falta.has(k)]), tuya: [...a].map((c, k) => [c, sobra.has(k)]),
   };
 }

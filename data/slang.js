@@ -1,10 +1,11 @@
 // Slang y expresiones informales, 8 por nivel.
 // expresión|significado|oración donde va|cómo se dice formal|uso
+// Un diálogo separa a las dos personas con " // ".
 // uso: t = de trabajo y diaria, del tipo que usa el TOEIC; i = informal, solo al hablar; c = de la calle
 const LISTA = {
   A0: `hey|hola, oye|___, Tom! How are you?|hello|i
-yeah|sí|"Are you ready?" "___, I am."|yes|t
-nope|no|"Is it raining?" "___, it is sunny."|no|i
+yeah|sí|- Are you ready? // - ___, I am.|yes|t
+nope|no|- Is it raining? // - ___, it is sunny.|no|i
 bye|adiós|It is late. ___! See you tomorrow.|goodbye|t
 thanks|gracias|___ for your help!|thank you|t
 guys|chicos, gente|Hello, ___! Are you all here?|everyone|t
@@ -14,7 +15,7 @@ cool|genial|This new game is really ___. I love it!|great|i`,
 wanna|querer|Do you ___ eat pizza tonight?|want to|i
 gotta|tener que|It's late. I ___ go now.|have to|i
 kids|niños, hijos|They have two ___: a boy and a girl.|children|t
-no problem|no hay de qué|"Thank you!" "___!"|you're welcome|t
+no problem|no hay de qué|- Thank you! // - ___!|you're welcome|t
 what's up|¿qué tal?|Hey, Leo, ___? Are you OK?|how are you|i
 hang out|pasar el rato|We ___ at the park with our friends on Sundays.|spend time|i
 dude|amigo, tipo|Hey, ___, that's a nice car!|my friend|c`,

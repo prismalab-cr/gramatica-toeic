@@ -89,4 +89,5 @@ let palabra = Promise.resolve();
 export const despuesDe = (p) => { palabra = Promise.race([p.catch(() => {}), new Promise((f) => setTimeout(f, 1300))]); };
 const toca = (cual) => { if (activo && ctx?.state === 'running') S[cual]?.(); };
 export function sonar(cual) { if (cual === 'bien' || cual === 'mal') palabra.then(() => toca(cual)); else toca(cual); }
+export const estrella = (n) => { if (activo && ctx?.state === 'running') { tecla([0, 4, 7, 12, 16][n - 1], 0, 0.18, 0.9); tecla([7, 11, 14, 19, 24][n - 1], 0.07, 0.1, 0.9); } };
 export const contexto = () => (preparar(), ctx);
