@@ -999,6 +999,8 @@ function confundes(conf) {
   return v.length ? `<div class="lio"><h2>Piezas que se te confunden</h2>${v.map(([b, d]) => `<p>${tipo(b)}<span>${PISTA[b]}</span><b>≠</b>${tipo(d)}<span>${PISTA[d]}</span></p>`).join('')}</div>` : '';
 }
 
+// Ir a una pantalla aunque su dirección ya sea la actual: ahí el navegador no avisa y hay que dibujarla.
+const irA = (h) => { if (location.hash === h) ruta(); else location.hash = h; };
 // Cierre: primero qué repasar, con el botón para hacerlo, y luego lo que ya sale.
 // Cuánto de un nivel está completo, y cuánto lo estaba al empezar, para ver subir la barra.
 const lleno = (n) => { const h = deNivelH(n); return h.filter(Boolean).length / h.length; }, pctAntes = {};
@@ -1014,7 +1016,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   const flojos = x ? [] : Object.keys(porTema).filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]);
   const errores = x ? res.filter((r) => !r.ok) : [];
   // Un solo botón principal: seguir o, si no pasó, corregir. Después otra vez y volver al inicio.
-  const prin = sig || (arreglar && ['Corregir lo que falló', arreglar]) || (salida && [salida[0], () => { location.hash = salida[1].slice(1); }]);
+  const prin = sig || (arreglar && ['Corregir lo que falló', arreglar]) || (salida && [salida[0], () => irA(salida[1])]);
   const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}</p></li>`;
   const van = niv && lleno(niv), antes = niv ? pctAntes[niv] ?? van : 0, completo = van === 1 && antes < 1; if (niv) pctAntes[niv] = van;
   pantalla(`<section class="ancho fin">
@@ -1023,7 +1025,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     <h1>${completo ? `Nivel ${niv} completo` : titulo || (buena ? elige(['Muy bien', 'Así se hace', 'Qué buen trabajo', 'Vas avanzando'], 1)[0] : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1>${dice ? `<p>${dice}</p>` : buena ? '' : '<p>Se pasa con 80.</p>'}
     ${niv ? `<div class="sube-n" role="img" aria-label="Llevas ${Math.round(van * 100)} por ciento del nivel ${niv}"><b class="chip n${niv}">${niv}</b><span><i style="width:${antes * 100}%"></i></span><b>${van && van < 0.01 ? 1 : Math.floor(van * 100)}%</b></div>` : ''}</div>
     <div class="fila">${prin ? '<button class="b" id="sigue"></button>' : ''}${otra ? `<button class="b ${prin ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="#inicio">Volver al inicio</a></div>
-    ${porRepasar() && !/^#repaso/.test(location.hash) ? `<p class="nota"><a href="#repaso">Repasar tus fallos</a> (${porRepasar()})</p>` : ''}
+    ${porRepasar() && !/^#repaso/.test(location.hash) && prin?.[0] !== REPASA ? `<p class="nota"><a href="#repaso">Repasar tus fallos</a> (${porRepasar()})</p>` : ''}
     ${recomienda.length ? `<div><h2>Te recomiendo repasar</h2><div class="plan suelto recs">${recomienda.map(([a, b]) => `<button><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>` : ''}
     ${flojos.length ? `<details><summary>Lecciones por repasar (${flojos.length})</summary><div class="plan suelto">${flojos.slice(0, 8).map((id) => `<a href="#leccion-${id}"><span class="chip n${tema[id].nivel}">${tema[id].nivel}</span><span>${tema[id].nombre}</span><b>${porTema[id].join(' de ')}</b></a>`).join('')}</div></details>` : ''}
     ${errores.length ? `<details><summary>Ver lo que falló (${errores.length})</summary><ul class="err">${errores.map(linea).join('')}</ul>${confundes(conf)}</details>` : confundes(conf)}
@@ -1103,6 +1105,13 @@ function areaDe(k) {
   const h = historias.nombreDe(a, 0); return h && [h[0], h[1], `historias-${h[0].toLowerCase()}`];
 }
 const clavesDe = (k) => { const [c, a] = k.split('|'); return c === 'L' ? tema[a].plantillas.map((_, i) => `${k}|${i}`) : c === 'T' ? TS.map((t) => `${k}|${t}`) : c === 'H' ? [0, 1, 2, 3, 4].map((e) => `${k}|${e}`) : practica.clavesDe(c, a); };
+// Cuando ya no hay recomendaciones: corregir los fallos pendientes o seguir con la próxima lección.
+const REPASA = 'Repasar mis fallos';
+function despues() {
+  const n = porRepasar(), sig = siguiente();
+  if (n) return { dice: `Ya vas bien en lo recomendado. Te ${n === 1 ? 'queda 1 fallo' : `quedan ${n} fallos`} por corregir.`, sig: [REPASA, () => irA('#repaso')] };
+  return { dice: 'Ya vas bien en lo recomendado.', sig: sig ? ['Seguir con las lecciones', () => irA(`#leccion-${sig.id}`)] : ['Hacer un simulacro', () => irA('#simulacro')] };
+}
 const recomendadas = () => P.flojas(prog).map(([k, n, f, l]) => ({ k, n, f, l, d: areaDe(k) })).filter((x) => x.d).slice(0, 3);
 const motivo = ({ n, f, l }) => (f * 2 >= l ? `Aciertas ${Math.round((1 - f / n) * 100)} de cada 100` : 'La sabes, pero te toma más tiempo');
 function paraTi() {
@@ -1111,15 +1120,15 @@ function paraTi() {
     ${l.length ? `<p>Lo que más te cuesta ahora. Cambia según cómo respondes.</p>
     <div class="fila"><button class="b" id="va">Practicar ahora</button></div>
     <h2>Lecciones recomendadas</h2><div class="plan suelto">${l.map((x) => `<a href="#${x.d[2]}"><span class="chip n${x.d[0]}">${x.d[0]}</span><span>${x.d[1]}<small>${motivo(x)}</small></span><b>Ver</b></a>`).join('')}</div>`
-    : `<p class="gordo">Todavía no hay recomendaciones</p><p>Practica un poco más y aquí aparecerá lo que más te cuesta.</p><div class="fila"><a class="b" href="#inicio">Volver al inicio</a></div>`}</section>`);
-  const b = app.querySelector('#va'); if (b) b.onclick = () => practicaParaTi(l);
+    : `<p class="gordo">No hay recomendaciones por ahora</p><p>Aquí aparece lo que más te cuesta a medida que practicas.</p><div class="fila"><button class="b" id="sigue">${despues().sig[0]}</button><a class="b claro" href="#inicio">Volver al inicio</a></div>`}</section>`);
+  const b = app.querySelector('#va'), s = app.querySelector('#sigue'); if (b) b.onclick = () => practicaParaTi(l); if (s) [, s.onclick] = despues().sig;
 }
 // Mezcla las áreas recomendadas: en cada una, primero lo que ya falló.
 function practicaParaTi(l) {
   const de = l.map((x) => mezclar(clavesDe(x.k)).sort((a, b) => (prog.fallos[b]?.[0] || 0) - (prog.fallos[a]?.[0] || 0))), plan = [];
   for (let i = 0; plan.length < (l.length > 1 ? 10 : 6); i++) { const d = de[i % de.length]; plan.push(d[Math.floor(i / de.length) % d.length]); }
   ronda({ volver: '#para-ti', plan, corrige: true, clave: (k) => k, fin(ok, conf, res) {
-    const quedan = recomendadas(); cierre({ ok, n: plan.length, conf, res, titulo: 'Práctica para ti lista', dice: quedan.length ? 'Las próximas recomendaciones ya toman en cuenta esta práctica.' : 'Por ahora no queda nada que te cueste.', tema: ['@m2', 'target', 'toolbox'], salida: ['Ver recomendaciones', '#para-ti'], sig: quedan.length && ['Practicar más', () => practicaParaTi(quedan)] });
+    const quedan = recomendadas(); cierre({ ok, n: plan.length, conf, res, titulo: 'Práctica para ti lista', tema: ['@m2', 'target', 'toolbox'], ...(quedan.length ? { dice: 'Las próximas recomendaciones ya toman en cuenta esta práctica.', sig: ['Ver recomendaciones', () => irA('#para-ti')], otra: () => practicaParaTi(quedan), otraTexto: 'Practicar más' } : despues()) });
   } }, pintaClave);
 }
 
