@@ -404,7 +404,7 @@ export const escenas = { figuras: con([...sale(LISTA), ...sale(RESTO)]), slang: 
 // Una oración para la palabra x: primero las escenas que hace más tiempo no salen y
 // nunca una oración idéntica a otra ya vista. usa: { clave: turno }, se guarda.
 export function oracion(x, slang, usa) {
-  const l = [x.frase, ...(escenas[slang ? 'slang' : 'figuras'].get(x.w) || [])], id = (i) => `${slang ? 's' : 'f'}:${x.w}:${i}`;
+  const l = [...new Set([x.frase, ...(escenas[slang ? 'slang' : 'figuras'].get(x.w) || [])])], id = (i) => `${slang ? 's' : 'f'}:${x.w}:${i}`;
   const turno = Math.max(0, ...l.map((_, i) => usa[id(i)] || 0)), menos = Math.min(...l.map((_, i) => usa[id(i)] || 0));
   const i = Q(l.map((_, k) => k).filter((k) => (usa[id(k)] || 0) === menos)); usa[id(i)] = turno + 1;
   return arma(l[i]);

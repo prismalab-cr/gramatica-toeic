@@ -49,12 +49,12 @@ export function hazHistorias(k) {
   /* ---------- Pantallas ---------- */
   function indice(n) {
     const l = figuras.filter((f) => f.nivel === n.id), fila = (c, titulo) => `<h2>${titulo}</h2><div class="cartas tres">${l.map((f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), c + f.id))}" href="#${dir(c, f)}"><span class="ocho">${f.palabras.slice(0, 4).map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${puntosDe(P.vocabHecho(k.prog(), c + f.id), 'etapas')}</a>`).join('')}</div>`;
-    pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>Conversaciones y lecturas</h1><p>Usan las palabras de cada tema. Cada vez son diferentes.</p></div></section>
-      <section>${fila('C', 'Conversaciones')}${fila('L', 'Lecturas')}<p><a href="#nivel-${n.id.toLowerCase()}">Volver a ${n.id}</a></p></section>`);
+    pantalla(`<section class="franja n${n.id}">${k.atras(`#nivel-${n.id.toLowerCase()}`, `Volver a ${n.id}`)}<b class="letra">${n.id}</b><div><h1>Conversaciones y lecturas</h1><p>Usan las palabras de cada tema. Cada vez son diferentes.</p></div></section>
+      <section>${fila('C', 'Conversaciones')}${fila('L', 'Lecturas')}</section>`);
   }
   function tema(c, f) {
     const h = P.vocabHecho(k.prog(), c + f.id);
-    pantalla(`<section class="ancho unidad"><div><a class="chip n${f.nivel}" href="#historias-${f.nivel.toLowerCase()}">${f.nivel}</a><h1>${NOMBRE[c]}: ${f.nombre.toLowerCase()}</h1></div>
+    pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras(`#historias-${f.nivel.toLowerCase()}`, 'Volver a los temas')}<span class="chip n${f.nivel}">${f.nivel}</span><h1>${NOMBRE[c]}: ${f.nombre.toLowerCase()}</h1></div>
       <div class="tira">${f.palabras.map((x) => `<span>${foto(x)}<b lang="en">${x.w}</b></span>`).join('')}</div>
       ${listaNiveles(ETAPAS[c], h, (i) => i > 0 && !h[i] && !h[i - 1])}<p>¿No conoces estas palabras? <a href="#figuras-${f.id.toLowerCase()}">Practícalas primero</a>.</p></section>`);
     app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => etapa(c, f, i); });

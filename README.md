@@ -33,6 +33,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/memoria.js`: el "Repaso de hoy", que mezcla lo aprendido y cambia el formato. Las fechas (1, 3, 7, 16, 35 y 75 días) están en `js/progreso.js`.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
+- `js/camino.js`: el camino de paradas de cada nivel, con sus personajes y letreros. Todas las paradas están abiertas.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
 - `js/nube.js` y `js/cuenta.js`: cuentas con Google o con correo verificado, y progreso en línea, con Firebase. Los datos del proyecto van en `js/firebase-config.js` y las reglas de acceso en `firebase/firestore.rules`. Para practicar hay que iniciar sesión. Con la configuración vacía, la página funciona sin cuentas.

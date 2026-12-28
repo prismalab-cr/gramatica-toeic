@@ -125,7 +125,7 @@ export function hazPractica(k) {
   const proximo = (desde) => { const i = desde ? verbos.indexOf(desde) + 1 : Math.max(0, verbos.findIndex((v) => v.nivel === (k.prog().sugerido || 'A0'))); return [...verbos.slice(i), ...verbos.slice(0, i)].find((v) => v !== desde && !P.verboListo(k.prog(), v.b)); };
   function lista(estrena) {
     const hechos = verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, sig = proximo();
-    pantalla(`<section class="ancho"><h1>Verbos</h1><p>Completa cada verbo para llenarlo de color.</p>
+    pantalla(`<section class="ancho">${k.atras('#inicio')}<h1>Verbos</h1><p>Completa cada verbo para llenarlo de color.</p>
       <div class="cuenta-v"><b>${hechos}</b><span>de ${verbos.length} verbos</span><div class="medidor"><i style="width:${(hechos / verbos.length) * 100}%"></i></div></div>
       ${sig ? `<div class="fila"><a class="b" href="#verbo-${sig.b}"><span>Practicar <span lang="en">${sig.b}</span></span></a></div>` : ''}
       ${niveles.map((n) => `<h2 class="nivel-v"><span class="chip n${n.id}">${n.id}</span>${n.nombre}<small>${listosDe(n.id)} de ${verbos.filter((v) => v.nivel === n.id).length}</small></h2>
@@ -135,7 +135,7 @@ export function hazPractica(k) {
   const FORMAS = [['b', 'base'], ['s', 'he, she, it'], ['p', 'pasado'], ['pp', 'participio'], ['g', '-ing']];
   function verboPant(v) {
     const x = k.prog().verbos[v.b] || 0, t = TIEMPOS.p(v, v.o), dicho = llena(t[0], t[1]);
-    pantalla(`<section class="ancho unidad"><div><a class="chip n${v.nivel}" href="#verbos">Verbos</a><h1><span lang="en">${v.b}</span></h1><p>${v.es}</p></div>
+    pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras('#verbos', 'Volver a los verbos')}<span class="chip n${v.nivel}">${v.nivel}</span><h1><span lang="en">${v.b}</span></h1><p>${v.es}</p></div>
       <div class="formas${k.metal(P.medalla(x))}">${FORMAS.map(([f, n], i) => `<button class="forma n${v.nivel}" style="animation-delay:${i * 0.07}s" data-w="${v[f]}"><b lang="en">${v[f]}</b><span>${n}</span></button>`).join('')}</div>
       <p class="ejemplo" lang="en">${oir}${palabras(dicho)}</p>
       <div class="fila"><button class="b" id="va">${x >= 4 ? 'Practicar otra vez' : x ? 'Seguir practicando' : 'Practicar este verbo'}</button><a class="b claro" href="#verbos">Ver la lista</a></div>
@@ -173,18 +173,17 @@ export function hazPractica(k) {
   const ETAPAS_S = [['Significa', 'Qué quiere decir'], ['En la oración', 'Elige la expresión que cabe'], ['Dilo formal', 'Cómo lo dirías en el trabajo'], ['Escribe', 'Completa y luego escríbela entera'], ['Sin pistas', 'Solo la oración. Cada letra de ayuda resta']];
   const etapasDe = (f) => (f.slang ? ETAPAS_S : ETAPAS), dirDe = (f) => (f.slang ? `slang-${f.nivel.toLowerCase()}` : `figuras-${f.id.toLowerCase()}`);
   function vocabulario(n) {
-    pantalla(`<section class="franja n${n.id}"><b class="letra">${n.id}</b><div><h1>Palabras con figuras</h1><p>Las verás en las oraciones de este nivel.</p></div></section>
-      <section><div class="cartas tres">${figuras.filter((f) => f.nivel === n.id).map((f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), f.id))}" href="#figuras-${f.id.toLowerCase()}"><span class="ocho">${f.palabras.map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</a>`).join('')}</div>
-      <p><a href="#nivel-${n.id.toLowerCase()}">Volver a ${n.id}</a></p></section>`);
+    pantalla(`<section class="franja n${n.id}">${k.atras(`#nivel-${n.id.toLowerCase()}`, `Volver a ${n.id}`)}<b class="letra">${n.id}</b><div><h1>Palabras con figuras</h1><p>Las verás en las oraciones de este nivel.</p></div></section>
+      <section><div class="cartas tres">${figuras.filter((f) => f.nivel === n.id).map((f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), f.id))}" href="#figuras-${f.id.toLowerCase()}"><span class="ocho">${f.palabras.map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</a>`).join('')}</div></section>`);
   }
   function slangs() {
-    pantalla(`<section class="ancho"><h1>Slang</h1><p>Expresiones que no se entienden palabra por palabra.</p>
+    pantalla(`<section class="ancho">${k.atras('#inicio')}<h1>Slang</h1><p>Expresiones que no se entienden palabra por palabra.</p>
       <div class="usos">${Object.entries(USOS).map(([u, t]) => `<span class="uso u-${u}">${t}</span>`).join('')}</div>
       <div class="cartas tres">${slang.map((f) => `<a class="carta n${f.nivel}${k.marco(P.vocabHecho(k.prog(), f.id))}" href="#${dirDe(f)}"><b class="letra">${f.nivel}</b><div><h3 lang="en">${f.palabras[0].w}, ${f.palabras[1].w}…</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</div></a>`).join('')}</div></section>`);
   }
   function tema(f) {
     const h = P.vocabHecho(k.prog(), f.id);
-    pantalla(`<section class="ancho unidad"><div><a class="chip n${f.nivel}" href="#${f.slang ? 'slang' : `palabras-${f.nivel.toLowerCase()}`}">${f.nivel}</a><h1>${f.nombre}</h1></div>
+    pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras(`#${f.slang ? 'slang' : `palabras-${f.nivel.toLowerCase()}`}`, 'Volver a los temas')}<span class="chip n${f.nivel}">${f.nivel}</span><h1>${f.nombre}</h1></div>
       <div class="album ${f.slang ? 'dichos' : ''}">${f.palabras.map((x, i) => `<button class="cromo" style="animation-delay:${i * 0.05}s" data-w="${x.w}">${f.slang ? '' : foto(x)}<b lang="en">${x.w}</b><span>${x.es}</span>${f.slang ? `<small class="uso u-${x.uso}">${USOS[x.uso]}</small>` : ''}</button>`).join('')}</div>
       ${listaNiveles(etapasDe(f), h, (i) => i > 0 && !h[i] && !h[i - 1])}${f.slang ? '' : `<div class="fila"><a class="b claro" href="#hablar-${f.id.toLowerCase()}">Conversar con ellas</a><a class="b claro" href="#leer-${f.id.toLowerCase()}">Leerlas en un texto</a></div>`}<p>Cada nivel se abre con 80 o más en el anterior.</p></section>`);
     app.querySelectorAll('.cromo').forEach((b) => { b.onclick = () => { salta(b.querySelector('img') || b, true); decirPalabra(b.dataset.w).catch(() => {}); }; });

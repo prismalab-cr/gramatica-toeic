@@ -24,7 +24,7 @@ function placa(w, h, r) {
   return s;
 }
 
-function letrero(texto, w, h, px, tinta = '#1d1a16') {
+function letrero(texto, w, h, px, tinta = '#0d1b33') {
   const c = document.createElement('canvas');
   c.width = w * 128; c.height = h * 128;
   const g = c.getContext('2d');
@@ -57,8 +57,8 @@ export class Tablero {
     this.r.domElement.addEventListener('click', (e) => this.tocar(e));
     this.cam = new T.PerspectiveCamera(28, 1, 0.1, 100);
     this.escena = new T.Scene();
-    this.escena.add(new T.HemisphereLight('#ffffff', '#e8b84a', 2));
-    const sol = new T.DirectionalLight('#fff6e0', 2.6);
+    this.escena.add(new T.HemisphereLight('#ffffff', '#9cc4ff', 2));
+    const sol = new T.DirectionalLight('#ffffff', 2.6);
     sol.position.set(-5, 5, 11); sol.castShadow = true;
     sol.shadow.mapSize.set(1024, 1024); sol.shadow.radius = 5;
     Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
@@ -93,9 +93,9 @@ export class Tablero {
     const s = placa(w, h, 0.5);
     for (const [tipo, x, y] of huecos) s.holes.push(new T.Path(puntos(tipo, 0.8).map((p) => p.add(new T.Vector2(x, y))).reverse()));
     const m = new T.Mesh(new T.ExtrudeGeometry(s, { depth: 0.6, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 16 }),
-      new T.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.6 }));
+      new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }));
     m.position.z = 0.06; m.castShadow = m.receiveShadow = true;
-    const fondo = new T.Mesh(new T.PlaneGeometry(w - 0.6, h - 0.6), new T.MeshBasicMaterial({ color: '#3a3026' }));
+    const fondo = new T.Mesh(new T.PlaneGeometry(w - 0.6, h - 0.6), new T.MeshBasicMaterial({ color: '#1b3157' }));
     fondo.position.z = 0.03;
     this.g.add(m, fondo);
   }
@@ -197,7 +197,7 @@ export class Tablero {
   pregunta(lugar, tipo) {
     this.limpiar(); this.tipo = tipo; this.caja = [12, 3.9]; this.dir = [0, -0.62, 0.78]; this.cy = 0.1;
     this.tabla(3, 2.8, [[tipo, 0, 0]]);
-    this.tapa = new T.Mesh(new T.BoxGeometry(2.1, 2.1, 0.16), new T.MeshStandardMaterial({ color: '#ffcb2e', roughness: 0.5 }));
+    this.tapa = new T.Mesh(new T.BoxGeometry(2.1, 2.1, 0.16), new T.MeshStandardMaterial({ color: '#ffde3b', roughness: 0.5 }));
     this.tapa.position.z = 0.8; this.tapa.castShadow = true;
     const q = letrero('?', 1.6, 1.6, 150); q.position.z = 0.09; this.tapa.add(q); this.g.add(this.tapa);
     TODOS.forEach((t, i) => { this.entrar(this.pieza(t, [-4.5, -2.6, 2.6, 4.5][i], 0, 0.25), i); });
@@ -272,11 +272,11 @@ export class Tablero {
 
   puente(lugar, antes, despues, palabra) {
     this.limpiar(); this.dir = [0, -0.5, 0.86]; this.cy = 0; this.buena = palabra;
-    const izq = antes ? this.bloque(antes, '#fffaf0') : null, der = despues ? this.bloque(despues, '#fffaf0') : null;
+    const izq = antes ? this.bloque(antes, '#ffffff') : null, der = despues ? this.bloque(despues, '#ffffff') : null;
     this.lados = { izq, der };
     const total = (izq?.userData.w || 0) + (der?.userData.w || 0) + Math.min(Math.max(palabra.length * 0.34 + 0.9, 3), 7) + 2.8;
     this.caja = [Math.max(total, 8), 4.4];
-    this.hueco = this.bloque('?', '#ffcb2e'); this.hueco.scale.set(1.5, 1, 0.35);
+    this.hueco = this.bloque('?', '#ffde3b'); this.hueco.scale.set(1.5, 1, 0.35);
     this.acomodar(this.hueco.userData.w * 1.5, 0);
     [izq, this.hueco, der].filter(Boolean).forEach((m, i) => this.entrar(m, i));
     this.montar(lugar);

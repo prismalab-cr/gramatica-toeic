@@ -23,7 +23,7 @@ export function hazExamen(k) {
 
   function elegir(n) {
     const dir = claveDe(n.id);
-    pantalla(`<section class="ancho unidad"><div><a class="chip n${n.id}" href="#nivel-${n.id.toLowerCase()}">${n.id}</a><h1>Examen final ${n.id}</h1></div>
+    pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras(`#nivel-${n.id.toLowerCase()}`, `Volver a ${n.id}`)}<span class="chip n${n.id}">${n.id}</span><h1>Examen final ${n.id}</h1></div>
       <p>Entran todos los temas del nivel. No hay pistas, traducción ni audio, y las respuestas se ven al final. Se pasa con 80.</p>
       <h2>¿Cuántas preguntas?</h2>
       <div class="largos">${LARGOS.map((l) => { const e = medallaEx(k.prog(), n.id, l), s = (k.prog().sesiones[dir] || []).filter((x) => x[2] === l); return `<button class="carta n${n.id}${metal(e)}" data-l="${l}"><b class="letra">${l}</b><span>${s.length ? `Tu mejor nota: ${Math.floor(Math.max(...s.map((x) => x[1] / x[2])) * 100)}` : 'preguntas'}</span></button>`; }).join('')}</div>
