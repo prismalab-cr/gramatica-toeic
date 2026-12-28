@@ -99,12 +99,24 @@ def car(): carro('rojo')
 def bus():
     box(0, 0, .98, 3.0, 1.05, 1.35, 'sol', .14); [box(-1.0 + i * .52, -.53, 1.22, .42, .05, .5, 'cielo', .04) for i in range(4)]; box(1.12, -.53, .9, .42, .05, 1.1, 'cielo', .04); box(-1.5, 0, 1.2, .06, .85, .6, 'cielo', .04); box(0, -.53, .72, 3.02, .04, .1, 'oscuro', .01); [llanta(x, y, .32, .32, .2) for x in (-.9, .85) for y in (-.45, .45)]; [sph(-1.5, y, .62, .09, 'blanco') for y in (-.35, .35)]; box(-1.42, 0, 1.68, .3, .7, .16, 'oscuro', .04); txt('BUS', 0, -.54, .55, .22, 'oscuro')
 car.v = bus.v = (-38, 20, True)
+def perro(paso=None):
+    """El perro mira a la izquierda. paso: de 0 a 1 dentro de un ciclo al caminar, o None si está quieto."""
+    c = '#c98545'; o = 'cafe'; t = 0 if paso is None else 2 * math.pi * paso; anda = paso is not None
+    b = .03 * math.cos(2 * t) if anda else 0 # el cuerpo sube y baja dos veces por ciclo
+    sph(.35, .1, .62 + b, .5, c, (1.25, .85, .95))
+    for x, y, fase in ((0, -.18, 0), (0, .35, .5), (.75, -.18, .5), (.75, .35, 0)): # las patas van en diagonal, como al trotar
+        g = .5 * math.sin(t + 2 * math.pi * fase) if anda else 0; sube = .09 * max(0, math.cos(t + 2 * math.pi * fase)) if anda else 0
+        px, pz = x - .5 * math.sin(g), .5 - .5 * math.cos(g) + sube
+        tubo([(x, y, .5 + b), (px, y, pz + .06)], .13, c, **S); sph(px - .02, y - .06, pz + .06, .15, 'blanco', (1.1, 1.2, .6))
+    m = .16 * math.sin(2 * t) if anda else 0
+    tubo([(.95, .1, .85 + b), (1.25, .1 + m * .5, 1.05 + b), (1.25, .1 + m, 1.35 + b)], .09, c)
+    z = b * .6; hx, hy, hz = -.35, -.05, 1.25 + z; sph(hx, hy, hz, .5, c); sph(-.62, -.3, 1.1 + z, .26, 'blanco', (1.1, 1, .8)); sph(-.82, -.42, 1.2 + z, .1, 'oscuro')
+    for k in (-1, 1): # los dos ojos sobre la cara, a cada lado del hocico
+        a = math.radians(223 + 31 * k); r = .47; e = math.radians(24); x, y, w = r * math.cos(a) * math.cos(e), r * math.sin(a) * math.cos(e), r * math.sin(e)
+        sph(hx + x, hy + y, hz + w, .078, 'oscuro'); sph(hx + x * 1.15 - .015, hy + y * 1.15, hz + w * 1.15 + .02, .022, 'blanco')
+    [sph(x, y, 1.18 + z, .2, o, (.6, .8, 1.7), (0, r, 0)) for x, y, r in ((-.72, .18, 12), (.06, -.18, -14))]; tor(-.22, 0, .86 + z, .36, .07, 'rojo'); cyl(-.45, -.32, .74 + z, .09, .05, 'sol', 'y'); sph(-.66, -.52, .97 + z, .09, 'rosa', (.8, .5, 1.2))
 @f
-def dog():
-    c = '#c98545'; o = 'cafe'
-    sph(.35, .1, .62, .5, c, (1.25, .85, .95)); [cyl(x, y, .25, .13, .5, c) for x in (0, .75) for y in (-.18, .35)]; [sph(x, y - .06, .06, .15, 'blanco', (1.1, 1.2, .6)) for x in (0, .75) for y in (-.18, .35)]
-    tubo([(.95, .1, .85), (1.25, .1, 1.05), (1.25, .1, 1.35)], .09, c); sph(-.35, -.05, 1.25, .5, c); sph(-.62, -.3, 1.1, .26, 'blanco', (1.1, 1, .8)); sph(-.82, -.42, 1.2, .1, 'oscuro'); [sph(-.35 + k * .22 - .22, -.42 + abs(k) * -.02 + (.1 if k > 0 else 0), 1.4, .065, 'oscuro') for k in (-1, 1)]
-    [sph(x, y, 1.18, .2, o, (.6, .8, 1.7), (0, r, 0)) for x, y, r in ((-.72, .18, 12), (.06, -.18, -14))]; tor(-.22, 0, .86, .36, .07, 'rojo'); cyl(-.45, -.32, .74, .09, .05, 'sol', 'y'); sph(-.66, -.52, .97, .09, 'rosa', (.8, .5, 1.2))
+def dog(): perro()
 @f
 def cat():
     c = 'gris'; g = '#6d7690'
@@ -675,6 +687,13 @@ consensus.v = (-12, 26, True); expertise.v = resignation.v = endorsement.v = ven
 if __name__ == '__main__':
     a = sys.argv[1:]; ruta = a[0]; lado = int(a[1]) if len(a) > 1 else 360; m = int(a[2]) if len(a) > 2 else 48; k, n = map(int, a[3].split('/')) if len(a) > 3 else (0, 1); solo = a[4:]
     escena(lado, m)
+    if solo == ['camina']: # tira de 8 cuadros del perro caminando: figuras/anda/dog.webp
+        from PIL import Image, ImageChops
+        def borde(im, n=.09): # la sombra se desvanece antes del borde del cuadro
+            m = Image.new('L', im.size); w = im.size[0]; m.putdata([int(255 * min(1, min(x, w - 1 - x, w - 1 - y) / (w * n))) for y in range(w) for x in range(w)]); im.putalpha(ImageChops.multiply(im.getchannel('A'), m)); return im
+        fija, tira = {}, Image.new('RGBA', (lado * 8, lado))
+        for i in range(8): limpia(); perro(i / 8); render(f'{ruta}/anda{i}.png', fija=fija); tira.paste(borde(Image.open(f'{ruta}/anda{i}.png')), (i * lado, 0))
+        tira.save(f'{ruta}/dog-anda.webp', quality=70, alpha_quality=70, method=6); sys.exit()
     for i, (w, fn) in enumerate(F.items()):
         if i % n != k or (solo and w not in solo) or (not solo and os.path.exists(f'{ruta}/{w}.png')): continue
         limpia()

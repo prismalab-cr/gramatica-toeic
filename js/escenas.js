@@ -1,12 +1,13 @@
 // La escena del final: figuras del tema que se acaba de practicar, cada una con su movimiento.
-// El avión vuela, el carro cruza, la campana se mece. Y la lluvia de confeti de los logros.
+// El avión vuela, el carro cruza, el perro camina, la campana se mece. Todas las figuras miran a la
+// izquierda, así que lo que avanza va hacia la izquierda, y pasa por detrás de las personas. Y la lluvia de confeti de los logros.
 import { figuras } from '../data/figuras.js';
 
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-const VUELA = new Set(['airplane', 'helicopter']), CRUZA = new Set(['car', 'bus', 'truck', 'ambulance', 'ferry', 'vehicle', 'cat', 'dog']), FONDO = new Set(['house', 'school', 'hospital', 'tree', 'hotel', 'bridge', 'factory', 'headquarters', 'warehouse', 'laboratory', 'crane', 'venue', 'accommodation']);
-const MECE = new Set(['bell', 'umbrella', 'key', 'clock', 'lock', 'flashlight', 'scissors', 'hammer', 'warning', 'emergency', 'anchor']), GIRA = new Set(['coin', 'recycling', 'target', 'component', 'turnover']);
-const clase = (w) => (VUELA.has(w) ? 'vuela' : CRUZA.has(w) ? 'cruza' : MECE.has(w) ? 'mece' : GIRA.has(w) ? 'gira' : 'flota');
+const VUELA = new Set(['airplane', 'helicopter']), CRUZA = new Set(['car', 'bus', 'truck', 'ambulance', 'dog']), FONDO = new Set(['house', 'school', 'hospital', 'tree', 'hotel', 'bridge', 'factory', 'headquarters', 'warehouse', 'laboratory', 'crane', 'venue', 'accommodation']);
+const MECE = new Set(['bell', 'umbrella', 'key', 'anchor']), GOLPEA = new Set(['hammer']);
+const clase = (w) => (VUELA.has(w) ? 'vuela' : CRUZA.has(w) ? 'cruza' : MECE.has(w) ? 'mece' : GOLPEA.has(w) ? 'golpea' : 'flota');
 
 // Qué sale al terminar cada lección. @m1 es una persona y "I'm" con comillas, una palabra escrita.
 // null: se queda con las piezas, porque la lección es de noun, verb, adjective y adverb.
@@ -38,7 +39,7 @@ export function pintaEscena(lugar, lista) {
   const de = (t, i) => { const s = `style="--i:${i}"`; return `<span class="ficha-e" ${s}>${t[0] === '@' ? img(t, `personas/${t.slice(1)}`, 'flota') : t[0] === '"' ? `<b class="flota" lang="en">${t.slice(1)}</b>` : img(t, t, FONDO.has(t) ? 'fondo' : clase(t))}</span>`; };
   lugar.className = `lienzo escena-e cielo${Math.floor(Math.random() * 3)}`; // el cielo cambia cada vez
   lugar.setAttribute('aria-hidden', 'true');
-  lugar.innerHTML = `<i class="sol-e"></i><i class="nube-e"></i><i class="nube-e dos"></i><i class="suelo-e"></i><div class="fila-e">${fijas.sort((a, b) => FONDO.has(b) - FONDO.has(a)).map(de).join('')}</div>${pasan.map((t, i) => `<span class="pasa-e ${clase(t)}" style="--i:${i}">${img(t, t, '')}</span>`).join('')}`;
+  lugar.innerHTML = `<i class="sol-e"></i><i class="nube-e"></i><i class="nube-e dos"></i><i class="suelo-e"></i>${pasan.map((t, i) => `<span class="pasa-e ${clase(t)}" style="--i:${i}">${t === 'dog' ? '<i class="anda-e"></i>' : img(t, t, '')}</span>`).join('')}<div class="fila-e">${fijas.sort((a, b) => FONDO.has(b) - FONDO.has(a)).map(de).join('')}</div>`;
 }
 
 // Confeti por toda la pantalla: poco al terminar una etapa, mucho con el oro o un nivel completo.

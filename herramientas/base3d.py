@@ -165,13 +165,16 @@ def limpia():
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
     for d in (bpy.data.meshes, bpy.data.curves, bpy.data.lights, bpy.data.cameras):
         for x in list(d): d.remove(x)
-def render(ruta, az=-24, el=20, piso=True):
+def render(ruta, az=-24, el=20, piso=True, fija=None):
+    """fija: un diccionario que guarda el encuadre del primer cuadro, para que una animación no tiemble."""
     s = bpy.context.scene; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); P = []
     for o in bpy.context.collection.objects:
         e = o.evaluated_get(dg); P += [o.matrix_world @ v.co for v in (e.data if o.type == 'MESH' else e.to_mesh()).vertices]
     a, b = math.radians(az), math.radians(el); d = Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); q = d.to_track_quat('Z', 'Y'); R = q.to_matrix(); ux, uy = R.col[0], R.col[1]
     X = [p @ ux for p in P]; Y = [p @ uy for p in P]; cx, cy = (min(X) + max(X)) / 2, (min(Y) + max(Y)) / 2; t = max(max(X) - min(X), max(Y) - min(Y)); f = t / 2.2; base = min(p.z for p in P)
-    m = sum((p @ d for p in P)) / len(P); c = ux * cx + uy * cy + d * m
+    m = sum((p @ d for p in P)) / len(P)
+    if fija is not None: cx, cy, t, f, base, m = fija.setdefault('e', (cx, cy, t * 1.06, f, 0, m))
+    c = ux * cx + uy * cy + d * m
     k = bpy.data.cameras.new('c'); k.type = 'ORTHO'; k.ortho_scale = t * 1.13; k.clip_end = 200; o = bpy.data.objects.new('c', k); o.location = c + d * 30; o.rotation_euler = q.to_euler(); s.collection.objects.link(o); s.camera = o
     for (x, y, z), fuerza, tam in (((-3.6, -4.2, 6.2), 430, 3), ((5, -3.5, 2.5), 110, 5), ((1, 5, 5), 210, 4)):
         l = bpy.data.lights.new('l', 'AREA'); l.energy = fuerza * f * f; l.size = tam * f; o = bpy.data.objects.new('l', l); o.location = c + Vector((x, y, z)) * f; o.rotation_euler = (Vector((x, y, z))).to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(o)

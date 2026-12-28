@@ -64,7 +64,7 @@ export function cargar() {
 export function iniciar(l) {
   local = l;
   if (!disponible) return;
-  cargar().catch(() => { if (lee()) { guardado = 'error'; avisa(); } });
+  if (!sinCuenta) cargar().catch(() => { if (lee()) { guardado = 'error'; avisa(); } }); // a un invitado, solo si abre Tu cuenta
   // Si en otra pestaña se entra o se sale, esta empieza de nuevo con lo que corresponde.
   addEventListener('storage', (e) => { if (e.key === SESION && (e.oldValue || '').split('|')[0] !== (e.newValue || '').split('|')[0]) location.reload(); });
   addEventListener('online', () => { if (pendiente || guardado === 'error') cargar().then(sincroniza).catch(() => {}); });

@@ -100,12 +100,13 @@ function frase(nivel, tipo) {
 const junto = (x) => (/[.,]$/.test(x) ? `<span class="nb">${x}</span>` : x);
 const dicha = (f) => `${f.map(([w, , c]) => w + c).join(' ')}.`;
 
-// El 3D se carga después del contenido; si falla, se quita su espacio.
-let tablero, tarea = 0, tecla = null;
-const carga = (document.fonts?.load('600 40px Lexend') ?? Promise.resolve()).catch(() => {})
-  .then(() => import('./tablero3d.js')).then((m) => { tablero = new m.Tablero(); tablero.sonar = Son.sonar; }).catch(() => { tablero = null; });
+// El 3D se carga cuando la primera pantalla que lo usa ya se dibujó; si falla, se quita su espacio.
+let tablero, tarea = 0, tecla = null, pide3D;
+const libre = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 900 }) : setTimeout(f, 200));
+const carga = new Promise((ya) => { pide3D = () => { pide3D = () => {}; libre(ya); }; })
+  .then(() => document.fonts?.load('600 40px Lexend')).catch(() => {}).then(() => import('./tablero3d.js')).then((m) => { tablero = new m.Tablero(); tablero.sonar = Son.sonar; }).catch(() => { tablero = null; });
 function escena(f) {
-  const n = tarea, lugar = app.querySelector('.lienzo');
+  const n = tarea, lugar = app.querySelector('.lienzo'); pide3D();
   carga.then(() => {
     if (n !== tarea || !lugar) return;
     if (tablero) f(tablero, lugar); else lugar.style.display = 'none';
@@ -206,11 +207,11 @@ function inicio() {
       </div>
     </div>
   </section>
-  ${reco.length ? `<section class="parati"><a href="#para-ti"><img src="figuras/target.webp" alt=""><span><b>Para ti</b>${reco.map((x) => x.d[1]).join(' · ')}</span><i class="b">Practicar</i></a></section>` : ''}
+  ${reco.length ? `<section class="parati"><a href="#para-ti"><img src="figuras/chicas/target.webp" alt=""><span><b>Para ti</b>${reco.map((x) => x.d[1]).join(' · ')}</span><i class="b">Practicar</i></a></section>` : ''}
   <section id="niveles">
     <h2>Elige tu nivel</h2>
     <div class="cartas cinco niv">
-      ${niveles.map((n) => `<a class="carta n${n.id}${marco(deNivelH(n.id))}" href="#nivel-${n.id.toLowerCase()}"><img class="esquina" src="figuras/${ESTAMPA[n.id]}.webp" alt=""><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>${n.puntos ? `TOEIC ${n.puntos}+` : 'Empieza aquí'}</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
+      ${niveles.map((n) => `<a class="carta n${n.id}${marco(deNivelH(n.id))}" href="#nivel-${n.id.toLowerCase()}"><img class="esquina" src="figuras/chicas/${ESTAMPA[n.id]}.webp" alt="" loading="lazy" decoding="async"><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>${n.puntos ? `TOEIC ${n.puntos}+` : 'Empieza aquí'}</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
       <a class="carta sim" href="#simulacro"><b class="letra">30</b><div><h3>Simulacro</h3><span>Parte 5 con reloj</span></div></a>
     </div>
   </section>
@@ -239,14 +240,14 @@ function atlas(s, f, filtro) {
 function nivel(n) {
   const id = n.id.toLowerCase(), ex = medallaEx(prog, n.id), van = lleno(n.id), parte = (h) => (h.length ? h.filter(Boolean).length / h.length : 0);
   const parada = (href, nombre, dibujo, h, dice = '', leccion = false) => ({ href: `#${href}`, nombre, dibujo, lleno: parte(h), marco: marco(h), dice, leccion });
-  const fig = (w) => (w[0] === '@' ? `<img src="figuras/personas/${w.slice(1)}.webp" alt="">` : `<img src="figuras/${w}.webp" alt="">`), usadas = new Set();
+  const fig = (w) => (w[0] === '@' ? `<img src="figuras/chicas/personas/${w.slice(1)}.webp" alt="" loading="lazy" decoding="async">` : `<img src="figuras/chicas/${w}.webp" alt="" loading="lazy" decoding="async">`), usadas = new Set();
   // La figura de cada parada sale de su lección, sin repetir la de otra si hay de dónde elegir.
   const deLa = (x) => { const l = DE_LECCION[x.id]?.split(' ').filter((w) => w[0] !== '"') || []; const w = l.find((y) => !usadas.has(y)) || l[0]; if (w) usadas.add(w); return w ? fig(w) : `<span class="cuatro">${TS.map((t) => icono(t)).join('')}</span>`; };
   const l = deNivel(n.id).map((x) => parada(`leccion-${x.id}`, x.nombre, x.id === 'a0-contraer' ? '<strong lang="en">I\'m</strong>' : deLa(x), deLeccionH(x), x.clave.replace(/_/g, '…'), true));
   const pon = (en, p) => l.splice(Math.min(en, l.length), 0, p), t = l.length;
   pon(1, parada(`piezas-${id}`, 'Piezas de la oración', `<span class="cuatro">${TS.map((y) => icono(y)).join('')}</span>`, P.etapasHechas(prog, n.id)));
   pon(3, parada(`palabras-${id}`, 'Palabras con figuras', fig(palabrasDe(n.id)[1].w), practica.temasDe(n.id)));
-  pon(Math.ceil(t * 0.6) + 2, parada(`historias-${id}`, 'Conversaciones y lecturas', '<span class="dos"><img src="figuras/personas/m1.webp" alt=""><img src="figuras/personas/h2.webp" alt=""></span>', historias.etapasDe(n.id)));
+  pon(Math.ceil(t * 0.6) + 2, parada(`historias-${id}`, 'Conversaciones y lecturas', '<span class="dos"><img src="figuras/chicas/personas/m1.webp" alt=""><img src="figuras/chicas/personas/h2.webp" alt=""></span>', historias.etapasDe(n.id)));
   pon(t + 3, parada(`slang-${id}`, `Slang ${n.id}`, '<strong lang="en">hey!</strong>', P.vocabHecho(prog, `S${n.id}-0`)));
   pon(t + 4, parada(`examen-${id}`, `Examen final ${n.id}`, fig(n.id === 'C1' ? 'certificate' : 'award'), [ex]));
   pantalla(`<section class="franja n${n.id}">${atras('#inicio')}<b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>${n.puntos ? `TOEIC ${n.puntos}+` : 'Para quien empieza sin saber nada'}</p></div>
@@ -467,6 +468,7 @@ function pon(q, toca = true) {
   const h = app.querySelector('.hueco'); if (!h) return;
   h.removeAttribute('role'); h.removeAttribute('aria-label');
   h.innerHTML = toca ? palabras(q.buena) : q.buena; h.className = `hueco lleno ${color(q)}`;
+  const f = h.closest('.frase'); if (f?.style.height && f.scrollHeight > f.offsetHeight) f.style.height = `${f.scrollHeight + 4}px`; // si aun así no cupo, crece en vez de cortarse
 }
 
 // Corre una ronda. plan: qué toca en cada pregunta.
@@ -1053,7 +1055,7 @@ const historias = hazHistorias({
 });
 const examenNivel = hazExamen({ atras, app, pantalla, cabeza, cierre, FORMA, foto, marcas, ingles, metal, guardar, historias, nueva, unica, existe, prog: () => prog, teclas: (f) => { tecla = f; } });
 const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0');
-const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/${x.w}.webp" alt="" width="48" height="48">`).join('');
+const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/chicas/${x.w}.webp" alt="" loading="lazy" width="48" height="48">`).join('');
 
 /* ---------- Repasar fallos ---------- */
 const porRepasar = () => P.fallosDe(prog).filter(([k]) => nombreDe(k)).length;

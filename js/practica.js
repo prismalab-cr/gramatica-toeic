@@ -16,7 +16,7 @@ import { decirPalabra, sola } from './voz.js';
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const CHECK = '<svg class="listo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.500 19 7" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-export const foto = (x, clase = '') => `<img class="figura ${clase}" src="figuras/${x.w}.webp" alt="" width="96" height="96">`;
+export const foto = (x, clase = '') => `<img class="figura ${clase}" src="figuras/${clase === 'grande' ? '' : 'chicas/'}${x.w}.webp" alt="" width="96" height="96">`;
 
 // Chispas de colores que salen de un elemento.
 export function chispas(el, n = 16) {
@@ -38,7 +38,7 @@ export function hazPractica(k) {
   const llena = (frase, w) => frase.replace('___', w);
   // Una oración sola, o un diálogo con un personaje por persona. El personaje dice quién
   // habla y también la voz: [m0] mujer, [h1] hombre.
-  const globo = (t, lado, nombre = '') => `<p class="turno ${lado ? 'der' : ''}"><span class="cara"><img src="figuras/personas/${t.slice(1, 3)}.webp" alt="${nombre ? '' : t[1] === 'm' ? 'Ella' : 'Él'}" width="52" height="60">${nombre && `<small>${nombre}</small>`}</span><span class="globo-d">${palabras(t.slice(4)).replaceAll('___', HUECO)}</span></p>`;
+  const globo = (t, lado, nombre = '') => `<p class="turno ${lado ? 'der' : ''}"><span class="cara"><img src="figuras/chicas/personas/${t.slice(1, 3)}.webp" alt="${nombre ? '' : t[1] === 'm' ? 'Ella' : 'Él'}" width="52" height="60">${nombre && `<small>${nombre}</small>`}</span><span class="globo-d">${palabras(t.slice(4)).replaceAll('___', HUECO)}</span></p>`;
   const escrita = (frase) => (/^\[/.test(frase) ? `<div class="frase dialogo" lang="en">${oir}<div>${frase.split(' // ').map((t, i) => globo(t, i % 2)).join('')}</div></div>` : `<p class="frase centro" lang="en">${oir}${palabras(frase).replace('___', HUECO)}</p>`);
   const reparto = () => { const a = `m${Math.floor(Math.random() * 4)}`, b = `h${Math.floor(Math.random() * 4)}`; return Math.random() < 0.5 ? [a, b] : [b, a]; };
   const conPersonas = (frase, g = reparto()) => (frase.includes(' // ') ? frase.split(' // ').map((t, i) => `[${g[i % 2]}]${t.replace(/^- /, '')}`).join(' // ') : frase);

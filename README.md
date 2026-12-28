@@ -34,6 +34,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/crono.js`: cuánto se tarda en cada respuesta. Con eso y los fallos, `medir()` y `flojas()` de `js/progreso.js` deciden qué recomienda "Para ti".
+- `figuras/chicas/`: copias de 180 px para donde las figuras se ven pequeñas. Se rehacen con `herramientas/chicas.py`. `figuras/anda/dog.webp` es el perro caminando, en 8 cuadros: `herramientas/figuras.py carpeta 240 40 0/1 camina`.
 - `js/camino.js`: el camino de paradas de cada nivel, con sus personajes y letreros. Todas las paradas están abiertas.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
@@ -45,6 +46,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 
 - Three.js 0.185.0: MIT.
 - onnxruntime-web 1.22.0 (`js/vendor/ort`): MIT, Microsoft Corporation.
+- Lexend (`fuentes/lexend.woff2`): SIL Open Font License 1.1, The Lexend Project Authors.
 - Firebase JS SDK 13.5.1 (`js/vendor/firebase`): Apache 2.0.
 - Voz Supertonic 3 (`voz/`): el código es MIT (`voz/LICENSE-codigo-MIT.txt`) y el modelo es OpenRAIL-M, que permite usarlo y compartirlo con condiciones de uso: están en `voz/LICENSE-modelo-OpenRAIL-M.txt` (Attachment A) y pasan a quien copie este repositorio. Copyright (c) 2026 Supertone Inc. Los archivos están modificados: divididos en partes y con dos de sus voces. Las voces son sintéticas.
 

@@ -292,3 +292,10 @@ test('las estadísticas ocultas separan fallar de tardar y sobreviven al guardad
   const u = P.importar(P.exportar(p), ['tipos']); assert.deepEqual(u.areas, p.areas); assert.deepEqual(u.ritmo, p.ritmo); assert.deepEqual(P.unir(u, u), u);
   assert.deepEqual(P.importar(btoa(JSON.stringify({ v: 2, areas: { 'V|<b>': [1, 0, 0, 1], 'V|go': [1, 5, 0, 1] } })), []).areas, {});
 });
+
+test('la página precarga justo los módulos que usa de entrada, y cada figura tiene su copia chica', () => {
+  const vistos = new Set(), raiz = new URL('../', import.meta.url), anda = (u) => { if (vistos.has(u.href)) return; vistos.add(u.href); for (const [, m] of readFileSync(u, 'utf8').matchAll(/^import .*?from '(\..*?)'/gm)) anda(new URL(m, u)); };
+  anda(new URL('js/app.js', raiz)); const pide = [...readFileSync(new URL('index.html', raiz), 'utf8').matchAll(/modulepreload" href="(.*?)"/g)].map(([, h]) => new URL(h, raiz).href);
+  assert.deepEqual(pide.sort(), [...vistos].sort());
+  for (const f of figuras) for (const x of f.palabras) assert.ok(existsSync(new URL(`figuras/chicas/${x.w}.webp`, raiz)), x.w);
+});
