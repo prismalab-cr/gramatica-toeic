@@ -207,7 +207,7 @@ function inicio() {
       </div>
     </div>
   </section>
-  ${reco.length ? `<section class="parati"><a href="#para-ti"><img src="figuras/chicas/target.webp" alt=""><span><b>Para ti</b>${reco.map((x) => x.d[1]).join(' · ')}</span><i class="b">Practicar</i></a></section>` : ''}
+  ${reco.length ? `<section class="parati"><a href="#para-ti"><img src="figuras/chicas/target.webp" alt=""><span><b>Para ti</b>${reco.map((x) => `<em>${x.d[1]}</em>`).join('')}</span><i class="b">Practicar</i></a></section>` : ''}
   <section id="niveles">
     <h2>Elige tu nivel</h2>
     <div class="cartas cinco niv">

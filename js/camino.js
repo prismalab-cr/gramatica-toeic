@@ -17,7 +17,7 @@ export function camino(nivel, l) {
   const sigue = l.findIndex((p) => p.lleno < 1 && p.leccion), ps = puntosDelCamino(l.length, sigue), alto = ps.at(-1).y + ALTO, libres = PAISAJE[nivel].filter((w) => !l.some((p) => p.dibujo.includes(`/${w}.webp`)));
   // El sendero sale por el costado de una parada, rodea su nombre y entra por arriba de la siguiente.
   const tramo = ({ x, y }, i, t) => { if (!i) return ''; const p = t[i - 1], a = p.y + 46, b = y + 40, lado = x > p.x ? 1 : -1, c = (p.x + 22 * lado - (p.x + x) / 8) / 0.75; return `M${p.x} ${a}C${c} ${a} ${c} ${b - 30} ${x} ${b}`; };
-  const traza = (hasta) => ps.slice(0, hasta + 1).map(tramo).join('');
+  const traza = (desde, hasta) => ps.map((p, i, t) => (i > desde && i <= hasta ? tramo(p, i, t) : '')).join(''); // cada tramo se dibuja una sola vez
   const adornos = ps.flatMap(({ x, y }, i) => {
     const v = Math.floor(i / 4), cosa = libres[v % libres.length], otra = libres[(v + 3) % libres.length];
     if (i % 4 === 2) { // en la curva, del lado libre
@@ -26,7 +26,7 @@ export function camino(nivel, l) {
     }
     return i % 4 === 0 && i ? [`<li class="adorno suelta-a ${v % 2 ? 'der' : 'izq'}" style="top:${y + 30}px" aria-hidden="true">${img(otra)}</li>`] : [];
   });
-  return `<ol class="sendero" style="height:${alto}px"><svg viewBox="0 0 100 ${alto}" preserveAspectRatio="none" aria-hidden="true"><path d="${traza(l.length - 1)}"/>${sigue > 0 ? `<path class="andado" d="${traza(sigue)}"/>` : sigue < 0 ? `<path class="andado" d="${traza(l.length - 1)}"/>` : ''}</svg>
+  return `<ol class="sendero" style="height:${alto}px"><svg viewBox="0 0 100 ${alto}" preserveAspectRatio="none" aria-hidden="true">${sigue < 0 ? '' : `<path d="${traza(sigue, l.length - 1)}"/>`}${sigue ? `<path class="andado" d="${traza(0, sigue < 0 ? l.length - 1 : sigue)}"/>` : ''}</svg>
     ${adornos.join('')}
     ${l.map((p, i) => `<li class="parada${i === sigue ? ' ahora' : ''}" style="left:${ps[i].x}%;top:${ps[i].y}px"><a href="${p.href}"${i === sigue ? ' aria-current="step"' : ''}>${i === sigue ? '<em>Sigue aquí</em>' : ''}<span class="disco${p.marco}">${p.dibujo}</span><b>${p.nombre}</b><span class="tramo" role="img" aria-label="${Math.round(p.lleno * 100)} por ciento"><i style="width:${p.lleno * 100}%"></i></span></a></li>`).join('')}</ol>`;
 }
