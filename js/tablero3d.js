@@ -48,10 +48,21 @@ const rebote = (k) => {
 };
 const FIESTA = ['#1f4fd8', '#e0402a', '#ff7fb5', '#0c7a5c', '#ffffff', '#5b2a86'];
 
+// Calidad según lo que aguanta el equipo: [puntos por píxel, sombra, se mueve también en reposo].
+// Empieza arriba y baja sola si los cuadros tardan. Sin tarjeta gráfica empieza en la penúltima.
+const CALIDAD = [[1.75, 1024, true], [1, 512, true], [1, 512, false], [1, 0, false]], GUARDA = 'gramatica-3d';
+function sinTarjeta() {
+  try {
+    const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+    g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n);
+  } catch { return false; }
+}
+
 export class Tablero {
   constructor() {
-    this.r = new T.WebGLRenderer({ antialias: true, alpha: true });
-    this.r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const floja = sinTarjeta(); let n = floja ? 2 : 0;
+    try { n = Math.max(n, Math.min(+sessionStorage.getItem(GUARDA) || 0, CALIDAD.length - 1)); } catch { /* sin almacenamiento */ }
+    this.r = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true;
     this.r.domElement.setAttribute('aria-hidden', 'true');
     this.r.domElement.addEventListener('click', (e) => this.tocar(e));
@@ -60,17 +71,31 @@ export class Tablero {
     this.escena.add(new T.HemisphereLight('#ffffff', '#9cc4ff', 2));
     const sol = new T.DirectionalLight('#ffffff', 2.6);
     sol.position.set(-5, 5, 11); sol.castShadow = true;
-    sol.shadow.mapSize.set(1024, 1024); sol.shadow.radius = 5;
+    sol.shadow.radius = 5; this.sol = sol;
     Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
     this.escena.add(sol);
     const piso = new T.Mesh(new T.PlaneGeometry(60, 60), new T.ShadowMaterial({ opacity: 0.22 }));
     piso.receiveShadow = true; this.escena.add(piso);
     this.tweens = new Set(); this.turno = 0; this.visible = true; this.zoom = 1; this.reloj = 0;
+    this.calidad(n);
     this.sonar = () => {}; this.puntero = [0, 0];
     addEventListener('pointermove', (e) => { this.puntero = [e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5]; }, { passive: true });
     this.ro = new ResizeObserver(() => this.medir());
     document.addEventListener('visibilitychange', () => this.pedir());
     this.io = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.pedir(); });
+  }
+
+  calidad(n) {
+    const [puntos, sombra] = CALIDAD[n]; this.nivel = n; this.lento = 0; this.cuenta = 0;
+    this.r.setPixelRatio(Math.min(devicePixelRatio, puntos));
+    this.sol.castShadow = sombra > 0; this.sol.shadow.mapSize.set(sombra || 1, sombra || 1); this.sol.shadow.map?.dispose(); this.sol.shadow.map = null;
+  }
+  // Con 14 cuadros de promedio lento, baja un escalón y lo recuerda mientras dure la visita.
+  vigila(ms) {
+    if (ms > 400 || ++this.cuenta < 6) return; // los primeros cuadros preparan la escena
+    this.lento += ((ms > 23 ? 1 : 0) - this.lento) / 14;
+    if (this.lento < 0.6 || this.nivel === CALIDAD.length - 1) return;
+    this.calidad(this.nivel + 1); try { sessionStorage.setItem(GUARDA, this.nivel); } catch { /* sin almacenamiento */ }
   }
 
   limpiar() {
@@ -133,7 +158,7 @@ export class Tablero {
     const orden = ['r', 'n', 'j', 'v'];
     for (let i = 0; turno === this.turno; i++) {
       const baja = this.piezas[orden[i % 4]], sube = this.piezas[orden[(i + 1) % 4]];
-      await this.espera(i ? 700 : 1500);
+      await this.espera(i ? (this.nivel > 1 ? 2400 : 700) : 1500);
       if (turno !== this.turno) return;
       this.flotan.delete(baja);
       await this.mover(baja, { z: 0.1, rx: 0, ry: 0, rz: 0 }, 650, rebote);
@@ -368,10 +393,12 @@ export class Tablero {
 
   pedir() {
     if (this.raf || !this.visible || !this.lugar || document.hidden) return;
+    // La primera vez se preparan los materiales antes de mover nada, para que la entrada no se trabe.
+    if (!this.listo) { if (this.listo === undefined) { this.listo = false; this.r.compileAsync(this.escena, this.cam).catch(() => {}).then(() => { this.listo = true; this.pedir(); }); } return; }
     this.antes = performance.now();
     const paso = (ahora) => {
-      this.raf = 0;
-      const dt = Math.min(Math.max(ahora - this.antes, 0), 50); this.antes = ahora;
+      this.raf = 0; this.vigila(ahora - this.antes);
+      const dt = Math.min(Math.max(ahora - this.antes, 0), 100); this.antes = ahora;
       for (const w of [...this.tweens]) {
         w.t += dt; w.f(Math.min(w.t / w.ms, 1));
         if (w.t >= w.ms) { this.tweens.delete(w); w.fin(); }
@@ -384,7 +411,7 @@ export class Tablero {
     this.raf = requestAnimationFrame(paso);
   }
 
-  vivo() { return !quieto.matches && (this.flotan.size > 0 || this.sigue); }
+  vivo() { return !quieto.matches && CALIDAD[this.nivel][2] && (this.flotan.size > 0 || this.sigue); }
 
   flotar(dt) {
     if (quieto.matches) return;
