@@ -6,7 +6,9 @@ export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / 
 export const medalla = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
 // Al corregir lo que falló, lo recuperado se suma al resultado anterior: a = { ok, n } o nada.
 export const trasCorregir = (a, ok, n) => (a ? [ok === n ? a.n : Math.floor((a.ok + (a.n - a.ok) * (ok / n)) * 4) / 4, a.n] : [ok, n]);
-export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, sugerido: '' });
+export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, sugerido: '' });
+// Sin nada practicado todavía.
+export const vacio = (p) => !['temas', 'pasos', 'sesiones', 'piezas', 'verbos', 'vocab', 'dias', 'caja'].some((c) => Object.keys(p[c] || {}).length) && !p.sugerido;
 
 export const fecha = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -86,6 +88,20 @@ export function corregir(p, k, ahora = Date.now()) {
 }
 // Los que faltan: primero los más repetidos y luego los más viejos.
 export const fallosDe = (p) => Object.entries(p.fallos).filter(([, v]) => v[0]).sort(([, a], [, b]) => b[0] - a[0] || a[1] - b[1]).map(([k, v]) => [k, v[0]]);
+
+// Estadísticas que no se muestran al practicar: en qué se falla y qué toma más tiempo.
+// areas: { clave: [respuestas, fallos, aciertos lentos, cuándo cambió] }, con claves como L|lección,
+// V|verbo, W|tema, H|conversación y T|nivel. ritmo: { formato: [cuántas, ms en promedio] }.
+// "Lento" es contra el ritmo propio en ese formato, porque escribir siempre toma más que elegir.
+export function medir(p, clave, formato, valor, ms = 0, ahora = Date.now()) {
+  if (!clave) return; const id = clave.split('|').slice(0, 2).join('|'), a = (p.areas[id] ||= [0, 0, 0, 0]), r = p.ritmo[formato] || [0, 0];
+  const falla = valor < 0.75, bien = valor >= 1 && ms > 0, lento = bien && r[0] >= 10 && ms > r[1] * 1.7;
+  if (bien) { const n = Math.min(r[0] + 1, 40); p.ritmo[formato] = [n, Math.round(r[1] + (ms - r[1]) / n)]; }
+  if (a[0] >= 12) for (const i of [0, 1, 2]) a[i] = Math.floor(a[i] / 2); // lo reciente pesa más
+  a[0]++; if (falla) a[1]++; else if (lento) a[2]++; a[3] = ahora;
+}
+// Lo que más cuesta, de más a menos: [[clave, respuestas, fallos, lentos]]. Un fallo suelto no alcanza.
+export const flojas = (p) => Object.entries(p.areas).map(([k, [n, f, l]]) => [k, n, f, l, (f + l / 2) / (n + 2)]).filter(([, n, f, l, x]) => n >= 4 && f + l / 2 >= 1.5 && x >= 0.18).sort((a, b) => b[4] - a[4]).map((x) => x.slice(0, 4));
 
 // Se guardan las 20 últimas, y siempre la mejor.
 const ultimas = (l) => { const m = l.reduce((a, b) => (b[1] / b[2] >= a[1] / a[2] ? b : a), l[0]), u = l.slice(-20); return u.includes(m) || !m ? u : [m, ...l.slice(-19)]; };
@@ -178,6 +194,8 @@ export function importar(codigo, temas) {
     const clave = /^[LVW]\|[\w-]{1,30}\|[\w' -]{1,40}$/;
     for (const [k, m] of Object.entries(x.memoria || {}).slice(0, 2000)) if (clave.test(k) && Array.isArray(m) && int(m[0]) && m[0] < SEPARA.length && dia(m[1]) && /^[a-z]{0,12}$/.test(m[2]) && int(m[3])) p.memoria[k] = [m[0], m[1], m[2] || '', m[3], int(m[4]) ? Math.min(m[4], 9) : 0];
     for (const [k, t] of Object.entries(x.trucos || {}).slice(0, 300)) if (clave.test(k) && Array.isArray(t) && typeof t[0] === 'string' && int(t[1])) p.trucos[k] = [truco(t[0]), t[1]];
+    for (const [k, a] of Object.entries(x.areas || {}).slice(0, 700)) if (/^[LVWHT]\|[\w-]{1,30}$/.test(k) && Array.isArray(a) && a.length === 4 && a.every(int) && a[1] + a[2] <= a[0]) p.areas[k] = a.slice();
+    for (const [k, r] of Object.entries(x.ritmo || {}).slice(0, 30)) if (/^\w{1,12}$/.test(k) && par(r)) p.ritmo[k] = r.slice(0, 2);
     if (/^(A0|A1|A2|B1|B2|C1)$/.test(x.sugerido)) p.sugerido = x.sugerido;
     return p;
   } catch { return null; }
@@ -195,7 +213,7 @@ export function unir(a, b) {
     return ultimas(l.sort((r, s) => (r[0] < s[0] ? -1 : r[0] > s[0] ? 1 : 0)));
   });
   p.fallos = junta(a.fallos || {}, b.fallos || {}, (x, y) => (y[1] > x[1] ? y : x));
-  for (const [c, i] of [['memoria', 3], ['trucos', 1]]) p[c] = junta(a[c] || {}, b[c] || {}, (x, y) => (y[i] > x[i] ? y : x));
+  for (const [c, i] of [['memoria', 3], ['trucos', 1], ['areas', 3], ['ritmo', 0]]) p[c] = junta(a[c] || {}, b[c] || {}, (x, y) => (y[i] > x[i] ? y : x));
   p.sugerido = a.sugerido || b.sugerido;
   return structuredClone(p);
 }

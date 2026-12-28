@@ -22,9 +22,11 @@ export function cuenta(app, pantalla, modo = 'crear') {
   if (e.modo === 'dentro') {
     const G = { si: 'Tu progreso está guardado.', guardando: 'Guardando…', error: 'Sin conexión. Se guardará cuando vuelva.' };
     marco(`<h1>Tu cuenta</h1><p class="gordo">${limpio(e.correo)}</p><p>${G[e.guardado] || ''}</p>
+      ${e.porPasar ? '<div class="pasar"><p><b>Tienes progreso de invitado en este dispositivo.</b> Puedes pasarlo a esta cuenta. Solo se puede hacer una vez.</p><button class="b" id="pasa">Transferir progreso</button></div>' : ''}
       <div class="fila"><a class="b" href="#inicio">Practicar</a><button class="b claro" id="salir">Salir</button></div>
       <button class="enlace" id="borra">Borrar mi cuenta</button>
       <form hidden><p>Se borran tu correo y todo tu progreso. No se puede deshacer. ${e.google ? 'Confirma con tu cuenta de Google.' : 'Escribe tu contraseña para confirmar.'}</p>${e.google ? '' : clave()}<button class="b peligro">Borrar para siempre</button></form>`);
+    if (q('#pasa')) q('#pasa').onclick = () => ofrece();
     q('#salir').onclick = () => hacer(Nube.salir);
     q('#borra').onclick = () => { q('form').hidden = false; q('#clave, .peligro').focus(); q('#borra').hidden = true; };
     q('form').onsubmit = (ev) => { ev.preventDefault(); hacer(async () => { await Nube.borrar(q('#clave')?.value); dice('Tu cuenta se borró.'); }); };
@@ -38,9 +40,10 @@ export function cuenta(app, pantalla, modo = 'crear') {
     q('#cambia').onclick = () => hacer(Nube.salir);
     return;
   }
-  const T = { crear: ['Crea tu cuenta', 'Tu progreso se guarda y lo sigues en cualquier dispositivo.', 'Crear cuenta'], entrar: ['Entra a tu cuenta', '', 'Entrar'], olvide: ['Cambia tu contraseña', 'Te enviamos un enlace al correo.', 'Enviar enlace'] }[modo];
+  const inv = e.invitado, pasa = inv && e.avance;
+  const T = { crear: inv ? ['Estás como invitado', `Tu progreso está solo en este dispositivo.${pasa ? ' Puedes transferirlo una vez, a una sola cuenta.' : ' Con una cuenta lo sigues en cualquier otro.'}`, 'Crear cuenta'] : ['Crea tu cuenta', 'Tu progreso se guarda y lo sigues en cualquier dispositivo.', 'Crear cuenta'], entrar: ['Entra a tu cuenta', '', 'Entrar'], olvide: ['Cambia tu contraseña', 'Te enviamos un enlace al correo.', 'Enviar enlace'] }[modo];
   marco(`<h1>${T[0]}</h1>${T[1] ? `<p>${T[1]}</p>` : ''}
-    ${modo === 'olvide' ? '' : `<button type="button" class="b claro google">${GOOGLE}Continuar con Google</button><p class="o">o con tu correo</p><div class="par"><button type="button" data-m="crear" aria-pressed="${modo === 'crear'}">Crear cuenta</button><button type="button" data-m="entrar" aria-pressed="${modo === 'entrar'}">Entrar</button></div>`}
+    ${modo === 'olvide' ? '' : `<button type="button" class="b claro google">${GOOGLE}${pasa ? 'Transferir mi progreso a Google' : 'Continuar con Google'}</button><p class="o">o con tu correo</p><div class="par"><button type="button" data-m="crear" aria-pressed="${modo === 'crear'}">Crear cuenta</button><button type="button" data-m="entrar" aria-pressed="${modo === 'entrar'}">Entrar</button></div>`}
     <form>${CORREO}${modo === 'olvide' ? '' : clave(modo === 'crear')}<button class="b">${T[2]}</button></form>
     ${modo === 'crear' ? '' : `<button class="enlace" data-m="${modo === 'olvide' ? 'entrar' : 'olvide'}">${modo === 'olvide' ? 'Volver' : 'Olvidé mi contraseña'}</button>`}${modo === 'olvide' ? '' : '<p class="nota">Al crear tu cuenta aceptas el <a href="#privacidad">aviso de privacidad</a>.</p>'}`);
   if (modo !== 'olvide') q('.google').onclick = () => hacer(async () => { await Nube.entrarGoogle(); alInicio(); });
@@ -55,15 +58,31 @@ export function cuenta(app, pantalla, modo = 'crear') {
   Nube.cargar().catch(() => dice('No hay conexión. Inténtalo otra vez.', true));
 }
 
-// La puerta: mientras no se entra, tapa la página con una ventana que no se puede cerrar.
+// Pregunta si se pasa el progreso de invitado a la cuenta que se acaba de abrir.
+export function ofrece() {
+  if (document.querySelector('#pasar')) return;
+  const d = document.createElement('dialog'), q = (s) => d.querySelector(s); d.id = 'pasar'; d.className = 'invita'; d.setAttribute('aria-labelledby', 'pasar-t');
+  d.innerHTML = `<h2 id="pasar-t">¿Transferir tu progreso de invitado?</h2><p>Pasa a <b>${limpio(Nube.estado().correo)}</b>. Solo se puede hacer una vez y a una sola cuenta. Si esta cuenta ya tenía avance, se juntan y queda tu mejor resultado.</p>
+    <button class="b" id="si">Transferir a esta cuenta</button><button class="b claro" id="no">Ahora no</button><p class="nota">Si eliges Ahora no, lo encuentras después en Tu cuenta.</p>`;
+  d.onclose = () => d.remove(); q('#no').onclick = () => d.close();
+  q('#si').onclick = async () => {
+    q('#si').disabled = q('#no').disabled = true; await Nube.transferir(); const bien = Nube.estado().guardado === 'si';
+    d.innerHTML = `<h2 id="pasar-t">Progreso transferido</h2><p>${bien ? 'Ya está guardado en tu cuenta.' : 'Ya está en tu cuenta en este dispositivo. Se subirá cuando vuelva la conexión.'}</p><button class="b">Seguir</button>`;
+    q('.b').onclick = () => d.close();
+  };
+  document.body.append(d); d.showModal();
+}
+
+// La puerta: mientras no se entra ni se sigue como invitado, tapa la página con una ventana que no se puede cerrar.
 let ventana;
 export function puerta(cerrada, seguir) {
   if (!cerrada) { const v = ventana; ventana = null; v?.close(); return; }
   if (ventana) return;
   const d = ventana = document.createElement('dialog'), q = (s) => d.querySelector(s); d.className = 'invita'; d.setAttribute('aria-labelledby', 'invita-t'); d.setAttribute('closedby', 'none');
-  d.innerHTML = `<h2 id="invita-t">Inicia sesión</h2><p>Es gratis. Tu progreso se guarda y lo sigues en cualquier dispositivo.</p>
-    <button class="b claro google">${GOOGLE}Continuar con Google</button><a class="b" href="#cuenta">Usar mi correo</a><p role="status"></p>
-    <p class="nota">Al crear tu cuenta aceptas el <a href="#privacidad">aviso de privacidad</a>.</p>`;
+  d.innerHTML = `<h2 id="invita-t">Empieza a practicar</h2><p>Es gratis. Con una cuenta sigues tu progreso en cualquier dispositivo.</p>
+    <button class="b claro google">${GOOGLE}Continuar con Google</button><a class="b" href="#cuenta">Usar mi correo</a><button class="b claro" id="sin">Entrar como invitado</button><p role="status"></p>
+    <p class="nota">Como invitado, tu progreso queda solo en este dispositivo. Al crear tu cuenta aceptas el <a href="#privacidad">aviso de privacidad</a>.</p>`;
+  q('#sin').onclick = Nube.invitar;
   d.oncancel = (e) => e.preventDefault();
   d.onclose = () => { d.remove(); if (ventana === d) { ventana = null; seguir(); } }; // si el navegador la cierra igual, vuelve
   q('.google').onclick = async () => {
@@ -74,8 +93,8 @@ export function puerta(cerrada, seguir) {
 }
 
 export const privacidad = (pantalla) => pantalla(`<section class="cuenta"><h1>Privacidad</h1>
-  <p><b>Qué guardamos:</b> tu correo y tu progreso, para que sigas en cualquier dispositivo. Si entras con Google, la cuenta incluye también tu nombre y tu foto; no los usamos.</p>
-  <p><b>En tu dispositivo:</b> queda una copia de tu progreso, que se borra al salir de la cuenta. No usamos publicidad ni medimos lo que haces.</p>
+  <p><b>Qué guardamos:</b> tu correo y tu progreso, para que sigas en cualquier dispositivo. El progreso incluye tus aciertos y fallos y cuánto tardas en responder; con eso te recomendamos qué practicar. Si entras con Google, la cuenta incluye también tu nombre y tu foto; no los usamos.</p>
+  <p><b>En tu dispositivo:</b> queda una copia de tu progreso, que se borra al salir de la cuenta. Si practicas como invitado, todo queda solo ahí y no lo recibimos. No usamos publicidad ni rastreadores.</p>
   <p><b>Dónde:</b> en Firebase, un servicio de Google. Si creas una contraseña, la guarda Google cifrada y nosotros no la vemos.</p>
   <p><b>Quién lo ve:</b> tú y quien administra esta página. No vendemos ni compartimos tus datos.</p>
   <p><b>Borrar todo:</b> entra a tu cuenta y toca Borrar mi cuenta. Se elimina en el momento.</p>

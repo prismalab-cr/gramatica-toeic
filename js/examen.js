@@ -1,5 +1,6 @@
 // Examen final de un nivel: 10, 20 o 30 preguntas de todos sus temas. No se traduce, no se oye
 // y no se dice si estuvo bien hasta el final. Lo que falle va a la lista de fallos.
+import { empieza, tardo } from './crono.js';
 import { LARGOS, armaExamen, suelta } from '../data/examen.js';
 import { niveles } from '../data/temas.js';
 import { compara } from './ortografia.js';
@@ -33,9 +34,9 @@ export function hazExamen(k) {
 
   const PIDE = { elige: 'Elige la respuesta', escribe: 'Escribe lo que falta', oracion: '¿Cuál oración está bien escrita?', palabra: '¿Cómo se dice?' };
   function corre(n, l) {
-    const dichas = [];
+    const dichas = [], tiempos = [];
     const paso = () => {
-      const i = dichas.length; if (i === l.length) { termina(n, l, dichas); return; }
+      const i = dichas.length; if (i === l.length) { termina(n, l, dichas, tiempos); return; }
       const d = l[i], escribe = d.tipo === 'escribe'; let dicho = '';
       const arriba = d.tipo === 'historia' ? d.html : d.tipo === 'palabra' ? `<div class="tarjeta">${foto(d.figura, 'grande').replace(/alt="[^"]*"/, 'alt="Figura"')}</div>` : d.texto ? `<div class="hoja" lang="en">${plano(d.texto)}</div>` : '';
       const cuerpo = d.tipo === 'historia' || d.texto ? `<h1 class="pide" lang="en">${plano(d.pide || d.frase)}</h1>` : `<h1 class="pide">${PIDE[d.tipo]}</h1>${d.frase ? frase(d.frase) : ''}`;
@@ -44,8 +45,8 @@ export function hazExamen(k) {
       const pista = escribe ? `<p class="da">${d.es ? `${d.es}<br>` : ''}${d.base ? `Usa <b lang="en">${d.base}</b> en la forma correcta. ` : ''}${d.buena.split(' ').length > 1 ? `Son ${d.buena.split(' ').length} palabras.` : 'Es 1 palabra.'}</p>` : '';
       pantalla(`<section class="quiz examen">${cabeza(i, l.length, `#${claveDe(n.id)}`)}${arriba}${cuerpo}${pista}${ops || FORMA.replace(/<button.*<\/button>/, '')}
         <div class="resp"><div><button class="enlace" id="nose">No la sé</button></div><button class="b" id="sig" disabled>${i + 1 === l.length ? 'Entregar' : 'Siguiente'}</button></div></section>`);
-      const sig = app.querySelector('#sig'), va = () => { dichas.push(dicho); paso(); };
-      sig.onclick = va; app.querySelector('#nose').onclick = () => { dicho = ''; va(); };
+      const sig = app.querySelector('#sig'), va = () => { tiempos.push(tardo()); dichas.push(dicho); paso(); };
+      empieza(); sig.onclick = va; app.querySelector('#nose').onclick = () => { dicho = ''; va(); };
       if (escribe) {
         const e = app.querySelector('.escribe input'); e.focus({ preventScroll: true }); e.oninput = () => { dicho = limpio(e.value); sig.disabled = !dicho; };
         app.querySelector('.escribe').onsubmit = (ev) => { ev.preventDefault(); if (dicho) va(); };
@@ -57,13 +58,14 @@ export function hazExamen(k) {
     paso();
   }
 
-  function termina(n, l, dichas) {
+  function termina(n, l, dichas, tiempos) {
     const p = k.prog(), notas = l.map((d, i) => califica({ ...d, existe: k.existe }, dichas[i])), ok = notas.reduce((a, b) => a + b, 0), conf = [], res = [];
     l.forEach((d, i) => {
       if (d.q) {
         P.responder(p, d.q.tema, notas[i] > 0); const o = d.q.opciones.find((y) => y[0] === dichas[i]) || [dichas[i]]; res.push({ q: d.q, ok: notas[i] === 1, dicho: o });
         if (d.q.tipo && o[1] && o[1] !== d.q.tipo) { P.confundir(p, d.q.tipo, o[1]); conf.push([d.q.tipo, o[1]]); }
       } else P.contar(p, notas[i] > 0);
+      P.medir(p, d.clave, `x_${d.tipo}`, notas[i], tiempos[i]);
       if (notas[i] < 1) P.fallar(p, d.clave);
     });
     P.cerrarSesion(p, claveDe(n.id), ok, l.length); guardar();

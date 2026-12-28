@@ -278,3 +278,17 @@ test('cada lección tiene su escena final con figuras que existen', async () => 
   for (const x of T.temas) { assert.ok(x.id in DE_LECCION, x.id); for (const t of DE_LECCION[x.id]?.split(' ') || []) assert.ok(vale(t), `${x.id}: ${t}`); }
   for (const f of figuras) { const l = deTema(f.palabras.map((y) => y.w)); assert.ok(l.length >= 4 && l.length <= 5 && l.every(vale), f.id); }
 });
+
+test('las estadísticas ocultas separan fallar de tardar y sobreviven al guardado', () => {
+  const p = P.nuevo(); assert.ok(P.vacio(p));
+  for (let i = 0; i < 12; i++) P.medir(p, 'L|tipos|0', 'elige', 1, 4000);
+  assert.deepEqual(P.flojas(p), []); assert.deepEqual(p.ritmo.elige, [12, 4000]);
+  for (let i = 0; i < 6; i++) { P.medir(p, `V|go|${i % 2 ? 'p' : 'pp'}`, 'escribe', i % 2, 9000); P.medir(p, 'W|A0-0|cat', 'elige', 1, 9000); }
+  assert.equal(p.areas['V|go'][1], 3); assert.ok(p.areas['W|A0-0'][2] >= 3); // 3 fallos; y varias lentas
+  assert.equal(P.flojas(p)[0][0], 'V|go'); assert.ok(P.flojas(p).some(([k]) => k === 'W|A0-0'));
+  for (let i = 0; i < 30; i++) P.medir(p, 'V|go|p', 'escribe', 1, 3000);
+  assert.ok(!P.flojas(p).some(([k]) => k === 'V|go')); // al mejorar deja de recomendarse
+  P.medir(p, 'T|A0|n', 'elige', 1, 0); assert.equal(p.areas['T|A0'][0], 1); // sin tiempo válido, cuenta igual
+  const u = P.importar(P.exportar(p), ['tipos']); assert.deepEqual(u.areas, p.areas); assert.deepEqual(u.ritmo, p.ritmo); assert.deepEqual(P.unir(u, u), u);
+  assert.deepEqual(P.importar(btoa(JSON.stringify({ v: 2, areas: { 'V|<b>': [1, 0, 0, 1], 'V|go': [1, 5, 0, 1] } })), []).areas, {});
+});

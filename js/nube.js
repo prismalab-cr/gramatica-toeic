@@ -1,11 +1,19 @@
-// Cuenta y progreso en línea con Firebase. Para practicar hay que entrar; quien ya
+// Cuenta y progreso en línea con Firebase. Se practica con cuenta o como invitado; quien ya
 // entró en este dispositivo puede seguir sin conexión y su avance se sube después.
+// El progreso de invitado vive solo aquí. Al entrar a una cuenta se aparta, y pasa a ella
+// solo si la persona lo pide: una vez y a una sola cuenta, porque al pasar deja de existir aparte.
 import config from './firebase-config.js';
-import { exportar, importar, nuevo, unir } from './progreso.js';
+import { exportar, importar, nuevo, unir, vacio } from './progreso.js';
 
 const SESION = 'gramatica-cuenta'; // "uid|rev": de quién es lo guardado aquí y qué versión en línea ya incluye
 const lee = () => { try { return localStorage.getItem(SESION) || ''; } catch { return ''; } };
 const anota = (v) => { try { if (v) localStorage.setItem(SESION, v); else localStorage.removeItem(SESION); } catch { /* sin almacenamiento */ } };
+
+const INVITADO = 'gramatica-invitado', APARTE = 'gramatica-aparte'; // si se practica sin cuenta, y su progreso mientras hay una cuenta abierta
+const mira = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const deja = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } };
+const apartado = () => { const s = mira(APARTE); return s ? importar(s, local.ids) : null; };
+let recien = false, sinCuenta = !!mira(INVITADO); // sinCuenta también vale si el navegador no deja guardar
 
 export const disponible = !!config.apiKey && /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 let A, F, auth, db, listo, local = { leer: nuevo, poner() {}, ids: [] };
@@ -15,10 +23,29 @@ export const alCambiar = (f) => { oyentes.add(f); };
 
 const conGoogle = (u) => !!u?.providerData.some((p) => p.providerId === 'google.com');
 // 'fuera', 'sin-verificar' o 'dentro'. guardado: '', 'si', 'guardando' o 'error'.
-export const estado = () => { const u = auth?.currentUser; return { modo: !u ? 'fuera' : u.emailVerified ? 'dentro' : 'sin-verificar', correo: u?.email || '', google: conGoogle(u), guardado }; };
+export const estado = () => { const u = auth?.currentUser; return { modo: !u ? 'fuera' : u.emailVerified ? 'dentro' : 'sin-verificar', correo: u?.email || '', google: conGoogle(u), guardado, invitado: sinCuenta, porPasar: !!mira(APARTE), avance: !vacio(local.leer()) }; };
 
 // Si aquí ya hubo sesión, no se hace esperar a Firebase (ni a la conexión) para practicar.
-export const abierta = () => !disponible || (cargado ? estado().modo === 'dentro' : !!lee());
+export const abierta = () => !disponible || sinCuenta || (cargado ? estado().modo === 'dentro' : !!lee());
+
+// Practicar sin cuenta. Si quedó progreso de invitado sin pasar, se sigue con ese.
+export function invitar() {
+  const p = apartado(); if (p) local.poner(p); deja(APARTE, '');
+  sinCuenta = true; deja(INVITADO, '1'); avisa();
+}
+// Quita de en medio lo practicado sin cuenta. Devuelve si hay algo que ofrecer pasar.
+function aparta() {
+  const p = local.leer(), antes = apartado(); sinCuenta = false; deja(INVITADO, '');
+  if (!vacio(p) && deja(APARTE, exportar(antes ? unir(antes, p) : p))) local.poner(nuevo());
+  return !!mira(APARTE);
+}
+// Una sola vez después de entrar: ¿hay que preguntar si se pasa el progreso?
+export const pregunta = () => { const r = recien && estado().modo === 'dentro'; if (r) recien = false; return r; };
+// Pasa el progreso de invitado a la cuenta abierta. De cada cosa queda el mejor resultado.
+export async function transferir() {
+  const p = apartado(); if (!p || estado().modo !== 'dentro') return;
+  local.poner(unir(local.leer(), p)); deja(APARTE, ''); cambio(); avisa(); await sincroniza();
+}
 
 export function cargar() {
   listo ||= (async () => {
@@ -38,6 +65,8 @@ export function iniciar(l) {
   local = l;
   if (!disponible) return;
   cargar().catch(() => { if (lee()) { guardado = 'error'; avisa(); } });
+  // Si en otra pestaña se entra o se sale, esta empieza de nuevo con lo que corresponde.
+  addEventListener('storage', (e) => { if (e.key === SESION && (e.oldValue || '').split('|')[0] !== (e.newValue || '').split('|')[0]) location.reload(); });
   addEventListener('online', () => { if (pendiente || guardado === 'error') cargar().then(sincroniza).catch(() => {}); });
   addEventListener('visibilitychange', () => { if (document.hidden) { if (pendiente) sincroniza(); } else if (auth?.currentUser && !auth.currentUser.emailVerified) revisar().catch(() => {}); });
 }
@@ -55,6 +84,7 @@ export function sincroniza() {
   clearTimeout(reloj); pendiente = false; guardado = 'guardando'; avisa();
   enCurso = (async () => {
     const [dueno, r] = lee().split('|');
+    if (!dueno) recien = aparta(); // lo practicado sin cuenta no se mezcla sin preguntar
     if (dueno && dueno !== u.uid) local.poner(nuevo()); // lo de este dispositivo era de otra cuenta
     if (dueno !== u.uid) anota(`${u.uid}|0`); // desde ya es de esta cuenta, aunque falle la conexión
     const rev = dueno === u.uid ? +r || 0 : -1, ref = F.doc(db, 'progreso', u.uid);

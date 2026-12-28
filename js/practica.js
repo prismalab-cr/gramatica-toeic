@@ -252,6 +252,9 @@ export function hazPractica(k) {
     if (c === 'V') { const v = verbo[a]; return v && (PASOS[b] || TIEMPOS[b]) ? [v.nivel, `<b lang="en">${v.b}</b>`, `${v.es}: ${DE[b] || 'forma'}`, 'Verbos'] : null; }
     const f = temaDe(a), x = f?.palabras.find((y) => y.w === b); return x ? [f.nivel, `<b lang="en">${x.w}</b>`, x.es, f.slang ? 'Slang' : 'Palabras'] : null;
   }
+  // Un verbo o un tema entero: [nivel, nombre, dirección], y las claves de todo lo que tiene.
+  function areaDe(c, a) { if (c === 'V') { const v = verbo[a]; return v ? [v.nivel, `Verbo <b lang="en">${v.b}</b>`, `verbo-${v.b}`] : null; } const f = temaDe(a); return f ? [f.nivel, f.slang ? `Slang ${f.nivel}` : f.nombre, dirDe(f)] : null; }
+  const clavesDe = (c, a) => (c === 'V' ? [...cuatro(verbo[a]), 'es'].map((t) => `V|${a}|${t}`) : temaDe(a).palabras.map((x) => `W|${a}|${x.w}`));
   function una(c, a, b, ...r) {
     if (c === 'V') { const v = verbo[a]; if (b === 'es' || b === 'pasado') elige(PASOS[b](v), ...r); else if (Math.random() < 0.4) elige(PASOS.elige(v, b), ...r); else escribe(PASOS.media(v, b), ...r); return; }
     const f = temaDe(a), e = Math.random() < 0.4 ? (f.slang ? 1 : 2) : 3; (f.slang ? preguntaS : pregunta)(f, e, e === 3 ? ['media', b] : b, ...r);
@@ -297,5 +300,5 @@ export function hazPractica(k) {
     const s = slang.find((x) => h === dirDe(x)); if (s) { tema(s); return true; }
     return false;
   }
-  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
+  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, areaDe, clavesDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
 }
