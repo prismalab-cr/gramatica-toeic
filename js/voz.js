@@ -69,7 +69,13 @@ const partes = (t) => paraVoz(t).split(/\n+|(?<=[.!?]["”]?)(?<!\b(?:Mr|Ms|a\.m
 
 // Un diálogo separa los turnos con " // " y dice quién habla: "[h1]Are you ready? // [m0]Yes!".
 // Devuelve cada trozo con su voz (0 mujer, 1 hombre).
-const turnos = (t) => t.split(' // ').flatMap((x) => { const m = x.match(/^\[([mh])\d\]/); return partes(m ? x.slice(4) : x).map((y) => ({ ...sinHueco(y), de: m ? +(m[1] === 'h') : voz })); });
+const turnos = (t) => t.split(' // ').flatMap((x) => { const m = x.match(/^\[([mh])\d\]/); return partes(m ? x.slice(4) : x).flatMap(enTrozos).map((y) => ({ ...y, de: m ? +(m[1] === 'h') : voz })); });
+// "The ___ is open.": con una o dos palabras antes del espacio, el modelo se las come. Esas
+// salen de las palabras grabadas, luego va el toque y después el resto de la oración.
+function enTrozos(x) {
+  const m = x.match(/^["“]?([A-Za-z]+(?: [A-Za-z]+)?) ___(?= \w+ \w)/);
+  return m ? [{ grabadas: m[1].split(' '), previo: `${m[1]}...` }, sinHueco(x.slice(m[0].length - 3))] : [sinHueco(x)];
+}
 
 // Deja lista la siguiente oración mientras la persona lee.
 export function adelantar(texto) {
@@ -129,6 +135,13 @@ export async function hablar(texto) {
   if (!vivo()) return;
   const l = turnos(texto);
   for (const [i, h] of l.entries()) {
+    if (h.grabadas) {
+      const g = await Promise.all(h.grabadas.map((w) => grabada(w, h.de))).catch(() => []); if (!vivo()) return;
+      const suenan = g.length && g.every(Boolean) ? g : [await onda(h.previo, true, h.de)]; if (!vivo()) return;
+      if (l[i + 1]?.texto) onda(l[i + 1].texto, false, l[i + 1].de).catch(() => {});
+      for (const b of suenan) { await tocar(b); if (!vivo()) return; }
+      continue;
+    }
     const b = h.solo ? soloToque() : await onda(h.texto, true, h.de); if (!vivo()) return;
     if (l[i + 1]?.texto) onda(l[i + 1].texto, false, l[i + 1].de).catch(() => {});
     await tocar(h.solo || !(h.antes || h.despues || h.medio) ? b : marca(b, h)); if (!vivo()) return;
@@ -144,9 +157,9 @@ const paquete = (k) => {
   return paquetes.get(k);
 };
 const sueltas = (t) => t.match(/[A-Za-zÀ-ÿ'’]+/g) || [];
-async function grabada(w) {
+async function grabada(w, v = voz) {
   indice ||= fetch(`${RAIZ}palabras/indice.json`).then((r) => r.json());
-  const v = voz, x = (await indice)[normal(w)]?.[v]; if (!x) return null;
+  const x = (await indice)[normal(w)]?.[v]; if (!x) return null;
   return contexto().decodeAudioData((await paquete(`${'mh'[v]}-${normal(w)[0]}`)).slice(x[0], x[0] + x[1]));
 }
 // Trae antes las grabaciones de las respuestas, para que suenen al instante.

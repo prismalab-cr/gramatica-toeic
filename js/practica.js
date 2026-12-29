@@ -171,6 +171,7 @@ export function hazPractica(k) {
   /* ---------- Vocabulario con figuras ---------- */
   const ETAPAS = [['Asocia', 'Une cada figura con su palabra'], ['Reconoce', 'Figura, palabra y significado'], ['En la oración', 'Elige la palabra que cabe'], ['Escribe', 'Mira la figura y escríbela'], ['Sin pistas', 'Solo la oración. Cada letra de ayuda resta']];
   const ETAPAS_S = [['Significa', 'Qué quiere decir'], ['En la oración', 'Elige la expresión que cabe'], ['Dilo formal', 'Cómo lo dirías en el trabajo'], ['Escribe', 'Completa y luego escríbela entera'], ['Sin pistas', 'Solo la oración. Cada letra de ayuda resta']];
+  const temasDe = (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id));
   const etapasDe = (f) => (f.slang ? ETAPAS_S : ETAPAS), dirDe = (f) => (f.slang ? `slang-${f.nivel.toLowerCase()}` : `figuras-${f.id.toLowerCase()}`);
   function vocabulario(n) {
     pantalla(`<section class="franja n${n.id}">${k.atras(`#nivel-${n.id.toLowerCase()}`, `Volver a ${n.id}`)}<b class="letra">${n.id}</b><div><h1>Palabras con figuras</h1><p>Las verás en las oraciones de este nivel.</p></div></section>
@@ -194,7 +195,7 @@ export function hazPractica(k) {
     plan ||= e === 3 ? [...todas.map((w) => ['media', w]), ...mezclar(todas).map((w) => ['entera', w])] : e || f.slang ? todas : [todas.slice(0, 4), todas.slice(4)];
     const n = plan.length, va = () => ronda({ volver: `#${dirDe(f)}`, plan, corrige: arreglo, clave: (y) => (e || f.slang ? `W|${f.id}|${e === 3 ? y[1] : y}` : null), fin(ok, conf, res, mal) {
       const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.medalla(v); P.vocabA(k.prog(), f.id, e, v); k.guardar();
-      cierre({ ok: t, n: m, salida: [f.nombre, `#${dirDe(f)}`], tema: f.slang ? [`@${mezclar(['m0', 'm1', 'm2', 'm3'])[0]}`, `"${mezclar(f.palabras.filter((y) => y.w.length < 12))[0].w}`, `@${mezclar(['h0', 'h1', 'h2', 'h3'])[0]}`] : f.palabras.map((y) => y.w), titulo: todo ? (e === 4 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), { ok: t, n: m })), sig: todo && (e < 4 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang ? ['Más slang', () => { location.hash = 'slang'; }] : [`Más palabras ${f.nivel}`, () => { location.hash = `palabras-${f.nivel.toLowerCase()}`; }]) });
+      cierre({ ok: t, n: m, salida: [f.nombre, `#${dirDe(f)}`], tema: f.slang ? [`@${mezclar(['m0', 'm1', 'm2', 'm3'])[0]}`, `"${mezclar(f.palabras.filter((y) => y.w.length < 12))[0].w}`, `@${mezclar(['h0', 'h1', 'h2', 'h3'])[0]}`] : f.palabras.map((y) => y.w), titulo: todo ? (e === 4 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), { ok: t, n: m })), sig: todo && (e < 4 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang || temasDe(f.nivel).every(Boolean) ? null : [`Más palabras ${f.nivel}`, () => { location.hash = `palabras-${f.nivel.toLowerCase()}`; }]) });
     } }, (que, i, ...a) => (f.slang ? preguntaS(f, e, que, i, ...a) : e === 0 ? asocia(f, que, i, ...a) : pregunta(f, e, que, i, ...a)));
     if (e !== 3) { va(); return; }
     const usa = new Set(plan.map((y) => y[1])); // antes de escribir se ven las palabras que van a salir
@@ -300,5 +301,5 @@ export function hazPractica(k) {
     const s = slang.find((x) => h === dirDe(x)); if (s) { tema(s); return true; }
     return false;
   }
-  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, areaDe, clavesDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id)) };
+  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, areaDe, clavesDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe };
 }

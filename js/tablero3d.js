@@ -24,14 +24,22 @@ function placa(w, h, r) {
   return s;
 }
 
+// Un texto largo va en dos renglones lo más parejos posible, para que se lea completo.
+function enDos(t) {
+  if (t.length <= 18 || !t.includes(' ')) return [t];
+  const w = t.split(' '); let mejor = [t], n = Infinity;
+  for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')], m = Math.max(l[0].length, l[1].length); if (m < n) { n = m; mejor = l; } }
+  return mejor;
+}
 function letrero(texto, w, h, px, tinta = '#0d1b33') {
   const c = document.createElement('canvas');
   c.width = w * 128; c.height = h * 128;
   const g = c.getContext('2d');
   g.fillStyle = tinta; g.font = `600 ${px}px Lexend, system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  while (g.measureText(texto).width > c.width * 0.94 && px > 12) { px -= 2; g.font = `600 ${px}px Lexend, system-ui, sans-serif`; }
-  g.fillText(texto, c.width / 2, c.height / 2 + px * 0.05);
+  const l = enDos(texto), ancho = () => Math.max(...l.map((x) => g.measureText(x).width));
+  while (ancho() > c.width * 0.94 && px > 12) { px -= 2; g.font = `600 ${px}px Lexend, system-ui, sans-serif`; }
+  l.forEach((x, i) => g.fillText(x, c.width / 2, c.height / 2 + px * (0.05 + (i - (l.length - 1) / 2) * 1.08)));
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
@@ -287,7 +295,7 @@ export class Tablero {
 
   /* ---- Puente: bloques con palabras y un hueco entre ellos ---- */
   bloque(texto, color, tinta) {
-    const w = Math.min(Math.max(texto.length * 0.34 + 0.9, 1.7), 7), g = new T.Group();
+    const w = Math.min(Math.max(Math.max(...enDos(texto).map((x) => x.length)) * 0.34 + 0.9, 1.7), 7.6), g = new T.Group();
     const m = new T.Mesh(new T.ExtrudeGeometry(placa(w, 1.6, 0.28), { depth: 0.7, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }), new T.MeshStandardMaterial({ color, roughness: 0.45 }));
     m.castShadow = m.receiveShadow = true;
     const l = letrero(texto, w, 1.4, 78, tinta); l.position.z = 0.78; m.add(l);

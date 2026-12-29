@@ -29,6 +29,8 @@ export function hazHistorias(k) {
   const { app, pantalla, cabeza, ronda, cierre, listaNiveles, activar, palabras, oir, traducir, FORMA, foto, puntosDe, presenta, practica, calificaFrase } = k;
   const facil = (f) => /^A/.test(f.nivel), dir = (c, f) => `${c === 'C' ? 'hablar' : 'leer'}-${f.id.toLowerCase()}`;
 
+  const etapasDe = (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].flatMap((c) => P.vocabHecho(k.prog(), c + f.id)));
+
   // Cuántas veces salió cada guion: siempre sigue el menos usado.
   let usos = {}; try { usos = JSON.parse(localStorage.getItem('gramatica-historias')) || {}; } catch { /* sin almacenamiento */ }
   function nueva(c, f) {
@@ -81,7 +83,7 @@ export function hazHistorias(k) {
       ronda({ volver, plan, corrige: arreglo, clave: (d) => (d.m ? `W|${f.id}|${d.m.w}` : `H|${id}|${e}`), fin(ok, conf, res, mal) {
         const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), bien = P.medalla(v); P.vocabA(k.prog(), id, e, v); k.guardar();
         cierre({ ok: t, n: m, salida: [f.nombre, volver], tema: c === 'C' ? ['@m1', '@h2', ...mezclar(f.palabras).slice(0, 2).map((y) => y.w)] : f.palabras.map((y) => y.w), titulo: bien ? (e === 4 ? `${NOMBRE[c]} completa` : `Etapa ${e + 1} lista`) : '', otraTexto: c === 'C' ? 'Otra conversación' : 'Otra lectura', otra: () => etapa(c, f, e), arreglar: mal.length && (() => etapa(c, f, e, mal, { ok: t, n: m })),
-          sig: bien && (e < 4 ? [ETAPAS[c][e + 1][0], () => etapa(c, f, e + 1)] : c === 'C' ? ['Ahora una lectura', () => { location.hash = dir('L', f); }] : ['Más temas', () => { location.hash = `historias-${f.nivel.toLowerCase()}`; }]) });
+          sig: bien && (e < 4 ? [ETAPAS[c][e + 1][0], () => etapa(c, f, e + 1)] : c === 'C' ? ['Ahora una lectura', () => { location.hash = dir('L', f); }] : etapasDe(f.nivel).every(Boolean) ? null : ['Más temas', () => { location.hash = `historias-${f.nivel.toLowerCase()}`; }]) });
       } }, (d, ...a) => dibuja(d, f, ...a));
     }
   }
@@ -166,5 +168,5 @@ export function hazHistorias(k) {
     const m = h.match(/^(hablar|leer)-(.+)$/), f = m && figura[m[2].toUpperCase()]; if (f) { tema(m[1] === 'hablar' ? 'C' : 'L', f); return true; }
     return false;
   }
-  return { ruta, una, deExamen, nombreDe, etapasDe: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].flatMap((c) => P.vocabHecho(k.prog(), c + f.id))), hechas: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].map((c) => P.vocabHecho(k.prog(), c + f.id).every(Boolean))) };
+  return { ruta, una, deExamen, nombreDe, etapasDe, hechas: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].map((c) => P.vocabHecho(k.prog(), c + f.id).every(Boolean))) };
 }

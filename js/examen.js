@@ -69,9 +69,9 @@ export function hazExamen(k) {
       if (notas[i] < 1) P.fallar(p, d.clave);
     });
     P.cerrarSesion(p, claveDe(n.id), ok, l.length); guardar();
-    const pasa = ok / l.length >= P.META, sigue = niveles[niveles.indexOf(n) + 1], mal = l.map((d, i) => [d, dichas[i], notas[i]]).filter((x) => x[2] < 1);
+    const pasa = ok / l.length >= P.META, mal = l.map((d, i) => [d, dichas[i], notas[i]]).filter((x) => x[2] < 1);
     cierre({ ok, n: l.length, conf, res, titulo: pasa ? `Examen ${n.id} aprobado` : '', tema: pasa ? ['certificate', '@m3', 'award', '@h1'] : ['@m3', 'clipboard', 'target'], salida: [`Volver a ${n.id}`, `#nivel-${n.id.toLowerCase()}`], otraTexto: 'Otro examen', otra: () => elegir(n),
-      sig: mal.length ? ['Corregir mis fallos', () => { location.hash = 'repaso'; }] : sigue && [`Ir a ${sigue.id}`, () => { location.hash = `nivel-${sigue.id.toLowerCase()}`; }] });
+      sig: mal.length ? ['Corregir mis fallos', () => { location.hash = 'repaso'; }] : null });
     if (!mal.length) return;
     const bien = (d) => (d.tipo === 'palabra' ? `<b>${d.buena}</b>` : d.tipo === 'historia' || d.texto ? `${plano(d.pide || d.frase)} <b>${d.buena}</b>` : marcas(d.frase || d.q.frase).replace('___', `<b>${d.buena}</b>`));
     app.querySelector('.fin .fila').insertAdjacentHTML('afterend', `<details class="revisa" open><summary>Lo que fallaste (${mal.length})</summary><ul class="err">${mal.map(([d, dicho, v]) => `<li><p class="verpista" lang="en">${bien(d)}</p><p class="dijo">${dicho ? `Pusiste <s lang="en">${dicho}</s>${v ? ` y ganaste ${v}` : ''}.` : 'La dejaste en blanco.'} ${d.porque ? ingles(d.porque) : ''}</p></li>`).join('')}</ul></details>`);

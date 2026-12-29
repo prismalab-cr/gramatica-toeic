@@ -14,7 +14,7 @@ export function puntosDelCamino(n, sigue = -1) {
 }
 // l = [{ href, nombre, dibujo, lleno (0 a 1), marco, dice }]. dice: lo que va en el letrero o lo que dice la persona.
 export function camino(nivel, l) {
-  const sigue = l.findIndex((p) => p.lleno < 1 && p.leccion), ps = puntosDelCamino(l.length, sigue), alto = ps.at(-1).y + ALTO, libres = PAISAJE[nivel].filter((w) => !l.some((p) => p.dibujo.includes(`/${w}.webp`)));
+  const sigue = l.findIndex((p) => p.lleno < 1), ps = puntosDelCamino(l.length, sigue), alto = ps.at(-1).y + ALTO, libres = PAISAJE[nivel].filter((w) => !l.some((p) => p.dibujo.includes(`/${w}.webp`)));
   // El sendero sale por el costado de una parada, rodea su nombre y entra por arriba de la siguiente.
   const tramo = ({ x, y }, i, t) => { if (!i) return ''; const p = t[i - 1], a = p.y + 46, b = y + 40, lado = x > p.x ? 1 : -1, c = (p.x + 22 * lado - (p.x + x) / 8) / 0.75; return `M${p.x} ${a}C${c} ${a} ${c} ${b - 30} ${x} ${b}`; };
   const traza = (desde, hasta) => ps.map((p, i, t) => (i > desde && i <= hasta ? tramo(p, i, t) : '')).join(''); // cada tramo se dibuja una sola vez
