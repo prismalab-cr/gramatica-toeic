@@ -5,6 +5,7 @@ import { porque } from '../data/porque.js';
 import { FORMAS_LARGO, largo, TIPOS_LARGO } from '../data/porque-largo.js';
 import { tema } from '../data/temas.js';
 import { verbos } from '../data/verbos.js';
+import { renglones } from './hora.js';
 import { ingles } from './ingles.js';
 import { decirPalabra } from './voz.js';
 
@@ -25,7 +26,7 @@ const dice = (w) => { const s = significado(w); return s ? `${en(w)}: ${s.es}${s
 let hoja;
 export function abreHoja(html, alCerrar) {
   if (!hoja) { hoja = document.createElement('dialog'); hoja.className = 'explica'; document.body.append(hoja); hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); }); }
-  hoja.innerHTML = `<div class="dentro">${html}</div><div class="fila"><button class="b" id="cierra">Entendido</button></div>`;
+  hoja.innerHTML = `<div class="dentro">${renglones(html)}</div><div class="fila"><button class="b" id="cierra">Entendido</button></div>`;
   hoja.onclose = () => alCerrar?.();
   hoja.querySelector('#cierra').onclick = () => hoja.close();
   hoja.querySelectorAll('.dila').forEach((b) => { b.onclick = () => decirPalabra(b.dataset.w).catch(() => {}); });

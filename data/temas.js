@@ -119,6 +119,12 @@ t('A1', 'preguntas', 'Who, when, where', 'who?', ['_? Monday=when', '_? Ms. Kim=
   () => { const o = vo(); return q(`___ did ${S()} ${o.b} ${o.o}? "[Because] ${p(l('it was important|the team needed help|there was no time before|a friend asked for it'))}."`, 'Why', ['Who', 'Where', 'When'], 'La respuesta empieza con Because: Why.'); },
   () => q(`___ does ${S()} work? "[In ${p(V.ciudades)}, near the ${p(V.edificios)}]."`, 'Where', ['Who', 'When', 'Why'], 'La respuesta es un lugar: Where.'),
   () => { const n = p(l('copies|chairs|tickets|eggs|boxes|rooms|laptops|uniforms|towels|trees|books|bottles|apples|balls')); return q(`How ___ [${n}] does ${S()} need? "${p(l('Twelve|Twenty|Fifteen|Thirty|Six'))}."`, 'many', ['much', 'long', 'often'], `${n} se cuenta: How many.`); },
+  () => p([
+    () => { const n = p(l('money|rice|furniture|luggage|paper|water')); return q(`How ___ [${n}] does ${S()} need? "${p(l('A little|A lot|Not much'))}."`, 'much', ['many', 'long', 'often'], `${n} no se cuenta: How much.`); },
+    () => { const o = vo(); return q(`How ___ does ${S()} ${o.b} ${o.o}? "[Every ${p(l('week|month|year|Monday|Friday'))}]."`, 'often', ['many', 'much', 'long'], 'La respuesta dice cada cuánto: How often.'); },
+    () => q(`How ___ is the ${p(l('movie|flight|concert|meeting|class'))}? "[${p(l('Two|Three|Four'))} hours]."`, 'long', ['many', 'much', 'often'], 'La respuesta es una duración: How long.'),
+    () => q(`___ ${p(l('laptop|guitar|desk|car|phone|camera|jacket|bicycle'))} is this? "It's [${p(V.nombresPila)}'s]."`, 'Whose', ['Who', 'Where', 'When'], "La respuesta dice de quién es, con 's: Whose."),
+  ])(),
 ]);
 
 /* ================= A2 ================= */

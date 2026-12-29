@@ -6,7 +6,7 @@ import { palabrasDe } from '../data/figuras.js';
 import { porque } from '../data/porque.js';
 import { compara, estropea } from './ortografia.js';
 import * as P from './progreso.js';
-import { conHora } from './hora.js';
+import { conHora, renglones } from './hora.js';
 import { ingles } from './ingles.js';
 import * as Son from './sonido.js';
 import { prepararMusica } from './musica.js';
@@ -125,7 +125,7 @@ const pausa = (ms) => new Promise((f) => setTimeout(f, ms));
 
 // Cambia de pantalla. Lo que quedó esperando en la anterior se cancela.
 function pantalla(html) {
-  tarea++; tecla = null; callar(); cerrar(); cierraHoja(); app.innerHTML = html;
+  tarea++; tecla = null; callar(); cerrar(); cierraHoja(); app.innerHTML = renglones(html);
   traer([...app.querySelectorAll('.ops:not(.piezas) button')].map((b) => b.textContent));
   // Los ejercicios ocupan justo la pantalla: nada se mueve al responder.
   document.body.classList.toggle('fija', html.startsWith('<section class="quiz')); scrollTo(0, 0); app.focus({ preventScroll: true }); celebra();
@@ -246,6 +246,32 @@ function atlas(s, f, filtro) {
   activar(s, () => dicha(f));
 }
 
+// Práctica extra del nivel: toca el error, con todos los temas que ya se empezaron mezclados.
+const FIG_ERROR = { A0: 'key', A1: 'clipboard', A2: 'scissors', B1: 'toolbox', B2: 'hammer', C1: 'scrutiny' };
+const mejorError = (n) => Math.max(0, ...(prog.sesiones[`errores-${n.toLowerCase()}`] || []).map(([, ok, t]) => P.medalla(P.quinto(ok, t))));
+const vistos = (n) => deNivel(n).filter((x) => !x.lectura && (prog.temas[x.id] || prog.pasos[x.id]?.some(Boolean) || prog.sesiones[x.id]?.length));
+function errores(n) {
+  const l = vistos(n.id), aqui = `#nivel-${n.id.toLowerCase()}`, prox = deNivel(n.id).find((x) => !x.lectura);
+  pantalla(`<section class="ancho avances">${atras(aqui, `Volver a ${n.id}`)}<h1>Toca el error</h1>
+    ${l.length ? `<p>10 oraciones con un error, de ${l.length === 1 ? 'el tema que ya viste' : `los ${l.length} temas que ya viste`} en ${n.id}. Se agregan más a medida que avanzas.</p>
+    <div class="fila"><button class="b" id="va">Empezar</button></div>
+    <h2>Temas que entran</h2><div class="plan suelto">${l.map((x) => `<a href="#leccion-${x.id}"><span class="chip n${n.id}">${n.id}</span><span>${x.nombre}</span></a>`).join('')}</div>`
+    : `<p class="gordo">Todavía no has visto temas de ${n.id}</p><p>Esta práctica mezcla los temas que ya empezaste en el nivel. Haz una lección y vuelve.</p><div class="fila"><a class="b" href="#leccion-${prox.id}">Ir a ${prox.nombre}</a></div>`}</section>`);
+  if (l.length) app.querySelector('#va').onclick = () => juegaErrores(n);
+}
+function juegaErrores(n, plan, arreglo) {
+  if (!plan) { // todos los temas por turnos, y dentro de cada uno otra variante
+    const l = mezclar(vistos(n.id)).map((x) => [x.id, mezclar(x.plantillas.map((_, i) => i))]);
+    plan = Array.from({ length: 10 }, (_, i) => { const [id, v] = l[i % l.length]; return [id, v[Math.floor(i / l.length) % v.length]]; });
+  }
+  const id = `errores-${n.id.toLowerCase()}`;
+  ronda({ volver: `#${id}`, plan, corrige: arreglo, fin(ok, conf, res, mal) {
+    const [t, m] = P.trasCorregir(arreglo, ok, plan.length); P.cerrarSesion(prog, id, t, m); guardar();
+    cierre({ ok: t, n: m, conf, res, titulo: t / m >= P.META ? 'Errores corregidos' : '', tema: ['@h1', FIG_ERROR[n.id], 'target'], otra: () => juegaErrores(n), salida: [`Volver a ${n.id}`, `#nivel-${n.id.toLowerCase()}`],
+      arreglar: mal.length && (() => juegaErrores(n, dobles(mal), { ok: t, n: m })) });
+  } }, ([tm, v], ...a) => corrige(nueva(tm, v), ...a));
+}
+
 // Un nivel es un camino: cada lección es una parada y entre ellas van las prácticas del nivel.
 function nivel(n) {
   const id = n.id.toLowerCase(), ex = medallaEx(prog, n.id), van = lleno(n.id), parte = (h) => (h.length ? h.filter(Boolean).length / h.length : 0);
@@ -259,7 +285,8 @@ function nivel(n) {
   pon(3, parada(`palabras-${id}`, 'Palabras con figuras', fig(palabrasDe(n.id)[1].w), practica.temasDe(n.id)));
   pon(Math.ceil(t * 0.6) + 2, parada(`historias-${id}`, 'Conversaciones y lecturas', '<span class="dos"><img src="figuras/chicas/personas/m1.webp" alt=""><img src="figuras/chicas/personas/h2.webp" alt=""></span>', historias.etapasDe(n.id)));
   pon(t + 3, parada(`slang-${id}`, `Slang ${n.id}`, '<strong lang="en">hey!</strong>', P.vocabHecho(prog, `S${n.id}-0`)));
-  pon(t + 4, parada(`examen-${id}`, `Examen final ${n.id}`, fig(n.id === 'C1' ? 'certificate' : 'award'), [ex]));
+  pon(t + 4, parada(`errores-${id}`, 'Toca el error', fig(FIG_ERROR[n.id]), [mejorError(n.id)]));
+  pon(t + 5, parada(`examen-${id}`, `Examen final ${n.id}`, fig(n.id === 'C1' ? 'certificate' : 'award'), [ex]));
   pantalla(`<section class="franja n${n.id}">${atras('#inicio')}<b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>${n.puntos ? `TOEIC ${n.puntos}+` : 'Para quien empieza sin saber nada'}</p></div>
     <div class="lleva" role="img" aria-label="Llevas ${Math.floor(van * 100)} por ciento"><span><i style="width:${van * 100}%"></i></span><b>${van && van < 0.01 ? 1 : Math.floor(van * 100)}%</b></div></section>
   <section class="ruta">${camino(n.id, l)}</section>`);
@@ -357,7 +384,7 @@ function progreso(aviso = '') {
 }
 
 // Niveles de cada lección, del más fácil al examen final.
-const NIVELES = (x) => [['Entiende', 'El porqué, una idea a la vez'], ['Identifica', x.tipado ? 'De una palabra a toda la oración' : x.lectura ? 'Toca dónde está el dato' : 'Toca la pista'], ['Elige', 'Cuatro opciones'], x.lectura ? ['Contra reloj', 'Un solo intento'] : ['Corrige', 'Toca el error y arréglalo'], ['Escribe', 'Completa las letras y luego escribe la palabra entera'], ['Examen final', '10 preguntas, sin ayuda'], ['Reto', 'Escribe la oración entera de memoria']];
+const NIVELES = (x) => [['Entiende', 'El porqué, una idea a la vez'], ['Identifica', x.tipado ? 'De una palabra a toda la oración' : x.lectura ? 'Toca dónde está el dato' : 'Toca la pista'], ['Elige', 'Cuatro opciones'], x.lectura ? ['Contra reloj', 'Un solo intento'] : ['Corrige', 'Toca el error y arréglalo'], ['Escribe', SIN_PISTAS.has(x.id) ? 'Completa las letras, escribe la palabra entera y termina sin pistas' : 'Completa las letras y luego escribe la palabra entera'], ['Examen final', '10 preguntas, sin ayuda'], ['Reto', 'Escribe la oración entera de memoria']];
 const abrir = [
   (x) => mira(x),
   (x) => (x.tipado ? leccionR(x, 1, mezclar(TS).map((t, i) => [i < 2 ? 0 : 1, t]).concat([[2, mezclar(TS)[0]], [3, 'v']]), ([k, t], ...a) => piezas(k, x.nivel, ...a, t)) : buscaPista(x)),
@@ -608,10 +635,11 @@ function pistaEscrita(q) {
 }
 // Escribe: se completa la oración con la palabra escrita.
 // oida: se escucha la oración completa y se escribe la palabra que falta.
-function escribe(q, i, total, res, volver, fin, serio, media, oida) {
+// solo: sin ninguna pista a la vista; hay que deducir la palabra de la oración.
+function escribe(q, i, total, res, volver, fin, serio, media, oida, solo) {
   pantalla(`<section class="quiz">${cabeza(i, total, volver, res, serio ? '' : traducir)}
-    ${oida ? '<h1 class="pide">Escucha y escribe lo que falta</h1>' : ''}<p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>${tr(q)}
-    <p class="da">${oida ? 'Toca el altavoz para oírla otra vez.' : media ? `<span class="tapada" lang="en">${tapada(q.buena)}</span>` : pistaEscrita(q)}${serio ? '' : ` ${AYUDA}`}</p>
+    ${oida ? '<h1 class="pide">Escucha y escribe lo que falta</h1>' : solo ? '<h1 class="pide">Sin pistas: analiza y escribe la palabra</h1>' : ''}<p class="frase centro" lang="en">${serio ? '' : oir}${conHueco(q.frase, !serio)}</p>${tr(q)}
+    ${solo ? '' : `<p class="da">${oida ? 'Toca el altavoz para oírla otra vez.' : media ? `<span class="tapada" lang="en">${tapada(q.buena)}</span>` : pistaEscrita(q)}${serio ? '' : ` ${AYUDA}`}</p>`}
     ${FORMA}
     <div class="resp" aria-live="polite"></div>
     <div class="lienzo"></div></section>`);
@@ -671,12 +699,18 @@ function porEscribir(x, v) {
 }
 // Primero se completan las letras de varias palabras; después esas mismas se escriben
 // enteras en otras oraciones. Cierra con una palabra mal escrita y una lección anterior.
+const SIN_PISTAS = new Set(['preguntas']);
 function escribeTodo(x) {
   const v = x.lectura ? [] : x.plantillas.map((_, i) => i).filter((i) => Array.from({ length: 6 }, () => x.plantillas[i]()).some(sePuede));
   // Todo se decide antes de empezar, para poder presentar las palabras: [cómo, lección, variante, palabra].
   const deOtra = () => { const y = tema[mezcla(x)], vs = y.plantillas.map((_, i) => i).filter((i) => Array.from({ length: 6 }, () => y.plantillas[i]()).some(sePuede)); return vs.length ? ['entera', y.id, ...porEscribir(y, [elige(vs, 1)[0]])[0]] : null; };
   const plan = (x.lectura ? [deOtra(), deOtra(), ['letras'], deOtra(), deOtra()] : ((l) => [...l.map((y) => ['media', x.id, ...y]), ...mezclar(l).map((y) => ['entera', x.id, ...y]), ['letras'], deOtra()])(porEscribir(x, v))).filter(Boolean);
-  leccionR(x, 4, plan, ([que, id, i, w], ...a) => (que === 'letras' ? malEscrita(x, ...a) : escribe(escribible(id, i, w), ...a, false, que === 'media')));
+  // En Who, when, where, las mismas palabras y las demás de la lección se escriben al final sin pistas.
+  if (SIN_PISTAS.has(x.id)) {
+    const todas = new Map(); x.plantillas.forEach((f, i) => { for (let k = 0; k < 60; k++) { const c = f(); if (sePuede(c)) todas.set(suBuena(c), i); } });
+    plan.splice(plan.findLastIndex((y) => y[0] === 'entera' && y[1] === x.id) + 1, 0, ...mezclar([...todas]).map(([w, i]) => ['sola', x.id, i, w]));
+  }
+  leccionR(x, 4, plan, ([que, id, i, w], ...a) => (que === 'letras' ? malEscrita(x, ...a) : escribe(escribible(id, i, w), ...a, false, que === 'media', false, que === 'sola')));
 }
 
 // Una pregunta de opciones a un solo intento, para el examen final.
@@ -730,7 +764,7 @@ function deMemoria(x, plan, arreglo) {
     const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.medalla(v), prox = temas[temas.indexOf(x) + 1]; P.paso(prog, x.id, 5, v); guardar();
     cierre({ x, ok: t, n: m, conf, res, titulo: todo ? 'Reto superado' : '', otra: () => deMemoria(x), arreglar: mal.length && (() => deMemoria(x, dobles(mal).concat(mal).slice(0, mal.length * 2), { ok: t, n: m })), sig: todo && prox && ['Próxima lección', () => { location.hash = `leccion-${prox.id}`; }] });
   } }, (_, i, total, res, volver, fin) => {
-    const q = uno(), t = llena(q), pistas = t.split(' ').map((w) => `${w.match(/[\w$]/)?.[0] || w[0]}…`).join(' ');
+    const q = uno(), t = llena(q), pistas = t.split(' ').map((w) => `${w[0] === '"' ? '"' : ''}${w.match(/[\w$]/)?.[0] || w[0]}…${w.endsWith('?') ? '?' : ''}`).join(' ');
     pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
       <h1 class="pide">Memoriza la oración</h1>
       <p class="frase centro" lang="en">${oir}${palabras(t)}</p>${tr(q)}
@@ -740,7 +774,7 @@ function deMemoria(x, plan, arreglo) {
     const f = app.querySelector('.frase'), fo = app.querySelector('form'), e = fo.querySelector('input'), b = app.querySelector('#tapa'); let listo = false, tapada = false;
     f.style.height = `${f.scrollHeight}px`; const leer = activar(app, () => t, facil(x.nivel)); escena(ESC(q));
     const visto = f.innerHTML; const tapar = (si) => {
-      tapada = si; f.innerHTML = si ? `<span class="iniciales">${pistas}</span>` : visto; f.animate?.([{ opacity: 0, transform: 'scaleY(.6)' }, { opacity: 1, transform: 'none' }], { duration: quieto.matches ? 0 : 260 });
+      tapada = si; f.innerHTML = si ? renglones(`<span class="iniciales">${pistas}</span>`) : visto; f.animate?.([{ opacity: 0, transform: 'scaleY(.6)' }, { opacity: 1, transform: 'none' }], { duration: quieto.matches ? 0 : 260 });
       app.querySelector('.pide').textContent = si ? 'Ahora escríbela completa' : 'Memoriza la oración'; b.textContent = si ? 'Verla otra vez' : 'Ya la tengo'; b.classList.toggle('claro', si);
       fo.classList.toggle('espera', !si); if (si) { callar(); e.focus({ preventScroll: true }); } else { f.querySelector('.oir').onclick = leer; }
     };
@@ -748,7 +782,7 @@ function deMemoria(x, plan, arreglo) {
     fo.onsubmit = (ev) => {
       ev.preventDefault(); if (listo || !tapada || !e.value.trim()) return;
       const { ok, titulo, html } = calificaFrase(e.value, t); listo = true; e.disabled = fo.querySelector('button').disabled = b.disabled = true;
-      f.innerHTML = html; f.classList.add('verpista');
+      f.innerHTML = renglones(html); f.classList.add('verpista');
       if (sola()) leer(); fin(ok, { titulo, porque: q.porque, q, dicho: [e.value.trim().replace(/[<>&]/g, '')], clase: 'escribe' });
       carga.then(() => mueve(q, q.opciones[0], ok > 0, ok === 1));
     };
@@ -1182,7 +1216,7 @@ function deHoy() {
 
 const LIBRES = /^(cuenta|entrar|privacidad)$/;
 function ruta() {
-  const h = location.hash.slice(1), x = h.startsWith('leccion-') && tema[h.slice(8)], n = niveles.find((v) => h === `nivel-${v.id.toLowerCase()}`), pz = niveles.find((v) => h === `piezas-${v.id.toLowerCase()}`);
+  const h = location.hash.slice(1), x = h.startsWith('leccion-') && tema[h.slice(8)], n = niveles.find((v) => h === `nivel-${v.id.toLowerCase()}`), pz = niveles.find((v) => h === `piezas-${v.id.toLowerCase()}`), er = niveles.find((v) => h === `errores-${v.id.toLowerCase()}`);
   // Para practicar hay que entrar. La cuenta y el aviso de privacidad se ven sin haber entrado.
   const cerrada = !Nube.abierta() && !LIBRES.test(h);
   if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
@@ -1193,6 +1227,7 @@ function ruta() {
   else if (x) leccion(x);
   else if (n) nivel(n);
   else if (pz) reto(pz);
+  else if (er) errores(er);
   else if (practica.ruta(h) || historias.ruta(h) || perfil.ruta(h) || examenNivel.ruta(h)) { /* ya se dibujó */ }
   else if (h === 'plan') plan();
   else if (h === 'ajustes') ajustes();

@@ -4,7 +4,7 @@ import { crear, deNivel, niveles, temas } from '../data/temas.js';
 import { marcada } from '../data/piezas.js';
 import { porque } from '../data/porque.js';
 import { compara, estropea } from '../js/ortografia.js';
-import { conHora, paraVoz } from '../js/hora.js';
+import { conHora, paraVoz, renglones } from '../js/hora.js';
 import { significado } from '../data/diccionario.js';
 import * as V from '../data/vocabulario.js';
 import { areas, otraArea } from '../data/areas.js';
@@ -298,4 +298,21 @@ test('la página precarga justo los módulos que usa de entrada, y cada figura t
   anda(new URL('js/app.js', raiz)); const pide = [...readFileSync(new URL('index.html', raiz), 'utf8').matchAll(/modulepreload" href="(.*?)"/g)].map(([, h]) => new URL(h, raiz).href);
   assert.deepEqual(pide.sort(), [...vistos].sort());
   for (const f of figuras) for (const x of f.palabras) assert.ok(existsSync(new URL(`figuras/chicas/${x.w}.webp`, raiz)), x.w);
+});
+
+test('la respuesta de una pregunta va en su propio renglón', () => {
+  assert.equal(renglones('Who sold it? "Mr. Garcia."'), 'Who sold it?<br>"Mr. Garcia."');
+  assert.equal(renglones('<button>it</button>?</span> "<mark>Mr. Garcia</mark>."'), '<button>it</button>?</span><br>"<mark>Mr. Garcia</mark>."');
+  assert.equal(renglones('Can I have water, please? It is hot.'), 'Can I have water, please? It is hot.');
+});
+
+test('en Who, when, where salen todas las palabras de pregunta', () => {
+  const v = new Set(); for (let i = 0; i < 1500; i++) v.add(crear('preguntas', new Set()).buena);
+  assert.deepEqual([...v].sort(), ['When', 'Where', 'Who', 'Whose', 'Why', 'long', 'many', 'much', 'often']);
+});
+
+test('la práctica de tocar el error se guarda, pasa entre dispositivos y da puntos', async () => {
+  const { logros } = await import('../js/puntos.js'), p = P.nuevo(); P.cerrarSesion(p, 'errores-a1', 10, 10);
+  const q = P.importar(P.exportar(p), temas.map((x) => x.id));
+  assert.equal(q.sesiones['errores-a1'].length, 1); assert.equal(logros(q)['T|A1|5'], 400);
 });

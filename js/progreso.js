@@ -186,7 +186,7 @@ export function importar(codigo, temas) {
       const c = x.caja?.[id];
       if (c && int(c.e) && c.e < 3 && dia(c.para)) p.caja[id] = { e: c.e, para: c.para };
     }
-    for (const id of [...temas, 'simulacro', 'nivel', ...['a0', 'a1', 'a2', 'b1', 'b2', 'c1'].map((n) => 'examen-' + n)]) {
+    for (const id of [...temas, 'simulacro', 'nivel', ...['a0', 'a1', 'a2', 'b1', 'b2', 'c1'].flatMap((n) => ['examen-' + n, 'errores-' + n])]) {
       const s = x.sesiones?.[id];
       if (Array.isArray(s)) p.sesiones[id] = s.filter((r) => Array.isArray(r) && dia(r[0]) && int(r[1] * 4) && int(r[2]) && r[2] > 0 && r[1] <= r[2]).map((r) => r.slice(0, 3)).slice(-20);
     }

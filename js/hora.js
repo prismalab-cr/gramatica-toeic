@@ -15,3 +15,6 @@ export function conHora(s, en24, suelta = false) {
 }
 // Para leer en voz alta siempre se dice en 12 horas.
 export const paraVoz = (s) => s.replace(/\b(\d\d:\d\d)\b(?! ?[ap]\.m\.)/g, (_, t) => a12(t));
+
+// Una respuesta va en su propio renglón, debajo de la pregunta: Who sold it? / "Mr. Garcia."
+export const renglones = (html) => html.replace(/(\?["”]?(?:<\/[^>]+>)*)\s+(?=(?:<[^>]+>)*["“])/g, '$1<br>');

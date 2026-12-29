@@ -20,6 +20,7 @@ export function logros(p) {
   }
   for (const n of Object.keys(VALE)) {
     if (p.piezas[n]) P.etapasHechas(p, n).forEach((m, k) => pon(`T|${n}|${k}`, n, m));
+    pon(`T|${n}|5`, n, Math.max(0, ...(p.sesiones[`errores-${n.toLowerCase()}`] || []).map(([, ok, t]) => P.medalla(P.quinto(ok, t))))); // Toca el error
     pon(`E|${n}`, n, Math.max(0, ...(p.sesiones[`examen-${n.toLowerCase()}`] || []).map(([, ok, t]) => P.medalla(P.quinto(ok, t)))), EXAMEN);
   }
   for (const id of Object.keys(p.vocab)) P.vocabHecho(p, id).forEach((m, k) => pon(`W|${id}|${k}`, id.match(/[ABC]\d/)[0], m));
