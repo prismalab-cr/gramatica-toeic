@@ -59,10 +59,10 @@ function guardar() {
   Nube.cambio(); escribeAqui(); Pub.pronto(() => prog, () => perfil.choco());
 }
 // Puntos: `tenia` es lo conseguido hasta el último cobro y `mejorSerie`, los aciertos seguidos que más valen desde entonces.
-let tenia = logros(prog), mejorSerie = prog.seguidas[0];
+let tenia = logros(prog), mejorSerie = prog.seguidas[0], porVer = 0; // porVer: ganado, pero sin mostrar sus monedas
 const suma1 = (valor) => { mejorSerie = Math.max(mejorSerie, P.seguir(prog, valor)); };
 function cobra() {
-  const g = cobrar(prog, tenia, mejorSerie); tenia = g.ahora; mejorSerie = prog.seguidas[0]; if (g.gana) { guardar(); perfil.arriba(true); } return g;
+  const g = cobrar(prog, tenia, mejorSerie); tenia = g.ahora; mejorSerie = prog.seguidas[0]; if (g.gana) { guardar(); porVer += g.gana; }
 }
 function escribeAqui() {
   try { localStorage.setItem(CLAVE, JSON.stringify(prog)); localStorage.setItem(FRASES, [...usadas].slice(-30000).join(',')); } catch { /* sin almacenamiento */ }
@@ -125,7 +125,7 @@ const pausa = (ms) => new Promise((f) => setTimeout(f, ms));
 
 // Cambia de pantalla. Lo que quedó esperando en la anterior se cancela.
 function pantalla(html) {
-  tarea++; tecla = null; callar(); cerrar(); cierraHoja(); app.innerHTML = renglones(html);
+  tarea++; tecla = null; perfil.corta(); callar(); cerrar(); cierraHoja(); app.innerHTML = renglones(html);
   traer([...app.querySelectorAll('.ops:not(.piezas) button')].map((b) => b.textContent));
   // Los ejercicios ocupan justo la pantalla: nada se mueve al responder.
   document.body.classList.toggle('fija', html.startsWith('<section class="quiz')); scrollTo(0, 0); app.focus({ preventScroll: true }); celebra();
@@ -1053,7 +1053,7 @@ function nivelDeRuta(h) {
 }
 function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, otraTexto = 'Otra vez, frases nuevas', salida, arreglar, tema: figs, dice }) {
   for (const k of aprendido()) if (!prog.memoria[k]) P.aprender(prog, k); guardar(); // lo recién completado vuelve mañana
-  const g = cobra();
+  cobra(); const monedas = porVer; porVer = 0;
   const buena = ok / n >= P.META, m = P.medalla(P.quinto(ok, n)), porTema = {}, niv = document.documentElement.dataset.nivel;
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
   const flojos = x ? [] : Object.keys(porTema).filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]);
@@ -1066,7 +1066,6 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     <div class="lienzo"></div>
     <div><div class="nota-m${metal(m)}" data-m="${m}"><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p></div>
     <h1>${completo ? `Nivel ${niv} completo` : titulo || (buena ? elige(['Muy bien', 'Así se hace', 'Qué buen trabajo', 'Vas avanzando'], 1)[0] : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1>${dice ? `<p>${dice}</p>` : buena ? '' : '<p>Se pasa con 80.</p>'}
-    ${perfil.premio(g, buena, m)}
     ${niv ? `<div class="sube-n" role="img" aria-label="Llevas ${Math.round(van * 100)} por ciento del nivel ${niv}"><b class="chip n${niv}">${niv}</b><span><i style="width:${antes * 100}%"></i></span><b>${van && van < 0.01 ? 1 : Math.floor(van * 100)}%</b></div>` : ''}</div>
     <div class="fila">${prin ? '<button class="b" id="sigue"></button>' : ''}${otra ? `<button class="b ${prin ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="#inicio">Volver al inicio</a></div>
     ${porRepasar() && !/^#repaso/.test(location.hash) && prin?.[0] !== REPASA ? `<p class="nota"><a href="#repaso">Repasar tus fallos</a> (${porRepasar()})</p>` : ''}
@@ -1076,7 +1075,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   </section>`);
   const lugar = app.querySelector('.fin .lienzo'), t = figs || (x && DE_LECCION[x.id]?.split(' '));
   if (t) { pintaEscena(lugar, t.length > 5 ? deTema(t) : t); Son.sonar(buena ? 'fin' : 'toc'); } else escena((tb, l) => tb.fiesta(l, buena));
-  estrena(); if (buena) lluvia(completo ? 160 : m === 3 ? 90 : 36);
+  perfil.vuela(monedas); estrena(); if (buena) lluvia(completo ? 160 : m === 3 ? 90 : 36);
   requestAnimationFrame(() => setTimeout(() => { const i = app.querySelector('.sube-n i'); if (i) i.style.width = `${van * 100}%`; }, 500));
   app.querySelectorAll('.recs button').forEach((b, i) => { b.onclick = recomienda[i][2]; });
   if (prin) { const b = app.querySelector('#sigue'); b.textContent = prin[0]; b.onclick = prin[1]; }
@@ -1227,7 +1226,7 @@ function ruta() {
   // Para practicar hay que entrar. La cuenta y el aviso de privacidad se ven sin haber entrado.
   const cerrada = !Nube.abierta() && !LIBRES.test(h);
   if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
-  puerta(cerrada, ruta); perfil.pide(); toeic?.para();
+  puerta(cerrada, ruta); porVer = 0; perfil.pide(); toeic?.para();
   const color = cerrada ? '' : nivelDeRuta(h); document.documentElement.dataset.nivel = color; if (color) pctAntes[color] = lleno(color);
   if (h === 'palabras') { location.replace(`#palabras-${nivelDe().toLowerCase()}`); return; }
   if (cerrada) inicio();

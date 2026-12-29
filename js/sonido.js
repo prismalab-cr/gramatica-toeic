@@ -90,4 +90,15 @@ export const despuesDe = (p) => { palabra = Promise.race([p.catch(() => {}), new
 const toca = (cual) => { if (activo && ctx?.state === 'running') S[cual]?.(); };
 export function sonar(cual) { if (cual === 'bien' || cual === 'mal') palabra.then(() => toca(cual)); else toca(cual); }
 export const estrella = (n) => { if (activo && ctx?.state === 'running') { tecla([0, 4, 7, 12, 16][n - 1], 0, 0.18, 0.9); tecla([7, 11, 14, 19, 24][n - 1], 0.07, 0.1, 0.9); } };
+// Monedas que caen al saldo, una por cada tiempo de la lista (en segundos). Un tintineo corto que va subiendo
+// por la escala, bajito para que muchas no cansen; la última cierra con dos notas. Devuelve cómo cortarlo.
+export function monedas(tiempos) {
+  if (!activo || ctx?.state !== 'running' || !tiempos.length) return () => {};
+  const n = tiempos.length, sube = [0, 2, 4, 7, 9, 12, 14, 16, 19], g = ctx.createGain(), t0 = ctx.currentTime, fuerte = 0.15 / (1 + n / 16);
+  const tin = (semis, en, v, dura) => { const f = 1046.5 * 2 ** (semis / 12), t = t0 + en; for (const [m, x, d] of [[1, 1, 1], [2.76, 0.32, 0.45], [5.4, 0.12, 0.18]]) { const o = ctx.createOscillator(), e = ctx.createGain(); o.frequency.value = f * m; e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(v * x, t + 0.003); e.gain.exponentialRampToValueAtTime(0.0001, t + dura * d); o.connect(e).connect(g); o.start(t); o.stop(t + dura * d + 0.02); } };
+  g.connect(salida());
+  tiempos.forEach((t, i) => tin(sube[n < 2 ? 4 : Math.round((i / (n - 1)) * Math.min(n + 1, sube.length - 1))], t, fuerte * (0.85 + Math.random() * 0.3), 0.26));
+  const fin = tiempos.at(-1) + 0.09; tin(12, fin, 0.09, 0.5); tin(19, fin + 0.08, 0.08, 0.8);
+  return () => g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+}
 export const contexto = () => (preparar(), ctx);

@@ -29,11 +29,16 @@ export function hazPerfil({ app, pantalla, atras, guardar, prog, repinta }) {
   let choca = false, dialogo = null;
   const pon = (c) => { const p = prog(); p.perfil = { nombre: '', avatar: '', marco: '', fondo: '', nivel: false, racha: false, visible: true, ...p.perfil, ...c, al: Date.now() }; guardar(); arriba(); };
 
-  // Figura y puntos, siempre a la vista arriba.
-  function arriba(salta) {
+  // Figura y puntos, siempre a la vista arriba. falta: lo ganado que todavía va en camino.
+  let falta = 0;
+  const cifra = () => Pt.texto(Math.floor(Math.max(0, Pt.saldo(prog()) - falta) / 10) * 10);
+  function saldoYa() {
+    const a = document.getElementById('ficha'), b = q('b', a); if (!b) return; b.textContent = cifra();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) a.animate([{ scale: 1 }, { scale: 1.09, offset: 0.35 }, { scale: 1 }], { duration: 170, easing: 'ease-out' });
+  }
+  function arriba() {
     const a = document.getElementById('ficha'), p = prog(); a.hidden = !p.perfil.nombre || !Nube.abierta(); if (a.hidden) return;
-    a.innerHTML = `${retrato(p.perfil, 36)}<b>${Pt.texto(Math.floor(Pt.saldo(p) / 100) * 100)}</b>${MONEDA}`; a.setAttribute('aria-label', `Tu perfil. Tienes ${pts(Pt.saldo(p))}`);
-    if (salta) a.animate([{ scale: 1 }, { scale: 1.18, offset: 0.4 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+    a.innerHTML = `${retrato(p.perfil, 36)}<b>${cifra()}</b>${MONEDA}`; a.setAttribute('aria-label', `Tu perfil. Tienes ${pts(Pt.saldo(p))}`);
   }
 
   /* ---------- Nombre ---------- */
@@ -138,15 +143,39 @@ export function hazPerfil({ app, pantalla, atras, guardar, prog, repinta }) {
       <p class="nota">El nivel es aproximado, no oficial. Cada persona decide si muestra su nivel y su racha.</p>`;
   }
 
-  // Lo ganado, para la pantalla final de cada ejercicio.
-  const premio = (g, buena, nota) => {
-    if (g.gana <= 0) return buena ? `<p class="gana poco">Estos puntos ya los tenías.${nota < 3 ? ' Con 100 ganas el doble.' : ''}</p>` : '';
-    const por = [g.doble && 'x2 por sacar 100', g.extra > 0 && `+${g.pct}% por ${g.pct}${g.pct === Pt.TOPE ? ' o más' : ''} aciertos seguidos`].filter(Boolean);
-    return `<p class="gana">${MONEDA}<b>+${Pt.texto(g.gana)}</b> ${g.gana === 100 ? 'punto' : 'puntos'}${por.length ? `<small>${por.join(' · ')}</small>` : ''}</p>`;
-  };
+  /* ---------- Monedas ---------- */
+  // Lo ganado sale de la nota, una moneda por punto, y vuela al saldo, que sube al recibir cada una.
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)'), MUCHAS = 24;
+  let capa = null, calla = () => {};
+  function corta() { if (!capa) return; capa.remove(); capa = null; calla(); falta = 0; arriba(); }
+  function vuela(gana) {
+    corta(); const chip = document.getElementById('ficha'), nota = q('.nota-m'); if (gana <= 0 || chip.hidden || !nota) { arriba(); return; }
+    const n = Math.min(MUCHAS, Math.max(1, Math.round(gana / 100))), c = nota.getBoundingClientRect(), m = q('.mon', chip).getBoundingClientRect();
+    // Junto a la nota; si no hay lugar al lado, encima de ella.
+    const lado = innerWidth - c.right > 150, ox = lado ? c.right + Math.min(110, (innerWidth - c.right) / 2) : c.left + c.width / 2, oy = c.top + c.height / 2, tx = m.left + m.width / 2, ty = m.top + m.height / 2;
+    const mia = capa = document.createElement('div'); mia.className = 'monedas'; mia.innerHTML = `<b style="left:${ox}px;top:${oy}px" role="status">+${Pt.texto(gana)}<span class="oculto"> puntos</span></b>`; document.body.append(mia);
+    falta = gana; arriba();
+    const llega = (i) => { if (capa !== mia) return; falta = i + 1 === n ? 0 : Math.round(gana * (1 - (i + 1) / n)); saldoYa(); };
+    const paso = Math.min(110, 1300 / n), SALE = 700, VUELO = 620, espera = 650, dura = (i) => 320 + espera + i * paso + VUELO;
+    calla = Son.monedas(Array.from({ length: n }, (_, i) => (SALE + dura(i)) / 1000));
+    if (quieto.matches) for (let i = 0; i < n; i++) setTimeout(llega, SALE + dura(i), i);
+    else {
+      q('b', mia).animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.12)', offset: 0.7 }, { opacity: 1, transform: 'translate(-50%,-50%)' }], { duration: 380, delay: SALE, easing: 'ease-out', fill: 'both' });
+      for (let i = 0; i < n; i++) {
+        const e = document.createElement('i'); e.innerHTML = MONEDA; mia.append(e);
+        const a = -Math.PI / 2 + (i / n) * 6.283, r = lado ? 58 + (i % 2) * 16 : 74 + (i % 2) * 14, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r * 0.8, t = dura(i), en = (ms) => ms / t;
+        const pon = (px, py, s, g) => `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) scale(${s}) rotateY(${g}deg)`, cx = (x + tx) / 2 - 60, cy = Math.max(y, ty) + 30 - (i % 3) * 30; // vuela en curva
+        const curva = Array.from({ length: 9 }, (_, k) => { const u = ((k + 1) / 9) ** 1.6, w = 1 - u; return { offset: Math.min(1, en(t - VUELO + (VUELO * (k + 1)) / 9)), opacity: 1, transform: pon(w * w * x + 2 * w * u * cx + u * u * tx, w * w * y + 2 * w * u * cy + u * u * ty, 1 - u * 0.4, 360 * u) }; });
+        const anim = e.animate([{ offset: 0, opacity: 0, transform: pon(ox, oy, 0.2, 0) }, { offset: en(230), opacity: 1, transform: pon(x, y - 8, 1.15, 0) }, { offset: en(320), opacity: 1, transform: pon(x, y, 1, 0) }, { offset: en(t - VUELO), opacity: 1, transform: pon(x, y, 1, 0) }, ...curva], { duration: t, delay: SALE, fill: 'both' });
+        anim.onfinish = () => { e.remove(); llega(i); };
+      }
+      q('b', mia).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: SALE + dura(n - 1), fill: 'forwards' });
+    }
+    setTimeout(() => { if (capa === mia) corta(); }, SALE + dura(n - 1) + 900);
+  }
   const inicio = () => (prog().perfil.nombre ? `<section class="juego"><a href="#ranking"><img src="figuras/chicas/award.webp" alt=""><span><b>Ranking</b>${Pt.texto(Pt.ganados(prog()))} puntos ganados</span></a><a href="#tienda"><img src="figuras/chicas/gift.webp" alt=""><span><b>Tienda</b>Figuras, marcos y fondos</span></a></section>` : '');
   return {
-    arriba, pide, premio, inicio, choco: () => { choca = true; pide(); },
+    arriba, pide, vuela, corta, inicio, choco: () => { choca = true; pide(); },
     ruta: (h) => { const f = { yo, ranking: () => ranking(), tienda: () => tienda() }[h]; if (f) f(); return !!f; },
   };
 }

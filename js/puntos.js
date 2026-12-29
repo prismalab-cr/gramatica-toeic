@@ -33,15 +33,13 @@ export const saldo = (p) => Math.max(0, ganados(p) - gastados(p));
 
 // Lo que se acaba de conseguir desde `antes` (un logros() anterior), con el extra de `seguidas`.
 export function cobrar(p, antes, seguidas) {
-  const ahora = logros(p), pct = Math.min(seguidas, TOPE), sube = Object.keys(ahora).filter((k) => ahora[k] > (antes[k] || 0)); let gana = 0, extra = 0;
+  const ahora = logros(p), pct = Math.min(seguidas, TOPE), sube = Object.keys(ahora).filter((k) => ahora[k] > (antes[k] || 0)); let gana = 0;
   for (const k of sube) {
     const viejo = p.extra[k] || 0; p.extra[k] = Math.max(viejo, Math.round(ahora[k] * pct / 100)); if (!p.extra[k]) delete p.extra[k];
-    extra += (p.extra[k] || 0) - viejo; gana += ahora[k] - (antes[k] || 0) + (p.extra[k] || 0) - viejo;
+    gana += ahora[k] - (antes[k] || 0) + (p.extra[k] || 0) - viejo;
   }
-  return { gana, extra, pct, doble: sube.some((k) => ahora[k] === valeDe(k) * 200), ahora };
+  return { gana, ahora };
 }
-const nivelDe = (k) => { const [c, a] = k.split('|'); return c === 'L' ? tema[a].nivel : c === 'V' ? verbo[a].nivel : a.match(/[ABC]\d/)[0]; };
-const valeDe = (k) => VALE[nivelDe(k)] * (k[0] === 'E' ? EXAMEN : 1);
 
 // Compra si alcanza. Devuelve si se pudo.
 export function comprar(p, id, ahora = Date.now()) {

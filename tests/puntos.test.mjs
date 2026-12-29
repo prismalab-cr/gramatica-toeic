@@ -16,10 +16,10 @@ test('los puntos suben con el nivel y la nota, y 100 vale el doble', () => {
 
 test('cada acierto seguido suma 1%, con tope, y no se cobra dos veces', () => {
   const p = P.nuevo(); let antes = Pt.logros(p); P.paso(p, a0, 0, 1);
-  let g = Pt.cobrar(p, antes, 30); assert.equal(g.gana, 130); assert.equal(g.doble, false); antes = g.ahora; // 1 punto con 30 seguidos: 1.30
+  let g = Pt.cobrar(p, antes, 30); assert.equal(g.gana, 130); antes = g.ahora; // 1 punto con 30 seguidos: 1.30
   assert.equal(Pt.cobrar(p, antes, 90).gana, 0);
   P.paso(p, a0, 1, 4); g = Pt.cobrar(p, antes, 10); assert.equal(g.gana, 88); antes = g.ahora;
-  P.paso(p, a0, 1, 5); g = Pt.cobrar(p, antes, 500); assert.equal(g.gana, 400 - 88); assert.ok(g.doble); // mejorar da la diferencia
+  P.paso(p, a0, 1, 5); g = Pt.cobrar(p, antes, 500); assert.equal(g.gana, 400 - 88); // mejorar da la diferencia
   assert.equal(Pt.ganados(p), 530);
   for (const v of [1, 1, 0.5, 1]) P.seguir(p, v); assert.equal(p.seguidas[0], 3); P.seguir(p, 0); assert.equal(p.seguidas[0], 0);
 });
