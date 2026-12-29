@@ -12,7 +12,7 @@ const RAIZ = new URL('../voz/', import.meta.url).href;
 let voz = lee(QUIEN) === '1' ? 1 : 0; // 0 mujer, 1 hombre
 export const quien = () => voz;
 export const sola = () => encendido() && volumen('voz') > 0; // ¿puede leer sin que se lo pidan?
-export function cambiar() { voz = 1 - voz; pon(QUIEN, voz); return voz; }
+export function cambiar() { voz = 1 - voz; pon(QUIEN, voz); traerFrases(); return voz; }
 
 /* ---------- Modelo para oraciones ---------- */
 // 'falta' (hay que preguntar), 'bajando', 'lista', 'dispositivo' (voz del sistema,
@@ -42,13 +42,34 @@ export function descargar() {
   return cargando;
 }
 
+/* ---------- Frases grabadas ---------- */
+// Las conversaciones y lecturas vienen grabadas y revisadas: suenan al instante y sin bajar el
+// modelo. Un archivo por tema y voz: largo del índice (4 bytes), índice { frase: [dónde, cuánto] } y mp3.
+const banco = new Map(), pedidos = new Map();
+let abierto = '';
+export function traerFrases(id = abierto, voces = [voz]) {
+  abierto = id; if (!id) return;
+  for (const v of voces) {
+    const k = `${'mh'[v]}-${id}`; if (pedidos.has(k)) continue;
+    pedidos.set(k, fetch(`${RAIZ}frases/${k}.bin`).then((r) => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }).then((b) => {
+      const n = new DataView(b).getUint32(0, true), l = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+      for (const [t, [en, largo]] of Object.entries(l)) banco.set(`${v}|${t}`, b.slice(4 + n + en, 4 + n + en + largo));
+      pedidos.set(k, null);
+    }).catch(() => pedidos.delete(k))); // sin conexión: queda la voz del modelo
+  }
+}
+const llegan = () => Promise.all([...pedidos.values()].filter(Boolean));
+const enBanco = (l) => l.every((h) => !h.texto || banco.has(`${h.de}|${h.texto}`));
+// ¿Se puede leer ya, sin el modelo?
+export const grabado = (texto) => [...pedidos.values()].some(Boolean) || (pedidos.size > 0 && enBanco(turnos(texto)));
+
 // Una oración a la vez; lo que alguien está esperando pasa antes que lo adelantado.
 const hechas = new Map(), cola = [];
 let ocupado = false;
 function onda(texto, urgente, quien = voz) {
   const k = `${quien}|${texto}`;
   if (hechas.has(k)) { const p = hechas.get(k); hechas.delete(k); hechas.set(k, p); if (urgente) adelanta(k); return p; }
-  const p = new Promise((bien, mal) => { const x = { k, texto, voz: quien, bien, mal }; if (urgente) cola.unshift(x); else cola.push(x); });
+  const p = banco.has(k) ? contexto().decodeAudioData(banco.get(k).slice(0)) : new Promise((bien, mal) => { const x = { k, texto, voz: quien, bien, mal }; if (urgente) cola.unshift(x); else cola.push(x); });
   p.catch(() => hechas.delete(k));
   hechas.set(k, p); if (hechas.size > 40) hechas.delete(hechas.keys().next().value);
   sigue();
@@ -79,9 +100,10 @@ function enTrozos(x) {
 
 // Deja lista la siguiente oración mientras la persona lee.
 export function adelantar(texto) {
-  if (modo !== 'lista') return;
+  if (modo !== 'lista' && !grabado(texto)) return;
+  const l = turnos(texto); if (modo !== 'lista' && !enBanco(l)) return;
   while (cola.length > 2) { const x = cola.pop(); hechas.delete(x.k); }
-  const t = turnos(texto).find((h) => h.texto); if (t) onda(t.texto, false, t.de).catch(() => {});
+  const t = l.find((h) => h.texto); if (t) onda(t.texto, false, t.de).catch(() => {});
 }
 
 // El espacio de una oración (___) no se dice: la oración se lee de corrido, con una
@@ -117,23 +139,26 @@ let suelto;
 const soloToque = () => { if (!suelto) { suelto = contexto().createBuffer(1, 44100 * PAUSA, 44100); toque(suelto.getChannelData(0), 6000, 44100); } return suelto; };
 
 /* ---------- Reproducir ---------- */
-let suena = 0, fuente;
+let suena = 0, fuente, ultimo = -1e4;
 export function callar() {
   suena++; try { fuente?.stop(); } catch { /* ya terminó */ }
   fuente = null; globalThis.speechSynthesis?.cancel();
 }
 function tocar(b) {
-  const c = contexto(); fuente = c.createBufferSource(); fuente.buffer = b; fuente.connect(canal('voz')); fuente.start(); habla(true);
-  return new Promise((f) => { fuente.onended = f; }).then(() => habla(false));
+  const c = contexto(); fuente = c.createBufferSource(); fuente.buffer = b; fuente.connect(canal('voz'));
+  // Tras un silencio, los parlantes y audífonos tardan en despertar: se les da un margen para no perder el inicio.
+  fuente.start(c.currentTime + (performance.now() - ultimo > 1500 ? 0.18 : 0)); habla(true);
+  return new Promise((f) => { fuente.onended = f; }).then(() => { ultimo = performance.now(); habla(false); });
 }
 
 export async function hablar(texto) {
   callar(); const yo = suena, vivo = () => yo === suena;
-  contexto();
-  if (modo === 'dispositivo') return sistema(paraVoz(texto.replace(/ \/\/ |\[[mh]\d\]/g, ' ').replace(/\s*___/g, '... ')), vivo);
-  if (modo !== 'lista') await descargar();
+  contexto(); await llegan(); if (!vivo()) return;
+  const l = turnos(texto), ya = enBanco(l);
+  if (!ya && modo === 'dispositivo') return sistema(paraVoz(texto.replace(/ \/\/ |\[[mh]\d\]/g, ' ').replace(/\s*___/g, '... ')), vivo);
+  if (!ya && modo === 'falta' && !yaBajada()) throw new Error('sin voz'); // la descarga se pide antes
+  if (!ya && modo !== 'lista') await descargar();
   if (!vivo()) return;
-  const l = turnos(texto);
   for (const [i, h] of l.entries()) {
     if (h.grabadas) {
       const g = await Promise.all(h.grabadas.map((w) => grabada(w, h.de))).catch(() => []); if (!vivo()) return;

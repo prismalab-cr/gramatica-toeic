@@ -143,9 +143,9 @@ export function activar(zona, dice, ver = false) {
   modo(eleccion ? eleccion === '1' : ver); cerrar();
   const t = zona.querySelector('.tra'); if (t) t.onclick = () => elegir(!traduce);
   const o = zona.querySelector('.oir'); if (!o) return () => {};
-  const leer = async () => { o.classList.add('ocupa'); try { await Voz.hablar(dice()); } catch { preguntar(leer); } finally { o.classList.remove('ocupa'); } };
-  o.onclick = () => (!hayVoz(() => o.click()) ? null : Voz.estado() === 'falta' && !Voz.yaBajada() ? preguntar(leer) : leer());
+  const leer = async (pide = true) => { o.classList.add('ocupa'); try { await Voz.hablar(dice()); } catch { if (pide) preguntar(leer); } finally { o.classList.remove('ocupa'); } };
+  o.onclick = () => (!hayVoz(() => o.click()) ? null : Voz.estado() === 'falta' && !Voz.yaBajada() && !Voz.grabado(dice()) ? preguntar(leer) : leer(true));
   if (Voz.estado() === 'falta' && Voz.yaBajada()) Voz.descargar().catch(() => {});
   Voz.adelantar(dice());
-  return () => { if (/lista|dispositivo/.test(Voz.estado())) leer(); }; // lectura automática
+  return () => { if (/lista|dispositivo/.test(Voz.estado()) || Voz.grabado(dice())) leer(false); }; // lectura automática
 }

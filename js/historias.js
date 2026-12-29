@@ -8,7 +8,7 @@ import { niveles } from '../data/temas.js';
 import { AYUDA, ponAyuda, tapada } from './explica.js';
 import * as P from './progreso.js';
 import * as Son from './sonido.js';
-import { sola } from './voz.js';
+import { sola, traerFrases } from './voz.js';
 
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const uno = (a) => a[Math.floor(Math.random() * a.length)];
@@ -34,6 +34,7 @@ export function hazHistorias(k) {
   // Cuántas veces salió cada guion: siempre sigue el menos usado.
   let usos = {}; try { usos = JSON.parse(localStorage.getItem('gramatica-historias')) || {}; } catch { /* sin almacenamiento */ }
   function nueva(c, f) {
+    traerFrases(`${c.toLowerCase()}${f.id.toLowerCase()}`, c === 'C' ? [0, 1] : undefined);
     const l = guiones[f.id][c === 'C' ? 'C' : 'T'], u = (usos[c + f.id] ||= l.map(() => 0)), x = uno(l.map((_, i) => i).filter((i) => u[i] === Math.min(...u))); u[x]++;
     try { localStorage.setItem('gramatica-historias', JSON.stringify(usos)); } catch { /* sin almacenamiento */ }
     const g = practica.reparto(), nombres = g.map((y) => uno(y[0] === 'm' ? ELLAS : ELLOS));
@@ -129,14 +130,15 @@ export function hazHistorias(k) {
   function ordena(d, f, i, total, res, volver, fin) {
     const l = d.o.split(' '); let orden; do orden = mezclar(l.map((_, j) => j)); while (orden.every((j, z) => l[j] === l[z]));
     pantalla(`<section class="quiz">${cabeza(i, total, volver, res, traducir)}
-      <h1 class="pide">Toca las palabras en orden</h1>${marco(d, '<span class="arma"></span>')}
+      <h1 class="pide">Toca las palabras en orden</h1>${marco(d, '<span class="arma"></span>').replace('frase centro', 'frase centro ordena')}
+      <p class="da">Toca el altavoz para oírla.</p>
       <div class="fichero" lang="en">${orden.map((j) => `<button data-j="${j}">${l[j]}</button>`).join('')}</div>
       <div class="fila centro botones"><button class="b" id="revisa" disabled>Revisar</button></div><div class="resp" aria-live="polite"></div></section>`);
-    let listo = false; const leer = activar(app, () => (listo ? dicha(d) : d.h.titulo || !d.i ? '___' : turno(d.h, d.i - 1)), facil(f));
+    let listo = false; const leer = activar(app, () => dicha(d), facil(f));
     const arma = app.querySelector('.arma'), rev = app.querySelector('#revisa'), puestas = [];
     const pon = () => { arma.innerHTML = puestas.map((b, j) => `<button data-p="${j}" aria-label="Quitar ${b.textContent}">${b.textContent}</button>`).join(' '); rev.disabled = puestas.length < l.length; arma.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (listo) return; const [q] = puestas.splice(+b.dataset.p, 1); q.disabled = false; Son.sonar('clic'); pon(); }; }); };
     app.querySelectorAll('.fichero button').forEach((b) => { b.onclick = () => { b.disabled = true; puestas.push(b); Son.sonar('clic'); pon(); }; });
-    rev.onclick = () => { listo = true; rev.disabled = true; const ok = puestas.map((b) => b.textContent).join(' ') === d.o; arma.innerHTML = palabras(d.o); app.querySelector('.fichero').hidden = rev.parentElement.hidden = true; Son.sonar(ok ? 'bien' : 'mal'); if (sola()) leer(); fin(ok, { titulo: ok ? '' : 'Así va', detalle: ok ? '' : `Pusiste <s lang="en">${puestas.map((b) => b.textContent).join(' ')}</s>` }); };
+    rev.onclick = () => { listo = true; rev.disabled = true; const ok = puestas.map((b) => b.textContent).join(' ') === d.o; arma.innerHTML = palabras(d.o); app.querySelector('.da').hidden = app.querySelector('.fichero').hidden = rev.parentElement.hidden = true; Son.sonar(ok ? 'bien' : 'mal'); if (sola()) leer(); fin(ok, { titulo: ok ? '' : 'Así va', detalle: ok ? '' : `Pusiste <s lang="en">${puestas.map((b) => b.textContent).join(' ')}</s>` }); };
   }
   // Una línea o una oración entera: quedan las iniciales y se puede oír.
   function escribeFrase(d, f, i, total, res, volver, fin) {
