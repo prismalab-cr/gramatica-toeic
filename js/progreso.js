@@ -6,7 +6,7 @@ export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / 
 export const medalla = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
 // Al corregir lo que falló, lo recuperado se suma al resultado anterior: a = { ok, n } o nada.
 export const trasCorregir = (a, ok, n) => (a ? [ok === n ? a.n : Math.floor((a.ok + (a.n - a.ok) * (ok / n)) * 4) / 4, a.n] : [ok, n]);
-export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, extra: {}, seguidas: [0, 0], tienda: {}, perfil: {}, sugerido: '' });
+export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, extra: {}, seguidas: [0, 0], tienda: {}, perfil: {}, toeic: [], sugerido: '' });
 // Sin nada practicado todavía.
 export const vacio = (p) => !['temas', 'pasos', 'sesiones', 'piezas', 'verbos', 'vocab', 'dias', 'caja'].some((c) => Object.keys(p[c] || {}).length) && !p.sugerido;
 
@@ -206,6 +206,8 @@ export function importar(codigo, temas) {
     if (par(x.seguidas)) p.seguidas = x.seguidas.slice(0, 2);
     for (const [k, v] of Object.entries(x.tienda || {}).slice(0, 200)) if (/^[amf]-[a-z0-9]{1,16}$/.test(k) && int(v)) p.tienda[k] = v;
     const f = x.perfil; if (f && int(f.al)) p.perfil = { nombre: /^\w{3,16}$/.test(f.nombre) ? f.nombre : '', ...Object.fromEntries(['avatar', 'marco', 'fondo'].map((c) => [c, /^[a-z0-9]{1,16}$/.test(f[c]) ? f[c] : ''])), nivel: !!f.nivel, racha: !!f.racha, visible: f.visible !== false, al: f.al };
+    // Exámenes TOEIC: [fecha, Listening, Reading, preguntas, nivel aproximado].
+    if (Array.isArray(x.toeic)) p.toeic = x.toeic.filter((r) => Array.isArray(r) && dia(r[0]) && int(r[1]) && r[1] <= 495 && int(r[2]) && r[2] <= 495 && int(r[3]) && /^(A0|A1|A2|B1|B2|C1)$/.test(r[4])).map((r) => r.slice(0, 5)).slice(-20);
     if (/^(A0|A1|A2|B1|B2|C1)$/.test(x.sugerido)) p.sugerido = x.sugerido;
     return p;
   } catch { return null; }
@@ -226,6 +228,7 @@ export function unir(a, b) {
   for (const [c, i] of [['memoria', 3], ['trucos', 1], ['areas', 3], ['ritmo', 0]]) p[c] = junta(a[c] || {}, b[c] || {}, (x, y) => (y[i] > x[i] ? y : x));
   p.extra = junta(a.extra || {}, b.extra || {}, Math.max); p.tienda = junta(a.tienda || {}, b.tienda || {}, Math.min);
   const nuevoDe = (c, f) => (f(b[c]) > f(a[c]) ? b[c] : a[c]); p.seguidas = nuevoDe('seguidas', (x) => x?.[1] || 0) || [0, 0]; p.perfil = nuevoDe('perfil', (x) => x?.al || 0) || {};
+  p.toeic = [...new Map([...(a.toeic || []), ...(b.toeic || [])].map((r) => [r.join(), r])).values()].sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).slice(-20);
   p.sugerido = a.sugerido || b.sugerido;
   return structuredClone(p);
 }

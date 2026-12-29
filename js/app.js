@@ -211,8 +211,9 @@ function inicio() {
       <p>Desde cero hasta C1. Cada frase es nueva.</p>
       <div class="fila">
         <a class="b" href="${sig ? `#leccion-${sig.id}` : '#simulacro'}">${empezo ? 'Seguir' : 'Empezar'}</a>
+        ${aMedias() ? '<a class="b claro" href="#toeic">Seguir mi examen</a>' : ''}
         ${toca ? `<a class="b claro" href="#hoy">Repaso de hoy: ${toca}</a>` : ''}
-        ${pend ? `<a class="${toca ? 'enlace' : 'b claro'}" href="#repaso">Repasar ${pend} ${pend === 1 ? 'fallo' : 'fallos'}</a>` : toca || prog.sesiones.nivel ? '' : '<a class="b claro" href="#nivel">¿Cuál es mi nivel?</a>'}
+        ${pend ? `<a class="${toca ? 'enlace' : 'b claro'}" href="#repaso">Repasar ${pend} ${pend === 1 ? 'fallo' : 'fallos'}</a>` : toca || empezo || prog.sesiones.nivel || aMedias() ? '' : '<a class="b claro" href="#toeic">¿Cuál es mi nivel?</a>'}
       </div>
     </div>
   </section>
@@ -222,6 +223,7 @@ function inicio() {
     <h2>Elige tu nivel</h2>
     <div class="cartas cinco niv">
       ${niveles.map((n) => `<a class="carta n${n.id}${marco(deNivelH(n.id))}" href="#nivel-${n.id.toLowerCase()}"><img class="esquina" src="figuras/chicas/${ESTAMPA[n.id]}.webp" alt="" loading="lazy" decoding="async"><b class="letra">${n.id}</b><div><h3>${n.nombre}</h3><span>${n.puntos ? `TOEIC ${n.puntos}+` : 'Empieza aquí'}</span><div class="mini"><i style="width:${avanceNivel(n.id) * 100}%"></i></div></div></a>`).join('')}
+      <a class="carta sim" href="#toeic"><b class="letra">200</b><div><h3>Examen TOEIC</h3><span>${prog.toeic.length ? `Tu último: ${prog.toeic.at(-1)[1] + prog.toeic.at(-1)[2]} puntos` : 'Listening y Reading'}</span></div></a>
       <a class="carta sim" href="#simulacro"><b class="letra">30</b><div><h3>Simulacro</h3><span>Parte 5 con reloj</span></div></a>
     </div>
   </section>
@@ -991,7 +993,7 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
       if (listo || !bot[k] || bot[k].disabled) return;
       const [w, t] = ops[k], ok = w === q.buena;
       intentos++;
-      if (intentos === 1) { suma1(+ok); P.medir(prog, claveL(q), q.texto ? 'lee' : 'elige', +ok, tardo()); P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (!ok && modo !== 'nivel') P.fallar(prog, claveL(q)); else if (ok && arreglo) P.corregir(prog, claveL(q)); guardar(); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
+      if (intentos === 1) { suma1(+ok); P.medir(prog, claveL(q), q.texto ? 'lee' : 'elige', +ok, tardo()); P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (!ok) P.fallar(prog, claveL(q)); else if (ok && arreglo) P.corregir(prog, claveL(q)); guardar(); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
       ver(); bot[k].disabled = true; bot[k].classList.add(ok ? 'bien' : 'falla'); etiqueta(bot[k], t);
       if (q.texto) Son.sonar(ok ? 'bien' : 'mal'); else {
         const ultima = !ok && (intentos > 1 || unico);
@@ -1023,11 +1025,7 @@ function terminar(modo, res, tiempo, arreglo) {
   const x = tema[modo], [ok, n] = P.trasCorregir(arreglo, res.filter((r) => r.ok).length, res.length);
   P.cerrarSesion(prog, modo, ok, n);
   let titulo, sig, otra, arreglar;
-  if (modo === 'nivel') {
-    const por = niveles.map((v) => res.filter((r) => r.ok && tema[r.q.tema].nivel === v.id).length);
-    prog.sugerido = niveles[Math.max(0, por.findIndex((c) => c < 2))].id; if (por.every((c) => c >= 2)) prog.sugerido = 'C1';
-    titulo = `Empieza en ${prog.sugerido}`; sig = [`Ir a ${prog.sugerido}`, () => { location.hash = `nivel-${prog.sugerido.toLowerCase()}`; }];
-  } else if (x) {
+  if (x) {
     otra = () => abrir[2](x);
     if (ok / n >= P.META) { titulo = 'Nivel 3 listo'; sig = seguir(x, 3); }
     if (ok < n) { arreglar = () => practicar(x.id, dobles(res.filter((r) => !r.ok).map((r) => [x.id, r.q.v])), { arreglo: { ok, n } }); }
@@ -1087,7 +1085,6 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
 
 const sinLectura = (n) => deNivel(n).filter((x) => !x.lectura).map((x) => x.id);
 function especial(modo) {
-  if (modo === 'nivel') return practicar(modo, niveles.flatMap((n) => elige(sinLectura(n.id), 3)), { unico: true });
   if (modo === 'simulacro') return practicar(modo, mezclar([...elige(sinLectura('A2'), 4), ...elige(sinLectura('B1'), 10), ...elige(sinLectura('B2'), 10), ...elige(sinLectura('C1'), 6)]), { unico: true, reloj: true });
 }
 
@@ -1214,13 +1211,23 @@ function deHoy() {
   });
 }
 
+/* ---------- Examen de ubicación estilo TOEIC: se baja solo al abrirlo ---------- */
+let toeic;
+const aMedias = () => { try { return !!localStorage.getItem('gramatica-toeic-curso'); } catch { return false; } };
+async function examenToeic(h) {
+  pantalla('<section class="ancho"><p>Cargando…</p></section>'); const n = tarea;
+  try { const m = await import('./toeic.js'); await m.lista; toeic ||= m.hazToeic({ app, pantalla, atras, guardar, prog: () => prog, practica: (ids) => practicaParaTi(ids.map((id) => ({ k: `L|${id}` }))) }); if (n === tarea) toeic.ruta(h); } catch (e) {
+    console.error(e); if (n === tarea) { pantalla(`<section class="ancho">${atras('#inicio')}<h1>No se pudo abrir el examen</h1><p>Revisa tu conexión e inténtalo otra vez.</p><div class="fila"><button class="b" id="otra">Intentar otra vez</button></div></section>`); app.querySelector('#otra').onclick = () => location.reload(); }
+  }
+}
+
 const LIBRES = /^(cuenta|entrar|privacidad)$/;
 function ruta() {
   const h = location.hash.slice(1), x = h.startsWith('leccion-') && tema[h.slice(8)], n = niveles.find((v) => h === `nivel-${v.id.toLowerCase()}`), pz = niveles.find((v) => h === `piezas-${v.id.toLowerCase()}`), er = niveles.find((v) => h === `errores-${v.id.toLowerCase()}`);
   // Para practicar hay que entrar. La cuenta y el aviso de privacidad se ven sin haber entrado.
   const cerrada = !Nube.abierta() && !LIBRES.test(h);
   if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
-  puerta(cerrada, ruta); perfil.pide();
+  puerta(cerrada, ruta); perfil.pide(); toeic?.para();
   const color = cerrada ? '' : nivelDeRuta(h); document.documentElement.dataset.nivel = color; if (color) pctAntes[color] = lleno(color);
   if (h === 'palabras') { location.replace(`#palabras-${nivelDe().toLowerCase()}`); return; }
   if (cerrada) inicio();
@@ -1234,7 +1241,8 @@ function ruta() {
   else if (h === 'progreso') progreso();
   else if ((h === 'cuenta' || h === 'entrar') && Nube.disponible) cuenta(app, pantalla, h === 'entrar' ? 'entrar' : 'crear');
   else if (h === 'privacidad') privacidad(pantalla);
-  else if (h === 'nivel' || h === 'simulacro') especial(h);
+  else if (/^(nivel|toeic|toeic-creditos)$/.test(h)) examenToeic(h);
+  else if (h === 'simulacro') especial(h);
   else if (h === 'repaso') repaso();
   else if (h === 'hoy') deHoy();
   else if (h === 'para-ti') paraTi();

@@ -29,6 +29,8 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/progreso.js`: puntaje, marcos (bronce desde 80, plata desde 90, oro con 100), lecciones dominadas, fechas de repaso y lista de fallos. Un fallo sale de la lista al acertarlo tantas veces como se falló, hasta 3.
 - `js/historias.js`: conversaciones y lecturas por tema, en 5 etapas. Los guiones están en `data/historias.js`; cambian de nombres, datos y guion.
 - `js/examen.js` y `data/examen.js`: examen final de cada nivel, de 10, 20 o 30 preguntas. Solo se escribe donde hay una respuesta posible.
+- `js/toeic.js`, `js/toeic-arma.js` y `css/toeic.css`: examen estilo TOEIC, completo (200 preguntas) o corto (50). `toeic-arma.js` arma el examen, califica y calcula el nivel, sin pantalla. Pasar de aciertos a puntos es una aproximación: ETS no publica su tabla exacta. El nivel usa los mínimos por sección del MCER y queda en el menor de los dos.
+- `data/toeic/`: preguntas originales de las 7 partes, instrucciones y consejos por habilidad. Si cambias un texto de Listening, vuelve a grabarlo: `node herramientas/toeic_guion.mjs` escribe el guion y `herramientas/toeic_audio.py` graba `toeic/audio/` y rehace `data/toeic/cortes.js`.
 - `js/escenas.js`: la escena del final según el tema o la lección, y el confeti.
 - `js/memoria.js`: el "Repaso de hoy", que mezcla lo aprendido y cambia el formato. Las fechas (1, 3, 7, 16, 35 y 75 días) están en `js/progreso.js`.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
@@ -53,6 +55,8 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - Lexend (`fuentes/lexend.woff2`): SIL Open Font License 1.1, The Lexend Project Authors.
 - Firebase JS SDK 13.5.1 (`js/vendor/firebase`): Apache 2.0.
 - Lista de groserías LDNOOBW (en `data/filtro.js`, convertida en huellas y ampliada): CC BY 4.0, Shutterstock y colaboradores.
+- Voces del Listening (`toeic/audio/`): creadas con Kokoro 82M, Apache 2.0. Son sintéticas.
+- Fotos del Listening (`toeic/fotos/`): CC BY 2.0. Autores y enlaces en la página `#toeic-creditos`.
 - Voz Supertonic 3 (`voz/`): el código es MIT (`voz/LICENSE-codigo-MIT.txt`) y el modelo es OpenRAIL-M, que permite usarlo y compartirlo con condiciones de uso: están en `voz/LICENSE-modelo-OpenRAIL-M.txt` (Attachment A) y pasan a quien copie este repositorio. Copyright (c) 2026 Supertone Inc. Los archivos están modificados: divididos en partes y con dos de sus voces. Las voces son sintéticas.
 
 Los puntajes por nivel son los mínimos de Listening + Reading que publica ETS en su tabla del MCER.

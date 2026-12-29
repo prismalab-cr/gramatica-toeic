@@ -3,8 +3,8 @@
 // calla con la pestaña oculta y baja mientras habla la voz.
 import { alCambiar, canal, contexto, encendido, volumen } from './sonido.js';
 
-let pieza, fuente, puerta, pidiendo = false, hablando = 0;
-const debe = () => encendido() && volumen('musica') > 0 && !document.hidden;
+let pieza, fuente, puerta, pidiendo = false, hablando = 0, callada = false;
+const debe = () => !callada && encendido() && volumen('musica') > 0 && !document.hidden;
 async function empieza() {
   const c = contexto(); if (!c || fuente || pidiendo || !debe()) return;
   pidiendo = true;
@@ -19,6 +19,8 @@ function nivel(s) { if (puerta) puerta.gain.setTargetAtTime(hablando ? 0.3 : 1, 
 function para() { if (!fuente) return; const f = fuente; puerta.gain.setTargetAtTime(0, contexto().currentTime, 0.12); fuente = puerta = null; setTimeout(() => f.stop(), 600); }
 const revisa = () => { if (debe()) empieza(); else para(); };
 
+// En el examen TOEIC no hay música.
+export function calla(si) { callada = si; revisa(); }
 // La voz avisa cuándo empieza y cuándo termina.
 export function habla(si) { hablando = Math.max(0, hablando + (si ? 1 : -1)); nivel(si ? 0.25 : 1.2); }
 export function prepararMusica() {
