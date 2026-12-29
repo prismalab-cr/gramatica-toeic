@@ -8,7 +8,7 @@ import { conHora, paraVoz, renglones } from '../js/hora.js';
 import { significado } from '../data/diccionario.js';
 import * as V from '../data/vocabulario.js';
 import { areas, otraArea } from '../data/areas.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { figuras } from '../data/figuras.js';
 import { slang } from '../data/slang.js';
 import { largo } from '../data/porque-largo.js';
@@ -315,4 +315,15 @@ test('la práctica de tocar el error se guarda, pasa entre dispositivos y da pun
   const { logros } = await import('../js/puntos.js'), p = P.nuevo(); P.cerrarSesion(p, 'errores-a1', 10, 10);
   const q = P.importar(P.exportar(p), temas.map((x) => x.id));
   assert.equal(q.sesiones['errores-a1'].length, 1); assert.equal(logros(q)['T|A1|5'], 400);
+});
+
+test('las grabaciones de conversaciones y lecturas están enteras y en las dos voces', () => {
+  const D = new URL('../voz/frases/', import.meta.url), todos = readdirSync(D);
+  assert.ok(todos.length >= 72);
+  for (const f of todos) {
+    const b = readFileSync(new URL(f, D)), n = b.readUInt32LE(0), indice = JSON.parse(b.subarray(4, 4 + n));
+    for (const [frase, [de, largo]] of Object.entries(indice)) assert.ok(largo > 500 && 4 + n + de + largo <= b.length, `${f}: ${frase}`);
+    const otra = f.startsWith('m-') ? `h${f.slice(1)}` : `m${f.slice(1)}`;
+    assert.ok(todos.includes(otra), `falta ${otra}`);
+  }
 });

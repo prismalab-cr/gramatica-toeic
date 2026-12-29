@@ -6,6 +6,7 @@ import { figura, figuras } from '../data/figuras.js';
 import { armaGuion, guiones } from '../data/historias.js';
 import { niveles } from '../data/temas.js';
 import { AYUDA, ponAyuda, tapada } from './explica.js';
+import { enOraciones } from './hora.js';
 import * as P from './progreso.js';
 import * as Son from './sonido.js';
 import { sola, traerFrases } from './voz.js';
@@ -14,7 +15,7 @@ const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[
 const uno = (a) => a[Math.floor(Math.random() * a.length)];
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const llano = (t) => t.replace(/\[(?:[^\]:]+:)?([^\]]+)\]/g, '$1');
-const oraciones = (t) => t.match(/[^.?!]+[.?!]+["”]?(?=\s|$)|[^.?!]+$/g)?.map((x) => x.trim()) || [t];
+const oraciones = enOraciones;
 // Las palabras del tema que hay en un texto: [{ w: la del tema, dicha: como sale, en: posición }]
 const delTema = (t) => [...t.matchAll(/\[(?:([^\]:]+):)?([^\]]+)\]/g)].map((m) => ({ w: (m[1] || m[2]).toLowerCase(), dicha: m[2], en: m.index, largo: m[0].length }));
 const conEspacio = (t, m) => llano(`${t.slice(0, m.en)}___${t.slice(m.en + m.largo)}`);

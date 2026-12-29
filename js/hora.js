@@ -18,3 +18,7 @@ export const paraVoz = (s) => s.replace(/\b(\d\d:\d\d)\b(?! ?[ap]\.m\.)/g, (_, t
 
 // Una respuesta va en su propio renglón, debajo de la pregunta: Who sold it? / "Mr. Garcia."
 export const renglones = (html) => html.replace(/(\?["”]?(?:<\/[^>]+>)*)\s+(?=(?:<[^>]+>)*["“])/g, '$1<br>');
+
+// Las oraciones de un texto, sin cortar en "Ms.", "Dr." o "a.m." ni antes de 'said Nina'.
+const FIN = /\n+|(?<=[.!?]["”]?)(?<!\b(?:Mr|Ms|Mrs|Dr|[ap]\.m)\.)\s+(?![a-z])|(?<=\b[ap]\.m\.)\s+(?=["“]?[A-Z])/;
+export const enOraciones = (t) => t.split(FIN).map((x) => x.trim()).filter(Boolean);

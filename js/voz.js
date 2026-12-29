@@ -1,6 +1,6 @@
 // Voces en inglés. Las palabras sueltas vienen grabadas; las oraciones, que son
 // nuevas cada vez, las crea en este dispositivo el modelo de voz-worker.js.
-import { paraVoz } from './hora.js';
+import { enOraciones, paraVoz } from './hora.js';
 import { habla } from './musica.js';
 import { canal, contexto, encendido, volumen } from './sonido.js';
 
@@ -85,8 +85,7 @@ async function sigue() {
   if (r.error) mal(new Error(r.error)); else { const b = contexto().createBuffer(1, r.onda.length, 44100); b.copyToChannel(r.onda, 0); bien(b); }
   sigue();
 }
-// Oraciones de un texto, sin cortar en "Ms." ni "a.m.".
-const partes = (t) => paraVoz(t).split(/\n+|(?<=[.!?]["”]?)(?<!\b(?:Mr|Ms|a\.m|p\.m)\.)\s+/).map((x) => x.trim()).filter((x) => /[a-z]|___/i.test(x));
+const partes = (t) => enOraciones(paraVoz(t)).filter((x) => /[a-z]|___/i.test(x));
 
 // Un diálogo separa los turnos con " // " y dice quién habla: "[h1]Are you ready? // [m0]Yes!".
 // Devuelve cada trozo con su voz (0 mujer, 1 hombre).
