@@ -20,6 +20,9 @@ import { animaCamino, camino } from './camino.js';
 import { armaRepaso } from './memoria.js';
 import { DE_LECCION, deTema, lluvia, pintaEscena, vale } from './escenas.js';
 import { medallaEx, hazExamen } from './examen.js';
+import { hazPerfil } from './perfil.js';
+import * as Pub from './publico.js';
+import { cobrar, logros, TOPE } from './puntos.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
 
 const app = document.getElementById('app');
@@ -53,7 +56,13 @@ const aprendido = () => [...leccionesHechas(), ...practica.aprendido()];
 let usadas = new Set();
 try { usadas = new Set((localStorage.getItem(FRASES) || '').split(',').filter(Boolean)); } catch { /* sin almacenamiento */ }
 function guardar() {
-  Nube.cambio(); escribeAqui();
+  Nube.cambio(); escribeAqui(); Pub.pronto(() => prog, () => perfil.choco());
+}
+// Puntos: `tenia` es lo conseguido hasta el último cobro y `mejorSerie`, los aciertos seguidos que más valen desde entonces.
+let tenia = logros(prog), mejorSerie = prog.seguidas[0];
+const suma1 = (valor) => { mejorSerie = Math.max(mejorSerie, P.seguir(prog, valor)); };
+function cobra() {
+  const g = cobrar(prog, tenia, mejorSerie); tenia = g.ahora; mejorSerie = prog.seguidas[0]; if (g.gana) { guardar(); perfil.arriba(true); } return g;
 }
 function escribeAqui() {
   try { localStorage.setItem(CLAVE, JSON.stringify(prog)); localStorage.setItem(FRASES, [...usadas].slice(-30000).join(',')); } catch { /* sin almacenamiento */ }
@@ -208,6 +217,7 @@ function inicio() {
     </div>
   </section>
   ${reco.length ? `<section class="parati"><a href="#para-ti"><img src="figuras/chicas/target.webp" alt=""><span><b>Para ti</b>${reco.map((x) => `<em>${x.d[1]}</em>`).join('')}</span><i class="b">Practicar</i></a></section>` : ''}
+  ${perfil.inicio()}
   <section id="niveles">
     <h2>Elige tu nivel</h2>
     <div class="cartas cinco niv">
@@ -390,11 +400,10 @@ const centra = (hoja) => { const m = hoja.querySelector('mark, .es'); if (m) hoj
 
 // Zona fija de abajo. El porqué sale siempre, también al acertar: pudo ser suerte.
 // El mensaje a la izquierda y el botón siempre en el mismo sitio.
-let seguidas = 0;
 function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue, largo }) {
   const r = app.querySelector('.resp');
   if (sigue) app.querySelector('.avance .ya')?.classList.add(ok ? 'gano' : medio ? 'casi' : 'erro');
-  if (sigue) { seguidas = ok ? seguidas + 1 : medio ? seguidas : 0; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas</span>`; }
+  if (sigue) { const seguidas = prog.seguidas[0]; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas: +${Math.min(seguidas, TOPE)}%</span>`; }
   r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${ingles(detalle)}</p>` : ''}${porque ? `<p>${ingles(porque)}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
   if (sigue && largo) r.querySelector('#largo').onclick = () => abreHoja(largo(), () => r.querySelector('#sig')?.focus({ preventScroll: true }));
   if (sigue) { const s = r.querySelector('#sig'); s.onclick = sigue; s.focus({ preventScroll: true }); }
@@ -428,7 +437,7 @@ function mira(x, i = 0, q = null) {
         : `<p class="frase centro ${q.texto ? '' : 'verpista'}" lang="en">${q.texto ? palabras(q.frase) : oir + conHueco(q.frase, true)}</p>${tr(q)}<div class="pie" aria-live="polite"></div>`}
     <div class="fila centro botones">${i ? '<button class="b claro" id="ant">Anterior</button>' : ''}<button class="b" id="sig">${ult ? 'Nivel 2: Identifica' : 'Siguiente'}</button></div>
   </section>`);
-  if (ult) { P.paso(prog, x.id, 0, 1); guardar(); }
+  if (ult) { P.paso(prog, x.id, 0, 1); guardar(); cobra(); }
   const ant = app.querySelector('#ant'); if (ant) ant.onclick = () => mira(x, i - 1);
   app.querySelector('#sig').onclick = () => (ult ? abrir[1](x) : mira(x, i + 1));
   const n = tarea, vivo = () => n === tarea;
@@ -485,6 +494,7 @@ function ronda(r, pinta) {
       const ms = tardo(), escrita = app.querySelector('.escribe input'); valor = +valor; res.push(valor); if (valor < 1) fallado.push(r.plan[i]);
       for (const [b, d] of m.conf || []) { P.confundir(prog, b, d); conf.push([b, d]); }
       if (m.q) { detalle.push({ q: m.q, ok: valor === 1, dicho: m.dicho, clase: m.clase }); P.responder(prog, m.q.tema, valor > 0); } else P.contar(prog, valor > 0);
+      suma1(valor);
       m.detalle = (m.detalle || '') + (r.alResponder?.(valor, r.plan[i]) || '');
       const clave = m.q ? claveL(m.q) : r.clave?.(r.plan[i]), claves = m.claves || [clave];
       const suya = clave || claves[0]; if (suya) P.medir(prog, suya, suya[0] === 'H' ? `H${suya.split('|')[2]}` : m.q?.texto ? 'lee' : escrita ? 'escribe' : 'elige', valor, m.claves ? 0 : ms);
@@ -947,7 +957,7 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
       if (listo || !bot[k] || bot[k].disabled) return;
       const [w, t] = ops[k], ok = w === q.buena;
       intentos++;
-      if (intentos === 1) { P.medir(prog, claveL(q), q.texto ? 'lee' : 'elige', +ok, tardo()); P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (!ok && modo !== 'nivel') P.fallar(prog, claveL(q)); else if (ok && arreglo) P.corregir(prog, claveL(q)); guardar(); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
+      if (intentos === 1) { suma1(+ok); P.medir(prog, claveL(q), q.texto ? 'lee' : 'elige', +ok, tardo()); P.responder(prog, q.tema, ok); guardar(); res.push({ q, ok, dicho: ops[k] }); if (!ok && modo !== 'nivel') P.fallar(prog, claveL(q)); else if (ok && arreglo) P.corregir(prog, claveL(q)); guardar(); if (q.tipo) { if (ok) P.acertar(prog, q.tipo); else if (t && t !== q.tipo) P.confundir(prog, q.tipo, t); guardar(); } }
       ver(); bot[k].disabled = true; bot[k].classList.add(ok ? 'bien' : 'falla'); etiqueta(bot[k], t);
       if (q.texto) Son.sonar(ok ? 'bien' : 'mal'); else {
         const ultima = !ok && (intentos > 1 || unico);
@@ -1011,6 +1021,7 @@ function nivelDeRuta(h) {
 }
 function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo, sig, otra, otraTexto = 'Otra vez, frases nuevas', salida, arreglar, tema: figs, dice }) {
   for (const k of aprendido()) if (!prog.memoria[k]) P.aprender(prog, k); guardar(); // lo recién completado vuelve mañana
+  const g = cobra();
   const buena = ok / n >= P.META, m = P.medalla(P.quinto(ok, n)), porTema = {}, niv = document.documentElement.dataset.nivel;
   for (const r of res) { const a = (porTema[r.q.tema] ||= [0, 0]); a[1]++; if (r.ok) a[0]++; }
   const flojos = x ? [] : Object.keys(porTema).filter((id) => porTema[id][0] < porTema[id][1]).sort((a, b) => porTema[a][0] / porTema[a][1] - porTema[b][0] / porTema[b][1]);
@@ -1023,6 +1034,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     <div class="lienzo"></div>
     <div><div class="nota-m${metal(m)}" data-m="${m}"><p class="cifra">${ok}<span> de ${n}${tiempo ? ` en ${tiempo}` : ''}</span></p></div>
     <h1>${completo ? `Nivel ${niv} completo` : titulo || (buena ? elige(['Muy bien', 'Así se hace', 'Qué buen trabajo', 'Vas avanzando'], 1)[0] : `Llevas ${Math.floor((ok / n) * 100)} de 100`)}</h1>${dice ? `<p>${dice}</p>` : buena ? '' : '<p>Se pasa con 80.</p>'}
+    ${perfil.premio(g, buena, m)}
     ${niv ? `<div class="sube-n" role="img" aria-label="Llevas ${Math.round(van * 100)} por ciento del nivel ${niv}"><b class="chip n${niv}">${niv}</b><span><i style="width:${antes * 100}%"></i></span><b>${van && van < 0.01 ? 1 : Math.floor(van * 100)}%</b></div>` : ''}</div>
     <div class="fila">${prin ? '<button class="b" id="sigue"></button>' : ''}${otra ? `<button class="b ${prin ? 'claro' : ''}" id="otra">${otraTexto}</button>` : ''}<a class="b claro" href="#inicio">Volver al inicio</a></div>
     ${porRepasar() && !/^#repaso/.test(location.hash) && prin?.[0] !== REPASA ? `<p class="nota"><a href="#repaso">Repasar tus fallos</a> (${porRepasar()})</p>` : ''}
@@ -1055,7 +1067,8 @@ const historias = hazHistorias({
   app, pantalla, cabeza, ronda, cierre, listaNiveles, activar, palabras, oir, traducir, FORMA, dobles, puntosDe, atras, guardar, presenta, practica, foto, marco, calificaFrase,
   unica, prog: () => prog, tarea: () => tarea, teclas: (f) => { tecla = f; },
 });
-const examenNivel = hazExamen({ atras, app, pantalla, cabeza, cierre, FORMA, foto, marcas, ingles, metal, guardar, historias, nueva, unica, existe, prog: () => prog, teclas: (f) => { tecla = f; } });
+const examenNivel = hazExamen({ atras, app, pantalla, cabeza, cierre, FORMA, foto, marcas, ingles, metal, guardar, seguir: suma1, historias, nueva, unica, existe, prog: () => prog, teclas: (f) => { tecla = f; } });
+const perfil = hazPerfil({ app, pantalla, atras, guardar, prog: () => prog, repinta: () => { if (!document.body.classList.contains('fija')) ruta(); } });
 const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0');
 const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/chicas/${x.w}.webp" alt="" loading="lazy" width="48" height="48">`).join('');
 
@@ -1173,14 +1186,14 @@ function ruta() {
   // Para practicar hay que entrar. La cuenta y el aviso de privacidad se ven sin haber entrado.
   const cerrada = !Nube.abierta() && !LIBRES.test(h);
   if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
-  puerta(cerrada, ruta);
+  puerta(cerrada, ruta); perfil.pide();
   const color = cerrada ? '' : nivelDeRuta(h); document.documentElement.dataset.nivel = color; if (color) pctAntes[color] = lleno(color);
   if (h === 'palabras') { location.replace(`#palabras-${nivelDe().toLowerCase()}`); return; }
   if (cerrada) inicio();
   else if (x) leccion(x);
   else if (n) nivel(n);
   else if (pz) reto(pz);
-  else if (practica.ruta(h) || historias.ruta(h) || examenNivel.ruta(h)) { /* ya se dibujó */ }
+  else if (practica.ruta(h) || historias.ruta(h) || perfil.ruta(h) || examenNivel.ruta(h)) { /* ya se dibujó */ }
   else if (h === 'plan') plan();
   else if (h === 'ajustes') ajustes();
   else if (h === 'progreso') progreso();
@@ -1217,12 +1230,14 @@ let antes = '', modo = 'fuera', abierta = true;
 Nube.alCambiar(() => {
   const e = Nube.estado(), ahora = JSON.stringify(e); ic.classList.toggle('dentro', e.modo === 'dentro');
   if (e.guardado !== 'guardando' && Nube.pregunta()) ofrece();
+  perfil.pide();
   if (ahora === antes) return; antes = ahora;
+  if (e.invitado || e.guardado === 'si') Pub.pronto(() => prog, () => perfil.choco());
   const era = modo, enCuenta = /^#(cuenta|entrar)$/.test(location.hash), cambia = abierta !== Nube.abierta(); modo = e.modo; abierta = Nube.abierta();
   if (enCuenta && e.modo === 'dentro' && era === 'sin-verificar') location.hash = 'inicio';
   else if (enCuenta ? e.modo !== era || !app.querySelector('form:focus-within') : cambia) ruta();
 });
-Nube.iniciar({ ids: IDS, leer: () => prog, poner: (p) => { prog = p; prepara(); P.sembrar(prog, aprendido()); escribeAqui(); if (!document.body.classList.contains('fija') && /^#?(inicio|plan|progreso|nivel-.*)?$/.test(location.hash)) ruta(); } });
-abierta = Nube.abierta();
+Nube.iniciar({ ids: IDS, leer: () => prog, suelta: Pub.suelta, despide: Pub.despide, poner: (p) => { prog = p; tenia = logros(p); mejorSerie = p.seguidas[0]; prepara(); P.sembrar(prog, aprendido()); escribeAqui(); perfil.arriba(); if (!document.body.classList.contains('fija') && /^#?(inicio|plan|progreso|yo|tienda|nivel-.*)?$/.test(location.hash)) ruta(); } });
+abierta = Nube.abierta(); if (Nube.estado().invitado) Pub.pronto(() => prog, () => perfil.choco());
 if (P.sembrar(prog, aprendido())) escribeAqui();
 ruta();

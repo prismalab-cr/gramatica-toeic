@@ -25,7 +25,7 @@ export function cuenta(app, pantalla, modo = 'crear') {
       ${e.porPasar ? '<div class="pasar"><p><b>Tienes progreso de invitado en este dispositivo.</b> Puedes pasarlo a esta cuenta. Solo se puede hacer una vez.</p><button class="b" id="pasa">Transferir progreso</button></div>' : ''}
       <div class="fila"><a class="b" href="#inicio">Practicar</a><button class="b claro" id="salir">Salir</button></div>
       <button class="enlace" id="borra">Borrar mi cuenta</button>
-      <form hidden><p>Se borran tu correo y todo tu progreso. No se puede deshacer. ${e.google ? 'Confirma con tu cuenta de Google.' : 'Escribe tu contraseña para confirmar.'}</p>${e.google ? '' : clave()}<button class="b peligro">Borrar para siempre</button></form>`);
+      <form hidden><p>Se borran tu correo, tu nombre y todo tu progreso. No se puede deshacer. ${e.google ? 'Confirma con tu cuenta de Google.' : 'Escribe tu contraseña para confirmar.'}</p>${e.google ? '' : clave()}<button class="b peligro">Borrar para siempre</button></form>`);
     if (q('#pasa')) q('#pasa').onclick = () => ofrece();
     q('#salir').onclick = () => hacer(Nube.salir);
     q('#borra').onclick = () => { q('form').hidden = false; q('#clave, .peligro').focus(); q('#borra').hidden = true; };
@@ -81,7 +81,7 @@ export function puerta(cerrada, seguir) {
   const d = ventana = document.createElement('dialog'), q = (s) => d.querySelector(s); d.className = 'invita'; d.setAttribute('aria-labelledby', 'invita-t'); d.setAttribute('closedby', 'none');
   d.innerHTML = `<h2 id="invita-t">Empieza a practicar</h2><p>Es gratis. Con una cuenta sigues tu progreso en cualquier dispositivo.</p>
     <button class="b claro google">${GOOGLE}Continuar con Google</button><a class="b" href="#cuenta">Usar mi correo</a><button class="b claro" id="sin">Entrar como invitado</button><p role="status"></p>
-    <p class="nota">Como invitado, tu progreso queda solo en este dispositivo. Al crear tu cuenta aceptas el <a href="#privacidad">aviso de privacidad</a>.</p>`;
+    <p class="nota">Como invitado, tu progreso queda solo en este dispositivo y tu nombre sale en el ranking. Al crear tu cuenta aceptas el <a href="#privacidad">aviso de privacidad</a>.</p>`;
   q('#sin').onclick = Nube.invitar;
   d.oncancel = (e) => e.preventDefault();
   d.onclose = () => { d.remove(); if (ventana === d) { ventana = null; seguir(); } }; // si el navegador la cierra igual, vuelve
@@ -93,10 +93,11 @@ export function puerta(cerrada, seguir) {
 }
 
 export const privacidad = (pantalla) => pantalla(`<section class="cuenta"><h1>Privacidad</h1>
-  <p><b>Qué guardamos:</b> tu correo y tu progreso, para que sigas en cualquier dispositivo. El progreso incluye tus aciertos y fallos y cuánto tardas en responder; con eso te recomendamos qué practicar. Si entras con Google, la cuenta incluye también tu nombre y tu foto; no los usamos.</p>
-  <p><b>En tu dispositivo:</b> queda una copia de tu progreso, que se borra al salir de la cuenta. Si practicas como invitado, todo queda solo ahí y no lo recibimos. No usamos publicidad ni rastreadores.</p>
+  <p><b>Qué guardamos:</b> tu correo, tu nombre de usuario y tu progreso, para que sigas en cualquier dispositivo. El progreso incluye tus aciertos y fallos y cuánto tardas en responder; con eso te recomendamos qué practicar. Si entras con Google, la cuenta incluye también tu nombre y tu foto; no los usamos.</p>
+  <p><b>Qué es público:</b> tu nombre de usuario, tu figura y tus puntos salen en el ranking. Tu nivel de inglés y tu racha de días salen solo si los activas. En Perfil puedes cambiarlo, o quitarte del ranking, cuando quieras.</p>
+  <p><b>En tu dispositivo:</b> queda una copia de tu progreso, que se borra al salir de la cuenta. Si practicas como invitado, tu progreso queda solo ahí; lo único que recibimos es lo que sale en el ranking, con un número al azar en vez de tu correo. No usamos publicidad ni rastreadores.</p>
   <p><b>Dónde:</b> en Firebase, un servicio de Google. Si creas una contraseña, la guarda Google cifrada y nosotros no la vemos.</p>
   <p><b>Quién lo ve:</b> tú y quien administra esta página. No vendemos ni compartimos tus datos.</p>
-  <p><b>Borrar todo:</b> entra a tu cuenta y toca Borrar mi cuenta. Se elimina en el momento.</p>
+  <p><b>Borrar todo:</b> entra a tu cuenta y toca Borrar mi cuenta. Se elimina en el momento, también del ranking. Si eres invitado, apaga Salir en el ranking en tu Perfil.</p>
   <p><b>Menores de edad:</b> pide permiso a una persona adulta antes de crear una cuenta.</p>
   <a class="b claro" href="#inicio">Volver</a></section>`);

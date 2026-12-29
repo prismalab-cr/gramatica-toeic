@@ -6,7 +6,7 @@ export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / 
 export const medalla = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
 // Al corregir lo que falló, lo recuperado se suma al resultado anterior: a = { ok, n } o nada.
 export const trasCorregir = (a, ok, n) => (a ? [ok === n ? a.n : Math.floor((a.ok + (a.n - a.ok) * (ok / n)) * 4) / 4, a.n] : [ok, n]);
-export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, sugerido: '' });
+export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, extra: {}, seguidas: [0, 0], tienda: {}, perfil: {}, sugerido: '' });
 // Sin nada practicado todavía.
 export const vacio = (p) => !['temas', 'pasos', 'sesiones', 'piezas', 'verbos', 'vocab', 'dias', 'caja'].some((c) => Object.keys(p[c] || {}).length) && !p.sugerido;
 
@@ -22,6 +22,12 @@ export function masDias(hoy, n) {
 export function contar(p, ok, hoy = fecha()) {
   const d = (p.dias[hoy] ||= [0, 0]); d[1]++; if (ok) d[0]++;
   const l = Object.keys(p.dias).sort(); if (l.length > 60) delete p.dias[l[0]];
+}
+
+// Aciertos seguidos: dan un porcentaje extra de puntos. Medio acierto ni suma ni corta.
+export function seguir(p, valor, ahora = Date.now()) {
+  if (valor >= 1) p.seguidas = [p.seguidas[0] + 1, ahora]; else if (!valor) p.seguidas = [0, ahora];
+  return p.seguidas[0];
 }
 
 // Días seguidos con práctica, contando hoy o hasta ayer.
@@ -196,6 +202,10 @@ export function importar(codigo, temas) {
     for (const [k, t] of Object.entries(x.trucos || {}).slice(0, 300)) if (clave.test(k) && Array.isArray(t) && typeof t[0] === 'string' && int(t[1])) p.trucos[k] = [truco(t[0]), t[1]];
     for (const [k, a] of Object.entries(x.areas || {}).slice(0, 700)) if (/^[LVWHT]\|[\w-]{1,30}$/.test(k) && Array.isArray(a) && a.length === 4 && a.every(int) && a[1] + a[2] <= a[0]) p.areas[k] = a.slice();
     for (const [k, r] of Object.entries(x.ritmo || {}).slice(0, 30)) if (/^\w{1,12}$/.test(k) && par(r)) p.ritmo[k] = r.slice(0, 2);
+    for (const [k, v] of Object.entries(x.extra || {}).slice(0, 2000)) if (/^[LTVWE]\|[\w-]{1,30}(\|\d)?$/.test(k) && int(v)) p.extra[k] = Math.min(v, 6000);
+    if (par(x.seguidas)) p.seguidas = x.seguidas.slice(0, 2);
+    for (const [k, v] of Object.entries(x.tienda || {}).slice(0, 200)) if (/^[amf]-[a-z0-9]{1,16}$/.test(k) && int(v)) p.tienda[k] = v;
+    const f = x.perfil; if (f && int(f.al)) p.perfil = { nombre: /^\w{3,16}$/.test(f.nombre) ? f.nombre : '', ...Object.fromEntries(['avatar', 'marco', 'fondo'].map((c) => [c, /^[a-z0-9]{1,16}$/.test(f[c]) ? f[c] : ''])), nivel: !!f.nivel, racha: !!f.racha, visible: f.visible !== false, al: f.al };
     if (/^(A0|A1|A2|B1|B2|C1)$/.test(x.sugerido)) p.sugerido = x.sugerido;
     return p;
   } catch { return null; }
@@ -214,6 +224,8 @@ export function unir(a, b) {
   });
   p.fallos = junta(a.fallos || {}, b.fallos || {}, (x, y) => (y[1] > x[1] ? y : x));
   for (const [c, i] of [['memoria', 3], ['trucos', 1], ['areas', 3], ['ritmo', 0]]) p[c] = junta(a[c] || {}, b[c] || {}, (x, y) => (y[i] > x[i] ? y : x));
+  p.extra = junta(a.extra || {}, b.extra || {}, Math.max); p.tienda = junta(a.tienda || {}, b.tienda || {}, Math.min);
+  const nuevoDe = (c, f) => (f(b[c]) > f(a[c]) ? b[c] : a[c]); p.seguidas = nuevoDe('seguidas', (x) => x?.[1] || 0) || [0, 0]; p.perfil = nuevoDe('perfil', (x) => x?.al || 0) || {};
   p.sugerido = a.sugerido || b.sugerido;
   return structuredClone(p);
 }

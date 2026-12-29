@@ -11,5 +11,41 @@ service cloud.firestore {
         && request.resource.data.rev is int
         && request.resource.data.al == request.time;
     }
+
+    // Ranking. Lo escribe cada quien, con cuenta verificada o como invitado (identidad anónima).
+    function juega(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'anonymous');
+    }
+    function nombres(clave) { return /databases/$(database)/documents/nombres/$(clave); }
+    function jugadores(uid) { return /databases/$(database)/documents/jugadores/$(uid); }
+    // La página ya filtra los nombres en muchos idiomas. Esto frena lo peor si alguien se salta la página.
+    function decente(clave) {
+      return !clave.replace('_', '').replace('0', 'o').replace('1', 'i').replace('3', 'e').replace('4', 'a').replace('5', 's')
+        .matches('.*(hijueput|hijoeput|hijodeput|putita|malparid|gonorrea|verga$|pendej|cabron|maricon|culiad|chingad|mierda|fuck|shit$|bitch|nigger|nigga|faggot|cunt$|pussy|rapist$|porn|pedofil|pedophil|hitler|caralho|buceta|encule|vaffancul|hurensohn|kurwa|cyka|pizda|orospu|madarchod|^puta|puta$|^puto|puto$|^admin|^moderador).*');
+    }
+    match /jugadores/{uid} {
+      allow get: if request.auth != null;
+      allow list: if request.auth != null;
+      allow create, update: if juega(uid) && valido(request.resource.data)
+        && getAfter(nombres(request.resource.data.clave)).data.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      function valido(d) {
+        return d.keys().hasOnly(['nombre', 'clave', 'avatar', 'marco', 'fondo', 'puntos', 'nivel', 'racha', 'dia'])
+          && d.nombre is string && d.nombre.matches('[A-Za-z0-9_]{3,16}') && d.clave == d.nombre.lower() && decente(d.clave)
+          && d.avatar.matches('[a-z0-9]{1,16}') && d.marco.matches('[a-z0-9]{1,16}') && d.fondo.matches('[a-z0-9]{1,16}')
+          && d.puntos is int && d.puntos >= 0 && d.puntos <= 1500000
+          && d.nivel in ['', 'A0', 'A1', 'A2', 'B1', 'B2', 'C1']
+          && d.racha is int && d.racha >= 0 && d.racha <= 5000 && d.dia is string && d.dia.size() <= 10;
+      }
+    }
+    // De quién es cada nombre: no se puede tomar uno ajeno ni guardar varios.
+    match /nombres/{clave} {
+      allow get: if request.auth != null;
+      allow create: if juega(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid'])
+        && getAfter(jugadores(request.auth.uid)).data.clave == clave;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid
+        && (!existsAfter(jugadores(request.auth.uid)) || getAfter(jugadores(request.auth.uid)).data.clave != clave);
+    }
   }
 }

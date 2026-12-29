@@ -1,0 +1,63 @@
+# Palabras que el filtro de nombres rechaza, además de las de la lista LDNOOBW (28 idiomas).
+# Este archivo no se carga en la página: herramientas/filtro.mjs lo convierte en huellas (data/filtro.js).
+# [dentro] se rechaza en cualquier parte del nombre. [sola] solo como palabra suelta. [bien] palabras normales que contienen alguna.
+[dentro]
+puta puto putita putito putas putos putaso puton putona putero hijueputa hijoeputa hijuepu jueputa juepucha hijodeputa malparido malparida gonorrea carepicha caraepicha caremonda carechimba picha pichas pichudo verga vergota vergotas vergudo vergas vrga berga culo culos culito culon culona culiado culiao culero culera culiar pendejo pendeja pndjo cabron cabrona kbron cabro_n mierda mrda mierd mierdero maricon marica maricas marikon maraco trolazo huevon hueon weon webon guevon boludo pelotudo pajero pajera pajillero pajearse chingar chinga chingada chingon chingado chingatumadre pinchepu mamaguevo mamahuevo mamabicho mamaverga mamapinga pinga pingon singar cojones cojudo gilipolla soplapolla chupapija chupala chupamela lameculo comemierda comepinga follar follame follador folla polla pollon_ zorron perrazorra prostituta prostituto ramera putiaso conchatumadre conchetumare conchesumadre conchudo conchasumadre reconcha lpqtp tetas tetona tetotas pezones vagina vajina clitoris penes pene_grande semen orgasmo masturba eyacula corrida_ sexo sexual sexy porno pornos pornhub xvideos onlyfans hentai xnxx violador violacion pedofilo pedofila pederasta incesto zoofilia nazi nasis hitler heil_ holocausto genocida terrorista alqaeda talibanes kukluxklan supremacista whitepower negrodemierda negrata sudaca indiodemierda mongolico retrasado retrasada subnormal sidoso suicidio suicidate matate cocaina marihuana metanfetamina heroina drogadicto narcotrafico
+fuck fucker fucking fuk fuq fvck fxck fck phuck phuk motherfuck mothafuck shit shitty bullshit sh1t bitch biatch b1tch bytch cunt kunt pussy pusy dickhead dickface bigdick mydick suckmy cocksuck bigcock blowjob handjob rimjob asshole assh0le arsehole asswipe dumbass jackass badass fatass smartass nigger nigga niglet niggah nigg faggot fagot faggit fagget dyke_ tranny shemale retard slut whore hooker porn pornstar pr0n_ penis dildo boobs boobies titties titty_ nipple jizz cumshot creampie wanker wankster twat bollocks bastard rapist raping raped rapeme molester pedophil paedo childporn beaner wetback towelhead sandnigger raghead gook_ chinaman killyourself killurself killmyself suicide hangyourself neonazi swastika kkklan heilhitler gaschamber whitepride lynch terrorist bincum binladen osama cocaine heroin methhead deepthroat gangbang bukkake milf_ bdsm orgasm masturbat ejacul erotic horny_ hornyb sexchat
+caralho karalho krl_ caralh foder fodase fodasse fodido porra_ arrombado buceta boceta bucetao viado_ viadinho cuzao cusao piroca punheta punheteiro vagabunda vagabundo filhodaputa fdp_ merda merde bosta_ cacete xoxota xereca siririca desgracado
+putain encule enculer enfoire connard connasse salope salopard nique_ niquetamere niktamer batard couille couilles pouffiasse bougnoule bougnoul youpin tapette_ branleur chatte_ bordel_ filsdepute pute_ tamere
+cazzo kazzo cazzata stronzo stronza vaffanculo fanculo puttana troia_ coglione coglioni minchia figlioditroia ricchione frocio pompino bastardo porcodio dioporco porcamadonna
+scheisse scheiss scheise arschloch arsch fotze hurensohn hurre_ wichser fick_ ficken fickdich schlampe schwuchtel missgeburt kanake nutte_ untermensch siegheil
+kanker_ kankerlijer kutwijf klootzak hoerenzoon godverdomme neuken flikker tering_ teringlijer mongool
+kurwa kurva kurwy chuj_ huj_ spierdalaj wypierdalaj pierdol jebac jebany pizda pizdec skurwysyn dziwka pedal_ cwel_
+blyat bliat blyad blyadi cyka_ suka_ sukablyat sukabliat pidor pidoras pidar nahui nahuy nahuj huesos khuy_ huylo huilo ebat_ ebal_ ebaniy yobany eblan_ mudak mudila gandon zalupa dolboeb dolboyob shlyuha shluha svoloch
+orospu orospucocugu siktir sikerim sikis amcik amina_koyim aminakoyim aminakoyayim yarrak yarak_ gavat pezevenk ananisikim ibne_ gotveren kahpe
+sharmuta sharmouta charmouta charmuta sharmoota kosomak kosomek kossomak kusomak koskesh khawal_ ayreh ahbe kahba qahba zebi_ zamel_ manyak_ ibnelkalb kelbibn telhasteezi nikomak neekomak manyook
+madarchod maderchod behenchod bhenchod bhnchod banchod benchod chutiya chutiye chootiya gandu_ gaandu gandmara bhosdike bhosadike bhosdi lavde lawde lauda_ laudalele randi_ harami_ haramzada haramkhor kutiya jhatu
+sibal shibal ssibal ssibbal sibalnom gaesaekki gaeseki byungsin byeongsin jotgat jiral_ michinnom
+kusoyaro kutabare chinko manko_ chinpo_ oppai kisama shinekusu yariman
+caonima caoni_ma nimade tamade_ wocao shabi_ shabihu sibi_ diulei diuleilomo puk_gai pukgai hamkachan
+putangina tangina tanginamo putanginamo gago_ kantot jakol pokpok_ bobo_ka puke_ anakngputa
+kontol memek ngentot ngentod anjing_ bangsat jancok jancuk babi_ pantek pepek puki_ pukimak lancau cibai chibai
+duma_ ditme ditmemay ditconme dume_ lonme cailon concac vailon vcl_ 
+perkele vittu_ saatana huora kusipaa knulla fitta_ kuksugare helvete satans_ jævla javla forpulte kukksuger
+gamoto gamisou malaka malakas poutana skata_ mounopano
+pula_ pulamea muie_ sugipula futute dracu_ curva_ fututi
+kopile picka_ pickumater jebem jebemti kurac_ kurcina sisaj peder_ picko
+hovno_ kokot_ mrdat zmrd zkurvysyn bazmeg kibaszott geci_ faszom fasszopo kurvaanyad
+umama_ kakhulu_ mavi_ nyoko_ msunu mbwa_ malaya_ kumamako kumamayo
+zionazi matajudios judiodemierda matanegros muertealos
+administrador administrator moderador moderator soporte_ soporteoficial cuentaoficial prismalab anthropic
+[sola]
+pene penes cono concha coño cono conazo teta teton pija pijas nepe nabo picha pichon_ perra perras zorra zorras zorrita playo playos cuca guevo webos guevos huevos cagar cagada caca cago pedo pedos cagon joto jotos jota_ puñal puto trolo trola mogolico mongolo mongol sidoso negrata negraso judio_ cerote cerota culia hp hdp hpta ptm ctm csm ctmr lpm lptm vtlv vlv vtv stfu gtfo wtf kys kms milf bdsm sex sexi porn xxx xx_ ass arse anal anus cum cumm cock cocks dick dicks tit tits boob fag fags homo rape rapes rapa_ hoe hoes thot simp_ nude nudes naked wank wanker turd crap damn hell_ piss pissed spic spics chink chinks gook gooks coon coons paki pakis wop kraut_ jap japs dyke dykes tranny incel retard cp isis kkk ss_ nig nigs negger droga drogas narco crack_ weed meth
+cu cona fdp krl vsf vtnc pqp porra viado bicha_ rola_ pica pau_ pute bite con_ cul chatte pd_ ntm fdp tg_ negre figa fica cazo_ culo merd kut lul hoer kanker tering fick hure nutte chuj huj cipa dupa suka khuy huy hui_ ebat amk aq_ sik got_ am_ pic ibne lund chod chut randi gandu lauda bsdk mc_ bc_ ssibal sibal jot_ kuso manko chinpo cnm nmsl sb_ gago puki babi dm_ dmm dcm vcl cac lon_ kuk fitta fan_ vittu pula muie picka kokot geci fasz
+admin mod moderador staff oficial official soporte support sistema root claude luis_admin
+[bien]
+computa computadora computador computo disputa disputas diputado diputada diputados reputacion reputado reputada imputa imputado amputa amputado deputado reputation computation disputable putamen
+calculo calculos articulo articulos circulo circulos vehiculo vehiculos musculo musculos musculoso obstaculo obstaculos espectaculo espectaculos ridiculo ridicula ridiculos particulo versiculo curriculo masculino masculina musculoskeletal testiculo tentaculo cubiculo vinculo vinculos minusculo mayusculo crepusculo oraculo opusculo pinaculo cenaculo habitaculo receptaculo tuberculosis tuberculoso inculcado
+ampolla cebolla repollo pollack apollo
+pijama pijamas pichardo pichincha
+scunthorpe shitake shiitake
+sexto sexta sextos sextante sextant essex sussex middlesex sexteto bisexto sextet
+vergara vergel vergara convergencia divergencia converga envergadura vergonzoso
+therapist therapists grape drape draped scraped rapidamente
+semental basement casement easement cement amusement advertisement disbursement endorsement reimbursement
+peacock hancock cocktail dickens dickinson dickson
+pingaro pinguino pinguinos pingpong
+folklore folleto folla_je follaje desfolla
+chingolo cochinga
+analisis analista
+retardante retardo
+bastardilla
+heroina_ heroinas heroine heroines
+kurvaceous
+nazione nazionale nazir nazira nazim nazik ignazio
+cunta secunta
+osamabien
+arschot
+hookers_
+dracula draculas
+[bien]
+annalee analia anali annalisa nigeria nigeriano nigerian gimnasio gimnasia gimnasta gimnasios picasso cassandra cassondra casset polaroid molestar molesta shitara maricarmen mariconchi maricela marikita wrapping competition competitive competir competencia
+[normal]
+isis cully cull pista pistas sala salas caso casos acaso dice dices disco risa con cut cute kiss baby got kris cris rob robo randy randi rand pico picos vite clan clanes cms cancer kike sissy reba reeva tate zora coca tica tico ticos ticas support burro suba subo pola pusi bobbe laetitia letitia loutitia cassia cap mod pit pop bite pica picas casi casa cara gol sol lol bat rata pato pata gato peso piso pana pan luna bebe papa mama papi mami tio tia bob rosa roma toro

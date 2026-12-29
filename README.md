@@ -39,6 +39,10 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
 - `js/nube.js` y `js/cuenta.js`: cuentas con Google o con correo verificado, y progreso en línea, con Firebase. Los datos del proyecto van en `js/firebase-config.js` y las reglas de acceso en `firebase/firestore.rules`. Se practica con cuenta o como invitado. El progreso de invitado queda solo en el dispositivo y se puede transferir una vez, a una sola cuenta. Con la configuración vacía, la página funciona sin cuentas.
+- `js/puntos.js`: puntos por nivel completo. A0 da 1, A1 2, A2 3, B1 4, B2 5 y C1 6, por la nota (80 da 0.8, 90 da 0.9 y 100 da el doble), más 1% por cada acierto seguido, hasta 100%. Salen del progreso, así que no se cobran dos veces.
+- `js/perfil.js` y `css/perfil.css`: nombre de usuario, perfil, tienda y ranking. Precios y nombres en `data/tienda.js`. Los avatares se modelan con `herramientas/avatares.py`.
+- `js/filtro.js`: qué nombres se aceptan. La lista está en `herramientas/filtro-palabras.txt`; al cambiarla, `node herramientas/filtro.mjs` rehace `data/filtro.js`, que solo trae huellas.
+- `js/publico.js`: lo que se publica en el ranking. Un invitado usa una identidad anónima de Firebase. Necesita activado el ingreso **Anónimo** en Authentication y publicadas las reglas de `firebase/firestore.rules`. El navegador calcula los puntos: las reglas limitan formatos, topes y nombres, pero no pueden comprobar que alguien hizo de verdad las lecciones.
 - `js/voz.js` y `js/voz-worker.js`: voz de mujer y de hombre. `voz/palabras/` trae las palabras grabadas; las oraciones las crea el modelo de `voz/` en el navegador de cada persona. El modelo pesa 107 MB, se baja solo si la persona acepta y queda guardado en su dispositivo.
 - `js/sonido.js`: efectos de sonido y volúmenes. `js/musica.js` y `musica/calma.mp3`: música de fondo original, creada con `herramientas/musica.py`.
 
@@ -48,6 +52,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - onnxruntime-web 1.22.0 (`js/vendor/ort`): MIT, Microsoft Corporation.
 - Lexend (`fuentes/lexend.woff2`): SIL Open Font License 1.1, The Lexend Project Authors.
 - Firebase JS SDK 13.5.1 (`js/vendor/firebase`): Apache 2.0.
+- Lista de groserías LDNOOBW (en `data/filtro.js`, convertida en huellas y ampliada): CC BY 4.0, Shutterstock y colaboradores.
 - Voz Supertonic 3 (`voz/`): el código es MIT (`voz/LICENSE-codigo-MIT.txt`) y el modelo es OpenRAIL-M, que permite usarlo y compartirlo con condiciones de uso: están en `voz/LICENSE-modelo-OpenRAIL-M.txt` (Attachment A) y pasan a quien copie este repositorio. Copyright (c) 2026 Supertone Inc. Los archivos están modificados: divididos en partes y con dos de sus voces. Las voces son sintéticas.
 
 Los puntajes por nivel son los mínimos de Listening + Reading que publica ETS en su tabla del MCER.

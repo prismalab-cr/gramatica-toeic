@@ -36,6 +36,8 @@ export function invitar() {
 // Quita de en medio lo practicado sin cuenta. Devuelve si hay algo que ofrecer pasar.
 function aparta() {
   const p = local.leer(), antes = apartado(); sinCuenta = false; deja(INVITADO, '');
+  // Solo tenía nombre: vale para una cuenta nueva, pero le gana el de la cuenta si ya había uno.
+  if (vacio(p) && p.perfil.nombre) { p.perfil.al = 1; local.poner(p); local.suelta?.(); }
   if (!vacio(p) && deja(APARTE, exportar(antes ? unir(antes, p) : p))) local.poner(nuevo());
   return !!mira(APARTE);
 }
@@ -44,8 +46,12 @@ export const pregunta = () => { const r = recien && estado().modo === 'dentro'; 
 // Pasa el progreso de invitado a la cuenta abierta. De cada cosa queda el mejor resultado.
 export async function transferir() {
   const p = apartado(); if (!p || estado().modo !== 'dentro') return;
-  local.poner(unir(local.leer(), p)); deja(APARTE, ''); cambio(); avisa(); await sincroniza();
+  const suyo = local.leer().perfil; if (suyo.nombre) p.perfil = suyo; // si la cuenta ya tenía nombre, se queda con el suyo
+  local.suelta?.(); local.poner(unir(local.leer(), p)); deja(APARTE, ''); cambio(); avisa(); await sincroniza();
 }
+
+// Para lo público (js/publico.js): quién está dentro y con qué se habla con la base de datos.
+export const conexion = () => (estado().modo === 'dentro' && !borrando ? { F, db, uid: auth.currentUser.uid } : null);
 
 export function cargar() {
   listo ||= (async () => {
@@ -129,7 +135,7 @@ export async function borrar(clave) {
   const u = auth.currentUser;
   if (conGoogle(u)) await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
   else await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, clave));
-  await enCurso; clearTimeout(reloj); borrando = true;
+  await enCurso; clearTimeout(reloj); await local.despide?.(); borrando = true;
   try { await F.deleteDoc(F.doc(db, 'progreso', u.uid)); await A.deleteUser(u); anota(''); guardado = ''; pendiente = false; local.poner(nuevo()); } finally { borrando = false; }
   avisa();
 }

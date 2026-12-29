@@ -65,7 +65,7 @@ export function hazExamen(k) {
         P.responder(p, d.q.tema, notas[i] > 0); const o = d.q.opciones.find((y) => y[0] === dichas[i]) || [dichas[i]]; res.push({ q: d.q, ok: notas[i] === 1, dicho: o });
         if (d.q.tipo && o[1] && o[1] !== d.q.tipo) { P.confundir(p, d.q.tipo, o[1]); conf.push([d.q.tipo, o[1]]); }
       } else P.contar(p, notas[i] > 0);
-      P.medir(p, d.clave, `x_${d.tipo}`, notas[i], tiempos[i]);
+      k.seguir(notas[i]); P.medir(p, d.clave, `x_${d.tipo}`, notas[i], tiempos[i]);
       if (notas[i] < 1) P.fallar(p, d.clave);
     });
     P.cerrarSesion(p, claveDe(n.id), ok, l.length); guardar();
