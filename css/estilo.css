@@ -367,7 +367,7 @@ main:empty{min-height:100vh}
 @media(max-width:560px){.turno img{width:38px;height:42px}.cara{width:44px}}
 @media(max-height:680px) and (max-width:560px){:is(.charla,.dialogo)>div{gap:15px}.turno img{height:38px}}
 /* Símbolo de PRISMA Lab en su cuadrado, y los créditos del pie */
-.marca svg{background:light-dark(#141516,#fff);border-radius:10px}footer p+p{margin-top:8px}
+.marca svg{background:linear-gradient(165deg,#3f86ff,#0b5cf0 52%,#0a4fd0);border-radius:12px;box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff14,0 1px 2px #0d1b3333,0 5px 14px -4px #0b5cf080}footer p+p{margin-top:8px}
 /* El zorro. El alto lo pone cada lugar; los pies quedan en la sombra del suelo. */
 .zorro{position:relative;aspect-ratio:.8;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.zorro>i{position:absolute;left:24%;right:24%;bottom:1.500%;height:6%;border-radius:50%;background:#0d1b33;opacity:.2;filter:blur(3px)}.zorro>img,.zorro>canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}.zorro.vive>img{display:none}
 .heroe{position:relative;height:min(66vh,480px);display:grid;place-items:end center}.heroe .zorro{height:100%;z-index:1}
