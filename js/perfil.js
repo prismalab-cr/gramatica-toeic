@@ -24,7 +24,7 @@ export function retrato(d, lado = 48) {
 export const MONEDA = '<svg class="mon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e39a00"/><circle cx="12" cy="11.300" r="9.600" fill="#ffc928"/><path fill="#b87400" d="m12 5.500 1.800 3.700 4 .6-2.900 2.800.7 4-3.600-1.900-3.600 1.900.7-4-2.900-2.800 4-.6z"/></svg>';
 const pts = (c) => `${Pt.texto(c)} ${c === 100 ? 'punto' : 'puntos'}`;
 
-export function hazPerfil({ app, pantalla, atras, guardar, prog, repinta }) {
+export function hazPerfil({ app, pantalla, cima, guardar, prog, repinta }) {
   const q = (s, d = app) => d.querySelector(s);
   let choca = false, dialogo = null;
   const pon = (c) => { const p = prog(); p.perfil = { nombre: '', avatar: '', marco: '', fondo: '', nivel: false, racha: false, visible: true, ...p.perfil, ...c, al: Date.now() }; guardar(); arriba(); };
@@ -87,10 +87,9 @@ export function hazPerfil({ app, pantalla, atras, guardar, prog, repinta }) {
   /* ---------- Perfil ---------- */
   function yo() {
     const p = prog(), f = p.perfil, nivel = Pub.nivelIngles(p), racha = P.racha(p), seg = p.seguidas[0];
-    pantalla(`<section class="ancho yo">${atras('#inicio')}
+    pantalla(`<section class="ancho yo">${cima('perfil', 'yo')}
       <div class="quien">${retrato(f, 132)}<div><h1>${f.nombre || 'Tu perfil'}</h1><p>${nivel ? `Nivel ${nivel} aproximado` : 'Aún sin nivel de inglés'}. ${racha} ${racha === 1 ? 'día seguido' : 'días seguidos'}.</p></div></div>
       <div class="datos"><div class="dato"><b>${Pt.texto(Pt.saldo(p))}</b><span>puntos para gastar</span></div><div class="dato"><b>${Pt.texto(Pt.ganados(p))}</b><span>puntos ganados en total</span></div><div class="dato"><b>${seg}</b><span>${seg === 1 ? 'acierto seguido' : 'aciertos seguidos'}${seg ? `: +${Math.min(seg, Pt.TOPE)}% de puntos` : ''}</span></div></div>
-      <div class="fila"><a class="b" href="#tienda">Cambiar mi figura</a><a class="b claro" href="#ranking">Ver ranking</a></div>
       <form class="cambia">${CAMPO(f.nombre || '')}<button class="b claro">Guardar nombre</button></form>
       <h2>Qué ven los demás</h2>
       ${llave('v-visible', 'Salir en el ranking', 'Tu nombre, tu figura y tus puntos', f.visible !== false)}${llave('v-nivel', 'Mostrar mi nivel de inglés', nivel ? `Ahora: ${nivel}` : 'Aparecerá cuando hagas un examen de nivel', f.nivel)}${llave('v-racha', 'Mostrar mi racha de días', racha ? `Ahora: ${racha}` : 'Empieza hoy', f.racha)}
@@ -106,7 +105,7 @@ export function hazPerfil({ app, pantalla, atras, guardar, prog, repinta }) {
   /* ---------- Tienda ---------- */
   function tienda(cual = 'a') {
     const p = prog(), [c, campo, , l] = COSAS.find((x) => x[0] === cual), puesto = p.perfil[campo] || { avatar: 'm0', marco: 'nada', fondo: 'celeste' }[campo], tengo = Pt.saldo(p);
-    pantalla(`<section class="ancho tienda">${atras('#yo', 'Volver a tu perfil')}<div class="mostrador">${retrato(p.perfil, 116)}<div><h1>Tienda</h1><p class="tengo">${MONEDA}<b>${Pt.texto(tengo)}</b> puntos</p></div></div>
+    pantalla(`<section class="ancho tienda">${cima('perfil', 'tienda')}<div class="mostrador">${retrato(p.perfil, 116)}<div><h1>Tienda</h1><p class="tengo">${MONEDA}<b>${Pt.texto(tengo)}</b> puntos</p></div></div>
       <div class="par" role="group" aria-label="Qué ver">${COSAS.map(([k, , t]) => `<button data-c="${k}" aria-pressed="${k === c}">${t}</button>`).join('')}</div>
       <p class="aviso" role="status"></p>
       <div class="vitrina">${Object.entries(l).map(([id, [nombre, precio]]) => {
@@ -131,7 +130,7 @@ export function hazPerfil({ app, pantalla, atras, guardar, prog, repinta }) {
   /* ---------- Ranking ---------- */
   async function ranking(otra) {
     const p = prog(), f = p.perfil;
-    pantalla(`<section class="ancho rank">${atras('#inicio')}<h1>Ranking</h1><p>Los que más puntos han ganado.</p><div class="lista" aria-busy="true"><p class="vacio">Cargando…</p></div></section>`);
+    pantalla(`<section class="ancho rank">${cima('perfil', 'ranking')}<h1>Ranking</h1><p>Los que más puntos han ganado.</p><div class="lista" aria-busy="true"><p class="vacio">Cargando…</p></div></section>`);
     const lugar = q('.lista'); let r; if (Nube.disponible) await Pub.publica(p);
     try { r = await Pub.tabla(p); } catch { r = null; } if (!lugar.isConnected) return;
     lugar.removeAttribute('aria-busy');

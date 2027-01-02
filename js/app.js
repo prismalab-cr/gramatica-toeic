@@ -163,6 +163,9 @@ const mueve = (q, [w, t], ok, confeti) => (q.tipo ? tablero?.respuesta(t, ok, co
 const puntosDe = (h, que) => `<span class="puntos" role="img" aria-label="${h.filter(Boolean).length} de ${h.length} ${que}"><i style="width:${(h.filter(Boolean).length / h.length) * 100}%"></i></span>`;
 // Volver es solo una flecha; el destino lo dice la etiqueta para quien usa lector de pantalla.
 const atras = (href, a = 'Volver al inicio') => `<a class="atras" href="${href}" aria-label="${a}" title="${a}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5.500 4.500 12l6.500 6.500"/></svg></a>`;
+// Pantallas que comparten una entrada del menú: se cambia entre ellas con pestañas, junto a la flecha de volver.
+const GRUPOS = { perfil: [['yo', 'Perfil'], ['tienda', 'Tienda'], ['ranking', 'Ranking']], progreso: [['progreso', 'Progreso'], ['plan', 'Plan']] };
+const cima = (grupo, aqui) => `<div class="cima">${atras('#inicio')}<nav class="hojas" aria-label="Secciones">${GRUPOS[grupo].map(([h, t]) => `<a href="#${h}"${h === aqui ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div>`;
 const puntos = (id) => puntosDe(P.pasosHechos(prog, id), 'niveles');
 const hueco3 = (t) => (t ? icono(t, `role="img" aria-label="${TIPO[t]}"`) : '<svg class="f" viewBox="0 0 100 100" role="img" aria-label="espacio"><rect x="8" y="8" width="84" height="84" rx="20" fill="var(--x)"/></svg>');
 const fichas = ([m, , t]) => `<div class="fichas" lang="en">${m.split(/( ?_ ?)/).filter(Boolean).map((x) => (x.includes('_') ? `<span class="fh">${hueco3(t)}</span>` : `<span>${x}</span>`)).join('')}</div>`;
@@ -203,6 +206,14 @@ function reserva(q) {
 }
 
 /* ---------- Pantallas ---------- */
+const aparte = () => `<a class="carta ex-v" href="#verbos"><span class="muestra" lang="en"><i>go</i><i>went</i><i>gone</i></span><h3>Verbos</h3><span>${practica.verbos().join(' de ')} completos</span></a>
+    <a class="carta ex-p" href="#palabras-${nivelDe().toLowerCase()}"><span class="muestra">${figurasDe(nivelDe(), 3)}</span><h3>Palabras con figuras</h3><span>${practica.palabras().join(' de ')} completas</span></a>
+    <a class="carta ex-s" href="#slang"><span class="muestra" lang="en"><i>gonna</i><i>call it a day</i></span><h3>Slang</h3><span>Informal y de trabajo</span></a>`;
+function menuPracticar() {
+  const n = porRepasar();
+  pantalla(`<section class="ancho extras">${atras('#inicio')}<h1>Practicar</h1><div class="cartas dos">${aparte()}
+    <a class="carta ex-r" href="#repaso"><span class="muestra"><i>${n}</i></span><h3>Repasar fallos</h3><span>${n ? `${n} por corregir` : 'Nada pendiente'}</span></a></div></section>`);
+}
 const ESTAMPA = { A0: 'house', A1: 'airplane', A2: 'bridge', B1: 'factory', B2: 'headquarters', C1: 'award' };
 function inicio() {
   const reco = recomendadas(), sig = siguiente(), pend = porRepasar(), toca = porRecordar(), empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
@@ -230,11 +241,7 @@ function inicio() {
       <a class="carta sim" href="#simulacro"><b class="letra">30</b><div><h3>Simulacro</h3><span>Parte 5 con reloj</span></div></a>
     </div>
   </section>
-  <section class="extras"><h2>Practica aparte</h2><div class="cartas tres">
-    <a class="carta ex-v" href="#verbos"><span class="muestra" lang="en"><i>go</i><i>went</i><i>gone</i></span><h3>Verbos</h3><span>${practica.verbos().join(' de ')} completos</span></a>
-    <a class="carta ex-p" href="#palabras-${nivelDe().toLowerCase()}"><span class="muestra">${figurasDe(nivelDe(), 3)}</span><h3>Palabras con figuras</h3><span>${practica.palabras().join(' de ')} completas</span></a>
-    <a class="carta ex-s" href="#slang"><span class="muestra" lang="en"><i>gonna</i><i>call it a day</i></span><h3>Slang</h3><span>Informal y de trabajo</span></a>
-  </div></section>
+  <section class="extras"><h2>Practica aparte</h2><div class="cartas tres">${aparte()}</div></section>
   <section class="suave atlas" id="atlas"></section>`);
   enZorro(app.querySelector('.heroe .zorro'), { saluda: true });
   atlas(app.querySelector('#atlas'), frase(prog.sugerido || 'A2'), '');
@@ -316,7 +323,7 @@ function plan() {
   const sem = []; for (let i = 0; i < temas.length; i += 4) sem.push(temas.slice(i, i + 4));
   const sig = siguiente(), va = sig && (deNivel(sig.nivel).find((x) => P.pasosHechos(prog, x.id).includes(0)) || deNivel(sig.nivel).at(-1)), casa = (href, n, nombre, pie, hecho) => `<a class="casa ${n}${hecho ? ' hecha' : ''}" href="#${href}"><b>${nombre}</b>${pie}</a>`;
   const semana = (i, casas, hoy) => `<li class="${hoy ? 'hoy' : ''}"><div class="num"><b>${i}</b><span>${hoy ? 'Esta semana' : 'Semana'}</span></div><div class="casas">${casas}</div></li>`;
-  pantalla(`<section class="ancho">${atras('#inicio')}<h1>Tu plan de ${sem.length + 1} semanas</h1>
+  pantalla(`<section class="ancho">${cima('progreso', 'plan')}<h1>Tu plan de ${sem.length + 1} semanas</h1>
     <p>4 lecciones por semana y 5 minutos de repaso al día.</p>
     <div class="camino" role="img" aria-label="Avance por nivel">${niveles.map((n) => `<span style="flex:${deNivel(n.id).length}"><i class="n${n.id}" style="width:${lleno(n.id) * 100}%"></i><b${n.id === 'C1' && lleno(n.id) > 0.15 ? ' style="color:#fff"' : ''}>${n.id}</b></span>`).join('')}</div>
     <ol class="semanas">${sem.map((l, i) => semana(i + 1,
@@ -359,14 +366,16 @@ function ajustes() {
   const dicho = (v) => (v ? `${v} %` : 'Apagado');
   pantalla(`<section class="ancho avances">${atras('#inicio')}<h1>Ajustes</h1>
     <h2>Sonido</h2>
-    ${Son.encendido() ? '' : '<div class="ajuste"><span>Todo está en silencio</span><button class="b claro" id="suene">Activar sonido</button></div>'}
+    <label class="lla"><span><b>Todo el sonido</b><small>Apágalo para practicar en silencio</small></span><input type="checkbox" role="switch" id="suena" ${Son.encendido() ? 'checked' : ''}></label>
     ${SONIDOS.map(([k, n, d]) => `<label class="vol"><span><b>${n}</b><small>${d}</small></span><input type="range" min="0" max="100" step="5" value="${Son.volumen(k)}" data-k="${k}" style="--va:${Son.volumen(k)}%" aria-valuetext="${dicho(Son.volumen(k))}"><output>${dicho(Son.volumen(k))}</output></label>`).join('')}
     <div class="ajuste"><span>Quién lee</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
+    <div class="ajuste" id="baja"><span>Descargar al dispositivo</span></div>
     <h2>Pantalla</h2>
-    <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div></section>`);
+    <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div>
+    ${Nube.disponible ? '<h2>Cuenta</h2><div class="ajuste"><span>Tu cuenta</span><a class="b claro" href="#cuenta">Ver</a></div>' : ''}</section>`);
+  app.querySelector('#baja').append(bajaVoz); app.querySelector('#suena').onchange = () => Son.alternar();
   const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
   elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); if (sola()) decirPalabra('thank you'); });
-  const activa = app.querySelector('#suene'); if (activa) activa.onclick = () => { bs.click(); ajustes(); };
   app.querySelectorAll('.vol input').forEach((r) => {
     r.oninput = () => { Son.ponVolumen(r.dataset.k, +r.value); r.style.setProperty('--va', `${r.value}%`); r.setAttribute('aria-valuetext', dicho(+r.value)); r.nextElementSibling.textContent = dicho(+r.value); };
     r.onchange = () => { if (r.dataset.k === 'efectos') Son.sonar('bien'); if (r.dataset.k === 'voz' && sola()) decirPalabra('thank you'); }; // una muestra al soltar
@@ -375,14 +384,12 @@ function ajustes() {
 
 function progreso(aviso = '') {
   const pend = porRepasar(), sig = siguiente(), todo = pct(total()), listas = temas.filter((x) => P.dominada(prog, x.id)).length;
-  pantalla(`<section class="ancho avances">${atras('#inicio')}<h1>Progreso</h1>
+  pantalla(`<section class="ancho avances">${cima('progreso', 'progreso')}<h1>Progreso</h1>
     <div class="resumen"><div class="aro" style="--pct:${todo}" role="img" aria-label="${todo} por ciento del curso"><b>${todo}<small>%</small></b></div>
       <div><p class="gordo">${listas} de ${temas.length} lecciones dominadas</p>
       <a class="b" href="${pend ? '#repaso' : sig ? sig.href : '#simulacro'}">${pend ? `Repasar ${pend}` : todo ? 'Seguir' : 'Empezar'}</a></div></div>
     ${reporte()}
-    <h2>Tus datos</h2>
-    <div class="ajuste"><span>Voz, música y hora</span><a class="b claro" href="#ajustes">Ajustes</a></div>
-    ${Nube.disponible ? `<div class="ajuste"><span>Tu cuenta</span><a class="b claro" href="#cuenta">Ver</a></div></section>` : `<div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
+    ${Nube.disponible ? '</section>' : `<h2>Tus datos</h2><div class="ajuste"><span>Tu progreso</span><button class="b claro" id="copiar">Copiar</button></div>
     <div class="fila"><button class="enlace" id="tengo">Tengo un progreso copiado</button><span id="aviso" role="status">${aviso}</span></div></section>`}`);
   moverReporte();
   const dice = (t) => { app.querySelector('#aviso').textContent = t; };
@@ -1117,7 +1124,7 @@ const historias = hazHistorias({
   unica, prog: () => prog, tarea: () => tarea, teclas: (f) => { tecla = f; },
 });
 const examenNivel = hazExamen({ atras, app, pantalla, cabeza, cierre, FORMA, foto, marcas, ingles, metal, guardar, seguir: suma1, historias, nueva, unica, existe, prog: () => prog, teclas: (f) => { tecla = f; } });
-const perfil = hazPerfil({ app, pantalla, atras, guardar, prog: () => prog, repinta: () => { if (!document.body.classList.contains('fija')) ruta(); } });
+const perfil = hazPerfil({ app, pantalla, cima, guardar, prog: () => prog, repinta: () => { if (!document.body.classList.contains('fija')) ruta(); } });
 const nivelDe = () => prog.sugerido || (Object.keys(prog.temas).length ? 'A1' : 'A0');
 const figurasDe = (n, c) => palabrasDe(n).slice(0, c).map((x) => `<img src="figuras/chicas/${x.w}.webp" alt="" loading="lazy" width="48" height="48">`).join('');
 
@@ -1254,6 +1261,7 @@ function ruta() {
   else if (pz) reto(pz);
   else if (er) errores(er);
   else if (practica.ruta(h) || historias.ruta(h) || perfil.ruta(h) || examenNivel.ruta(h)) { /* ya se dibujó */ }
+  else if (h === 'practicar') menuPracticar();
   else if (h === 'plan') plan();
   else if (h === 'ajustes') ajustes();
   else if (h === 'progreso') progreso();
@@ -1270,7 +1278,7 @@ addEventListener('hashchange', ruta);
 // Salir de un paso hacia la misma lección no cambia el hash: se atiende aquí.
 app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) { e.preventDefault(); ruta(); } });
 prepararMusica(); addEventListener('pointerdown', Son.preparar, true); addEventListener('keydown', Son.preparar, true);
-addEventListener('click', (e) => { if (e.target.closest('a,button') && !e.target.closest('.ops,.toca,.pinta,.w,#globo,#sonido')) Son.sonar('clic'); });
+addEventListener('click', (e) => { if (e.target.closest('a,button') && !e.target.closest('.ops,.toca,.pinta,.w,#globo')) Son.sonar('clic'); });
 // Cada botón responde al toque con un pequeño salto; el borde de foco solo sale al usar el teclado.
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 addEventListener('pointerdown', (e) => {
@@ -1279,13 +1287,12 @@ addEventListener('pointerdown', (e) => {
   b.animate([{ scale: 1 }, { scale: 0.94, offset: 0.3 }, { scale: b.offsetWidth > 260 ? 1.012 : 1.05, offset: 0.7 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
 }, true);
 addEventListener('keydown', (e) => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add('teclado'); }, true);
-botonVoz(document.getElementById('voz'));
-const bs = document.getElementById('sonido'), pintaSon = () => { bs.setAttribute('aria-pressed', Son.encendido()); bs.setAttribute('aria-label', Son.encendido() ? 'Quitar sonido' : 'Poner sonido'); };
-bs.onclick = () => { Son.alternar(); pintaSon(); }; pintaSon();
+// El botón para bajar la voz natural es uno solo: se coloca en Ajustes cada vez que se abre.
+const bajaVoz = document.createElement('button'); bajaVoz.id = 'voz'; bajaVoz.innerHTML = '<span></span>'; botonVoz(bajaVoz);
 
 // Cuenta: al cambiar de estado se actualiza el icono y la pantalla de la cuenta,
 // y al llegar avance de otro dispositivo se repinta lo que no sea un ejercicio.
-const ic = document.getElementById('cuenta'), pf = document.getElementById('perfil'); document.getElementById('micuenta').hidden = !Nube.disponible;
+const ic = document.getElementById('cuenta'), pf = document.getElementById('perfil');
 pf.onclick = (e) => { if (e.target.closest('a')) pf.hidePopover?.(); };
 let antes = '', modo = 'fuera', abierta = true;
 Nube.alCambiar(() => {

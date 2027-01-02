@@ -38,6 +38,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/crono.js`: cuánto se tarda en cada respuesta. Con eso y los fallos, `medir()` y `flojas()` de `js/progreso.js` deciden qué recomienda "Para ti".
 - `figuras/chicas/`: copias de 180 px para donde las figuras se ven pequeñas. Se rehacen con `herramientas/chicas.py`. `figuras/anda/dog.webp` es el perro caminando, en 8 cuadros: `herramientas/figuras.py carpeta 240 40 0/1 camina`.
+- El menú tiene cinco entradas. Practicar abre `#practicar`, y Perfil y Progreso reúnen varias pantallas con pestañas: `GRUPOS` y `cima()` en `js/app.js`. Sonido, voz y cuenta están en Ajustes.
 - `js/camino.js`: el camino de paradas de cada nivel, con sus personajes y letreros. Todas las paradas están abiertas.
 - `js/tablero3d.js`: piezas y bloques 3D, con Three.js 0.185.0 (licencia MIT, en `js/vendor`).
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
