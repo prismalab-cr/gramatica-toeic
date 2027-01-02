@@ -35,6 +35,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/examen.js` y `data/examen.js`: examen final de cada nivel, de 10, 20 o 30 preguntas. Solo se escribe donde hay una respuesta posible.
 - `js/toeic.js`, `js/toeic-arma.js` y `css/toeic.css`: examen estilo TOEIC, completo (200 preguntas) o corto (50). `toeic-arma.js` arma el examen, califica y calcula el nivel, sin pantalla. Pasar de aciertos a puntos es una aproximación: ETS no publica su tabla exacta. El nivel usa los mínimos por sección del MCER y queda en el menor de los dos.
 - `data/toeic/`: preguntas originales de las 7 partes, instrucciones y consejos por habilidad. Si cambias un texto de Listening, vuelve a grabarlo: `node herramientas/toeic_guion.mjs` escribe el guion y `herramientas/toeic_audio.py` graba `toeic/audio/` y rehace `data/toeic/cortes.js`.
+- `js/enteras.js`: ninguna palabra de una tarjeta se parte en dos renglones; si no cabe, baja la letra de todo el grupo.
 - `js/escenas.js`: la escena del final según el tema o la lección, y el confeti.
 - `js/memoria.js`: el "Repaso de hoy", que mezcla lo aprendido y cambia el formato. Las fechas (1, 3, 7, 16, 35 y 75 días) están en `js/progreso.js`.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
