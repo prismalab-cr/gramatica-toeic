@@ -78,7 +78,6 @@ admire
 admired
 admires
 admiring
-admitted
 adopt
 adopted
 adopting
@@ -127,7 +126,6 @@ alleviate
 alleviated
 alleviates
 alleviating
-along
 alter
 altered
 altering
@@ -156,7 +154,6 @@ annoy
 annoyed
 annoying
 annoys
-anymore
 apologizes
 apologizing
 appeal
@@ -305,14 +302,11 @@ begged
 begging
 begs
 believe
-believed
-believes
 believing
 belong
 belonged
 belonging
 belongs
-belt
 bend
 bending
 bends
@@ -468,7 +462,6 @@ certify
 certifying
 chaired
 chairing
-challenge
 challenged
 challenges
 challenging
@@ -507,12 +500,10 @@ circulate
 circulated
 circulates
 circulating
-circumstances
 cited
 cites
 citing
 claim
-claims
 clapping
 claps
 classified
@@ -866,7 +857,6 @@ dancing
 debated
 debates
 debating
-debt
 debunk
 debunked
 debunking
@@ -965,7 +955,6 @@ deploy
 deployed
 deploying
 deploys
-deposit
 deposited
 depositing
 deposits
@@ -1101,7 +1090,6 @@ dispose
 disposed
 disposes
 disposing
-dispute
 disputed
 disputes
 disputing
@@ -1467,7 +1455,6 @@ fabricated
 fabricates
 fabricating
 facing
-fact
 facts
 fail
 failing
@@ -1722,7 +1709,6 @@ illustrates
 illustrating
 image
 images
-imagine
 imagined
 imagines
 imagining
@@ -2076,9 +2062,6 @@ merit
 merited
 meriting
 merits
-microphone
-middle
-mine
 minimize
 minimized
 minimizes
@@ -2162,7 +2145,6 @@ obey
 obeyed
 obeying
 obeys
-objected
 obscure
 obscured
 obscures
@@ -2265,7 +2247,6 @@ peel
 peeled
 peeling
 peels
-pen
 penalize
 penalized
 penalizes
@@ -2465,7 +2446,6 @@ ranks
 rare
 rated
 rates
-rather
 ratified
 ratifies
 ratify
@@ -2480,7 +2460,6 @@ reacted
 reacting
 reaction
 reacts
-realize
 realized
 realizes
 realizing
@@ -2605,7 +2584,6 @@ relinquishing
 relying
 remembered
 remembering
-remembers
 remind
 reminded
 reminding
@@ -2784,7 +2762,6 @@ sank
 satisfies
 satisfy
 satisfying
-scale
 scan
 scanned
 scanning
@@ -2826,7 +2803,6 @@ secure
 secured
 secures
 securing
-seems
 segregate
 segregated
 segregates
@@ -2853,7 +2829,6 @@ shave
 shaved
 shaves
 shaving
-shelf
 shelve
 shelved
 shelving
@@ -2870,7 +2845,6 @@ shorten
 shortened
 shortening
 shortens
-shouldn't
 shout
 shouted
 shouts
@@ -2895,7 +2869,6 @@ simulate
 simulated
 simulates
 simulating
-sink
 sinking
 sinks
 situation
@@ -2976,7 +2949,6 @@ spoils
 sponsored
 sponsoring
 sponsors
-spoon
 spoons
 spot
 spots
@@ -3009,7 +2981,6 @@ stare
 stared
 stares
 staring
-statue
 staying
 stealing
 steals
@@ -3177,7 +3148,6 @@ tear
 tearing
 tears
 technology
-telling
 tells
 temptation
 tension
@@ -3203,7 +3173,6 @@ thriving
 throwing
 thrown
 throws
-tie
 tied
 ties
 tip
@@ -3406,11 +3375,9 @@ witness
 witnessed
 witnesses
 witnessing
-wonder
 wondered
 wondering
 wonders
-words
 worries
 worrying
 yell
@@ -3421,9 +3388,3 @@ zip
 zipped
 zipping
 zips
-chance
-enemy
-governments
-officers
-probably
-shadows
