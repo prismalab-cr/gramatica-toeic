@@ -17,7 +17,7 @@ const SER = l('soy|eres|es|somos|son'), ESTAR = l('estoy|estás|está|estamos|es
 const SOYDE = l('from Lima:de Lima|from Madrid:de Madrid|from Boston:de Boston|from Toronto:de Toronto|from Dublin:de Dublín|from Chicago:de Chicago').map((x) => [...x.split(':'), SER]);
 const ESTOY = l('at home:en casa|at work:en el trabajo|at school:en la escuela|in the kitchen:en la cocina|in the car:en el carro|at the hospital:en el hospital|here:aquí|at the bank:en el banco|in the garden:en el jardín|on the bus:en el autobús').map((x) => [...x.split(':'), ESTAR]);
 const lugar = () => p([...SOYDE, ...ESTOY]);
-const CUANDO = l('today:hoy|now:ahora|this week:esta semana|this morning:esta mañana').map((x) => x.split(':'));
+const CUANDO = l('today:hoy|now:ahora|this morning:esta mañana|this afternoon:esta tarde').map((x) => x.split(':'));
 
 // base|-s|-ing|objeto|yo|tú|él|nosotros|ellos|gerundio|objeto en español
 const ACCIONES = `drink|drinks|drinking|coffee|bebo|bebes|bebe|bebemos|beben|bebiendo|café
@@ -67,7 +67,7 @@ export const cero = [
   T('quien-es', 'He, she, it, they', 'she', ['Ana = _=she', 'Tom = _=he', 'the book = _=it', 'Ana and Tom = _=they'], [
     () => { const n = ella(), [a, e, c] = lugar(); return q(`This is [${n}]. ___ is ${a}.`, 'She', ['He', 'It', 'They'], `${n} es una mujer: she.`, `Ella es ${n}. ${may(c[2])} ${e}.`); },
     () => { const n = el(), [a, e, c] = lugar(); return q(`This is [${n}]. ___ is ${a}.`, 'He', ['She', 'It', 'They'], `${n} es un hombre: he.`, `Él es ${n}. ${may(c[2])} ${e}.`); },
-    () => { const c = p(COSAS), [a, e] = p(l('on the table:en la mesa|in the car:en el carro|in the kitchen:en la cocina|at home:en casa').map((x) => x.split(':'))); return q(`Where is [the ${c[0]}]? "___ is ${a}."`, 'It', ['He', 'She', 'They'], 'Una cosa no es él ni ella: it.', `¿Dónde está ${c[2].replace('una', 'la').replace('un ', 'el ')}? "Está ${e}".`); },
+    () => { const c = p(CHICAS.filter((x) => x[0] !== 'watch')), [a, e] = p(l('on the table:en la mesa|in the car:en el carro|in the kitchen:en la cocina|at home:en casa').map((x) => x.split(':'))); return q(`Where is [the ${c[0]}]? "___ is ${a}."`, 'It', ['He', 'She', 'They'], 'Una cosa no es él ni ella: it.', `¿Dónde está ${c[2].replace('una', 'la').replace('un ', 'el ')}? "Está ${e}".`); },
     () => { const [a, b] = par(), [x, e, c] = lugar(); return q(`[${a} and ${b}] are friends. ___ are ${x}.`, 'They', ['He', 'She', 'It'], 'Son dos personas: they.', `${a} y ${b} son amigos. ${may(c[4])} ${e}.`); },
     () => { const n = alguien(), [x, e, c] = lugar(); return q(`[${n} and I] are friends. ___ are ${x}.`, 'We', ['They', 'He', 'It'], 'Otra persona y yo: we.', `${n} y yo somos amigos. ${may(c[3])} ${e}.`); },
   ], ['Estas palabras cambian el nombre de una persona o cosa para no repetirlo.', 'Las cosas y los animales son it, nunca he ni she.', ['Ana es una mujer: she.', 'Tom es un hombre: he.', 'Un libro es una cosa: it.', 'Dos personas o más: they.']]),
@@ -88,7 +88,7 @@ export const cero = [
     () => { const t = p([...TRABAJOS, ...CON_AN]), a = ella(), b = ella(); return q(`[${a} and ${b === a ? 'I' : b}] are ___.`, t[1], [t[0], `a ${t[0]}`, `an ${t[0]}`], 'Son dos: el trabajo va en plural y sin a.', `${a} y ${b === a ? 'yo somos' : `${b} son`} ${t[2]}${/[aeiou]$/.test(t[2]) ? 's' : 'es'}.`); },
   ], ['Para decir en qué trabaja alguien se usa a o an antes del trabajo.', 'No digas "she is nurse": falta la a.', ['Una persona: a nurse.', 'Engineer empieza con vocal: an.', 'Son varias: nurses, sin a.']]),
   T('color', 'A red car', 'a red car', ['a _=red car', 'two _=red cars', 'the cars are _=red'], [
-    () => { const c = p([...COSAS, ...CON_ES]), a = p(ADJ), n = alguien(); return q(`${n} has [a] ___.`, `${a[0]} ${c[0]}`, [`${c[0]} ${a[0]}`, `${c[1]} ${a[0]}`, `${a[0]} ${c[1]}`], `Primero cómo es (${a[0]}) y después la cosa. Al revés que en español.`, `${n} tiene ${c[2]} ${a[fem(c) ? 2 : 1]}.`); },
+    () => { const c = p([...COSAS, ...CON_ES]), a = p(ADJ), n = alguien(); return q(`${n} has [${/^[aeiou]/.test(a[0]) ? 'an' : 'a'}] ___.`, `${a[0]} ${c[0]}`, [`${c[0]} ${a[0]}`, `${c[1]} ${a[0]}`, `${a[0]} ${c[1]}`], `Primero cómo es (${a[0]}) y después la cosa. Al revés que en español.`, `${n} tiene ${c[2]} ${a[fem(c) ? 2 : 1]}.`); },
     () => { const c = p([...COSAS, ...CON_ES]), a = p(ADJ), [m, me] = num(), n = alguien(); return q(`${n} has [${m}] ___.`, `${a[0]} ${c[1]}`, [`${c[1]} ${a[0]}`, `${c[0]} ${a[0]}`, `${a[0]} ${c[0]}`], `${may(a[0])} no cambia en plural. Solo la cosa lleva -s.`, `${n} tiene ${me} ${c[3]} ${a[fem(c) ? 4 : 3]}.`); },
     () => { const c = p(COSAS), a = p(ADJ), [t, te] = p(l('in the kitchen:de la cocina|in the garden:del jardín|at the store:de la tienda|at school:de la escuela').map((x) => x.split(':'))); return q(`[The ${c[1]}] ${t} [are] ___.`, a[0], [`a ${a[0]}`, `${a[0]} ${c[0]}`, `the ${a[0]}`], 'Después de are va solo cómo son, sin -s.', `${fem(c) ? 'Las' : 'Los'} ${c[3]} ${te} son ${a[fem(c) ? 4 : 3]}.`); },
   ], ['La palabra que describe va antes de la cosa: red car.', 'Nunca lleva -s: red cars, no reds cars.', ['Primero el color, después el carro.', 'Red queda igual; cars lleva -s.', 'Después de are, el color va solo.']]),

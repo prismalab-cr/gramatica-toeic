@@ -34,7 +34,7 @@ const dos = () => { const a = nombre(); let b; do b = nombre(); while (b.slice(4
 const P = () => (Math.random() < 0.5 ? dos() : `the ${p(deAhora().plurales)}`);
 // Una de cada tres oraciones usa el vocabulario con figuras del nivel de la lección.
 let nivelAhora = 'A1';
-const SUELTAS = /^(school|tree|growth|scrutiny|leverage|compliance|expertise|savings|turnover|expiration|liability|bankruptcy)$/;
+const SUELTAS = /^(school|tree|growth|scrutiny|leverage|compliance|expertise|savings|turnover|expiration|liability|bankruptcy|umbrella|glove|wallet|anchor|lawsuit|breakthrough|setback|milestone)$/;
 const DEL_NIVEL = Object.fromEntries(niveles.map((n) => [n.id, palabrasDe(n.id).filter((x) => !SUELTAS.test(x.w) && !verbo[x.v].quieto && verbo[x.v].p !== x.v).map((x) => { const { b, s: s3, p: pas, pp, g } = verbo[x.v]; return { b, s: s3, p: pas, pp, g, o: `the ${x.w}` }; })]));
 const vo = () => p(Math.random() < 0.33 ? DEL_NIVEL[nivelAhora] : deAhora().verbos), der = () => p(deAhora().derivados);
 const fecha = () => `${p(V.meses)} ${int(1, 28)}`;
@@ -184,7 +184,7 @@ t('B1', 'perfecto', 'Presente perfecto', 'has done', ['has already _=sent', 'sin
 t('B1', 'infinitivo', 'To do o doing', 'to / -ing', ['decide _=to go', 'enjoy _=working', 'interested in _=buying'], [
   () => { const o = vo(), v = p(l('decided|agreed|planned|promised|refused|offered|hopes|expects|needs|wants')); return q(`${S()} [${v}] ___ ${o.o}${/ed$/.test(v) ? ' ' + ayer() : ''}`.replace(/(planned.*) (yesterday|last .*|\w+ \w+ ago)$/, '$1'), 'to ' + o.b, [o.g, o.b, o.pp], `${v} + to + verbo.`); },
   () => { const o = vo(), v = p(l('finished|avoided|postponed|considered|suggested|recommended')); return q(`${S()} [${v}] ___ ${o.o}`, o.g, ['to ' + o.b, 'to ' + o.g, o.s], `${v} + verbo en -ing.`); },
-  () => { const o = vo(), v = p(['is interested in', 'is responsible for', 'is good at', 'talked about', 'thought about', 'apologized for']); return q(`${S()} [${v}] ___ ${o.o}`, o.g, [o.b, 'to ' + o.b, o.s], `Preposición (${v.split(' ').pop()}) + verbo en -ing.`); },
+  () => { const o = vo(), v = p(['is interested in', 'is responsible for', 'is good at', 'talked about', 'thought about']); return q(`${S()} [${v}] ___ ${o.o}`, o.g, [o.b, 'to ' + o.b, o.s], `Preposición (${v.split(' ').pop()}) + verbo en -ing.`); },
   () => { const o = vo(); return q(`${S()} called ${nombre()} [${p(l('before|after'))}] ___ ${o.o}`, o.g, [o.b, 'to ' + o.b, o.s], 'before / after + verbo en -ing.'); },
 ]);
 t('B1', 'pasiva', 'Voz pasiva', 'was done', ['was _ by=signed', 'will be _=sent', 'must be _=checked'], [
@@ -236,7 +236,7 @@ t('B1', 'fijas', 'Depend on, apply for', 'depend on', ['depend _=on', 'intereste
 ]);
 t('B1', 'condicional', 'If: tipos 1 y 2', 'if', ['if she _, we will go=calls', 'if we _, we would go=had', 'if I had time, I _=would go'], [
   () => { const o = vo(); return q(`[if] ${S()} ___ ${o.o} ${futuro()}, ${P()} [will] ${p(l('celebrate|be happy|take a photo|start the project|go home early'))}`, o.s, ['will ' + o.b, o.g, 'would ' + o.b], 'if + presente, will + base. Nunca will después de if.'); },
-  () => q(`[if] ${S()} ___ more ${p(l('time|money|help|experience|information'))}, ${P()} [would] ${p(l('finish the project|open a new store|travel to Japan|plant more trees|paint the house|hire an assistant'))}`, 'had', ['has', 'will have', 'would have'], 'if + pasado, would + base.'),
+  () => q(`[if] ${S()} ___ more ${p(l('time|money|help|experience|information'))}, ${P()} [would] ${p(l('finish the project|open a new store|travel to Japan|plant more trees|paint the house|help more people'))}`, 'had', ['has', 'will have', 'would have'], 'if + pasado, would + base.'),
   () => { const o = vo(); return q(`[if] ${S()} [had] more ${p(l('time|money|help'))}, ${P()} ___ ${o.o}`, 'would ' + o.b, [o.b, 'will ' + o.b, 'would ' + o.g], 'if + had, would + base.'); },
 ]);
 
@@ -273,7 +273,7 @@ const propositos = [
   ['To ask for information', (o, n) => `[Could you please tell me the price of ${o} and how long delivery takes?] ${n} recommended your company to me.`],
 ];
 const correo = () => {
-  const de = nombre(), a = nombre(), e = lugar(), [b, f] = p(propositos), o = `the ${p(l('desk|printer|lamp|camera|laptop|bicycle|coffee machine|guitar|tent|microscope'))}`;
+  const de = nombre(), a = nombre(), e = p(V.neutras), [b, f] = p(propositos), o = `the ${p(l('desk|printer|lamp|camera|laptop|bicycle|coffee machine|guitar|tent|microscope'))}`;
   return q('Why was this email written?', b, propositos.map((x) => x[0]).filter((x) => x !== b), 'La primera oración suele decir el propósito del correo.', { texto: `From: ${de} (${empresaMail(de, e)})\nTo: ${a}\n\nDear ${a},\n\n${f(o, nombre())}\n\nSincerely,\n${de}\n${e}` });
 };
 const inferir = () => {
@@ -287,7 +287,7 @@ const inferir = () => {
 };
 const JORNADAS = [['Training Day', 'Time Management|Customer Care|Online Marketing|Public Speaking'], ['Health Fair', 'Healthy Cooking|First Aid|Better Sleep|Yoga for Beginners'], ['Science Day', 'Life on Mars|Ocean Animals|Robots at Home|Weather and Climate'], ['Art Weekend', 'Watercolor Painting|Street Photography|Modern Dance|Film History'], ['Travel Fair', 'Cheap Flights|Mountain Walks|Local Food|Travel Photos'], ['Farm Day', 'Growing Tomatoes|Caring for Horses|Making Cheese|Saving Water']];
 const doble = () => {
-  const n = nombre(), c = nombre(), h = [int(8, 9), int(10, 11), int(1, 2), int(3, 4)], sala = p(deAhora().deptos), k = int(0, 3), hs = h.map((x) => `${x}:${p(['00', '15', '30'])} ${x > 7 ? 'a.m.' : 'p.m.'}`), [dia, temasDia] = p(JORNADAS), ses = l(temasDia).sort(() => Math.random() - 0.5), e = lugar();
+  const n = nombre(), c = nombre(), h = [int(8, 9), int(10, 11), int(1, 2), int(3, 4)], sala = p(deAhora().deptos), k = int(0, 3), hs = h.map((x) => `${x}:${p(['00', '15', '30'])} ${x > 7 ? 'a.m.' : 'p.m.'}`), [dia, temasDia] = p(JORNADAS), ses = l(temasDia).sort(() => Math.random() - 0.5), e = p(V.neutras);
   const prog = ses.map((s, i) => `${hs[i]}  ${i === k ? `[${s}]` : s}`).join('\n');
   return p([
     () => q(`What time does the session that ${c} wants start?`, hs[k], hs.filter((x) => x !== hs[k]), 'Cruza los dos textos: el correo da el tema y el programa da la hora.', { texto: `${e} ${dia}, ${fecha()}\n\n${prog}\n\n————\n\nDear ${n},\n\nI can attend only one session because I have a meeting with the ${sala} team. I would like to join [${ses[k]}].\n\n${c}` }),
@@ -350,7 +350,7 @@ const prefijos = [
 ];
 t('B2', 'formacion', 'Prefijos y sufijos', 'un- / dis-', ['not possible=impossible', 'not available=unavailable', 'not satisfied=dissatisfied'], [
   () => { const [b, m, f] = p(prefijos); return q(f(S()), b, m.split(' '), `La forma correcta es ${b}.`); },
-  () => { const [b, m, f] = p(prefijos); return q(f(`${nombre()} from ${lugar()}`), b, m.split(' '), `La forma correcta es ${b}.`); },
+  () => { const [b, m, f] = p(prefijos); return q(f(`${nombre()} from ${p(V.neutras)}`), b, m.split(' '), `La forma correcta es ${b}.`); },
   () => { const [b, otro, f] = p([['trainee', 'trainer training trained', 'is [learning] the job this month as a'], ['trainer', 'trainee training trained', '[teaches] new employees every week as a'], ['interviewee', 'interviewer interview interviewing', '[answered] all the questions well as an'], ['interviewer', 'interviewee interview interviewing', '[asked] the candidates difficult questions as an']]); return q(`${S()} ${f} ___ at ${lugar()}`, b, otro.split(' '), '-er hace la acción; -ee la recibe.'); },
 ]);
 const parejas = [
@@ -378,7 +378,7 @@ const confusas = [
 ];
 t('B2', 'confusas', 'Affect o effect', 'affect', ['will _ sales=affect', 'an _ on sales=effect', 'some _=advice', 'new _=personnel'], [
   () => { const [b, m, f, e] = p(confusas); return q(f(S()), b, m.split(' '), e); },
-  () => { const [b, m, f, e] = p(confusas); return q(f(`${nombre()} from ${lugar()}`), b, m.split(' '), e); },
+  () => { const [b, m, f, e] = p(confusas); return q(f(`${nombre()} from ${p(V.neutras)}`), b, m.split(' '), e); },
 ]);
 t('B2', 'indirecto', 'She said that...', 'said that', ['said she _=would call', 'asked him _=to call', '_ us that=told'], [
   () => { const o = vo(), g = Math.random() < 0.5; return q(`[${g ? F() : M()} said] that ${g ? 'she' : 'he'} ___ ${o.o} [the following ${p(l('day|week|month'))}]`, 'would ' + o.b, ['will ' + o.b, o.b, 'has ' + o.pp], 'said + the following...: will pasa a would.'); },
@@ -440,7 +440,7 @@ const avanzados = [
 ];
 t('C1', 'conectores-c1', 'Whereas, given that, in light of', 'whereas', ['_ the size=regardless of', '_ the team=on behalf of', '_ the rules=in accordance with', '_ it was late=given that'], [
   () => { const [b, m, f, e] = p(avanzados); return q(`${f(S())}`, b, l(m), `${b}: ${e}.`); },
-  () => { const [b, m, f, e] = p(avanzados); return q(`${f(`${nombre()} from ${lugar()}`)}`, b, l(m), `${b}: ${e}.`); },
+  () => { const [b, m, f, e] = p(avanzados); return q(`${f(`${nombre()} from ${p(V.neutras)}`)}`, b, l(m), `${b}: ${e}.`); },
 ]);
 t('C1', 'lectura-3', 'Lectura: dos textos', 'two texts', ['text 1 + text 2=cruza los datos'], [doble], { lectura: true });
 

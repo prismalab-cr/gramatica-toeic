@@ -31,7 +31,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `data/piezas.js`: oraciones con cada palabra marcada, para el reto de piezas.
 - `data/diccionario.js`: significado de cada palabra. Si agregas vocabulario, `npm test` avisa qué palabras faltan aquí o no tienen audio.
 - `js/progreso.js`: puntaje, marcos (bronce desde 80, plata desde 90, oro con 100), lecciones dominadas, fechas de repaso y lista de fallos. Un fallo sale de la lista al acertarlo tantas veces como se falló, hasta 3.
-- `js/historias.js`: conversaciones y lecturas por tema, en 5 etapas. Los guiones están en `data/historias.js`; cambian de nombres, datos y guion.
+- `js/historias.js`: conversaciones y lecturas por tema, en 5 etapas. Los guiones están en `data/historias.js`; cambian de nombres, datos y guion. Cada guion cuenta una sola cosa de principio a fin y trae 3 preguntas de 4 respuestas, como las partes 3 y 7 del TOEIC. Dos datos que dependen uno del otro se unen con `{y~x:...}`.
 - `js/examen.js` y `data/examen.js`: examen final de cada nivel, de 10, 20 o 30 preguntas. Solo se escribe donde hay una respuesta posible.
 - `js/toeic.js`, `js/toeic-arma.js` y `css/toeic.css`: examen estilo TOEIC, completo (200 preguntas) o corto (50). `toeic-arma.js` arma el examen, califica y calcula el nivel, sin pantalla. Pasar de aciertos a puntos es una aproximación: ETS no publica su tabla exacta. El nivel usa los mínimos por sección del MCER y queda en el menor de los dos.
 - `data/toeic/`: preguntas originales de las 7 partes, instrucciones y consejos por habilidad. Si cambias un texto de Listening, vuelve a grabarlo: `node herramientas/toeic_guion.mjs` escribe el guion y `herramientas/toeic_audio.py` graba `toeic/audio/` y rehace `data/toeic/cortes.js`.

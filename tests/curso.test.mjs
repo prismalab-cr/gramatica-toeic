@@ -237,14 +237,21 @@ test('cada palabra con figura y cada expresión tiene oraciones de sobra y no re
   for (const m of Object.values(escenas)) for (const [w, l] of m) for (const t of l) assert.ok(!/[{}]|undefined/.test(arma(t)), w);
 });
 
-test('cada tema tiene tres conversaciones y dos lecturas que usan sus palabras', () => {
+test('cada tema tiene tres conversaciones y tres lecturas, con 3 preguntas de 4 respuestas como el TOEIC', () => {
   for (const f of figuras) {
-    const g = guiones[f.id]; assert.equal(g.C.length, 3, f.id); assert.equal(g.T.length, 2, f.id);
-    for (const x of [...g.C, ...g.T]) {
-      const a = armaGuion(x, ['Ana', 'Tom']); assert.ok(a.pide.length >= 2 && a.pide.every((q) => q.malas.length >= 2 && !q.malas.includes(q.buena)), a.id);
-      assert.ok(a.lineas.every((l) => !/[{}]|undefined/.test(l[1])) && a.lineas.some((l) => /\[/.test(l[1])), a.id);
+    const g = guiones[f.id]; assert.equal(g.C.length, 3, f.id); assert.equal(g.T.length, 3, f.id);
+    for (const x of [...g.C, ...g.T]) for (let i = 0; i < 40; i++) {
+      const a = armaGuion(x, ['Ana', 'Tom']), cual = `${f.id} ${a.id}`, texto = a.lineas.map((l) => l[1]).join(' ');
+      assert.equal(a.pide.length, 3, cual); for (const q of a.pide) { assert.equal(new Set([q.buena, ...q.malas]).size, 4, `${cual}: ${q.pide}`); assert.ok(![q.pide, q.buena, ...q.malas].some((t) => /[{}~]|undefined|\b[AB]'s\b/.test(t)), `${cual}: ${q.pide}`); }
+      assert.ok(!/[{}~]|undefined/.test(texto), cual); assert.ok(new Set([...texto.matchAll(/\[(?:([^\]:]+):)?([^\]]+)\]/g)].map((m) => m[1] || m[2])).size >= 2, cual);
+      for (const m of texto.matchAll(/\[(?:([^\]:]+):)?([^\]]+)\]/g)) assert.ok(f.palabras.some((p) => p.w === (m[1] || m[2])), `${cual}: ${m[0]}`);
     }
   }
+});
+
+test('los datos que dependen uno del otro salen juntos', () => {
+  const x = { id: 'C0', lineas: ['A: {r:uno/dos/tres} {g~r:one/two/three}'], pide: [] }, par = { uno: 'one', dos: 'two', tres: 'three' };
+  for (let i = 0; i < 60; i++) { const [a, b] = armaGuion(x, ['Ana', 'Tom']).lineas[0][1].split(' '); assert.equal(par[a], b); }
 });
 
 test('se pasa con 80: marco de bronce, plata desde 90 y oro solo con 100', () => {
