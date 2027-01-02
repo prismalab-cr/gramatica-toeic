@@ -368,3 +368,14 @@ main:empty{min-height:100vh}
 @media(max-height:680px) and (max-width:560px){:is(.charla,.dialogo)>div{gap:15px}.turno img{height:38px}}
 /* Símbolo de PRISMA Lab en su cuadrado, y los créditos del pie */
 .marca svg{background:light-dark(#141516,#fff);border-radius:10px}footer p+p{margin-top:8px}
+/* El zorro. El alto lo pone cada lugar; los pies quedan en la sombra del suelo. */
+.zorro{position:relative;aspect-ratio:.8;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.zorro>i{position:absolute;left:24%;right:24%;bottom:1.500%;height:6%;border-radius:50%;background:#0d1b33;opacity:.2;filter:blur(3px)}.zorro>img,.zorro>canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}.zorro.vive>img{display:none}
+.heroe{position:relative;height:min(66vh,480px);display:grid;place-items:end center}.heroe .zorro{height:100%;z-index:1}
+.heroe>span{position:absolute;display:grid;justify-items:center;gap:4px;font-size:15px;font-weight:600;animation:flota-e 3.4s ease-in-out infinite}.heroe>span svg{width:clamp(44px,13cqi,64px);height:auto;filter:drop-shadow(0 6px 5px #0d1b3330)}.heroe{container-type:inline-size;--n:#1f4fd8;--v:#e0402a;--j:#ff7fb5;--r:#0c7a5c}
+.suelta-n{left:3%;top:14%}.suelta-v{right:3%;top:10%;animation-delay:-1.1s!important}.suelta-j{left:5%;bottom:14%;animation-delay:-2.2s!important}.suelta-r{right:5%;bottom:18%;animation-delay:-.6s!important}
+.sala{display:flex;align-items:flex-end;background:var(--panel);border-radius:16px;overflow:hidden;position:relative}.quiz .sala{flex:1 1 0;min-height:0;max-height:360px}.sala .zorro{pointer-events:none;height:min(88%,210px);margin:0 -14px 8px 10px}.quiz .sala .lienzo,.fin .sala .lienzo{flex:1;min-width:0;height:100%;max-height:none;background:none;border-radius:0}.fin .sala{height:clamp(150px,26vh,240px);border-radius:18px}
+.fila-e .zorro{height:clamp(120px,23vh,212px);margin:0 -2%}.fila-e .zorro img{height:100%;max-width:none}
+.guia{position:absolute;left:0;top:0;width:0;height:0;z-index:2}.guia .zorro{position:absolute;height:128px;left:-51px;top:-124px}
+@media(max-width:560px){.heroe{height:min(44vh,350px)}.quiz .sala .zorro{position:absolute;left:10px;bottom:4px;height:40%;margin:0;z-index:1}.guia .zorro{height:116px;left:-46px;top:-112px}.fila-e .ficha-e:nth-child(n+4):not(.zorro){display:none}}
+@media(max-height:560px){.quiz .sala{display:none}}
+@media(prefers-reduced-motion:reduce){.heroe>span{animation:none}}

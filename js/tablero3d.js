@@ -59,7 +59,7 @@ const FIESTA = ['#1f4fd8', '#e0402a', '#ff7fb5', '#0c7a5c', '#ffffff', '#5b2a86'
 // Calidad según lo que aguanta el equipo: [puntos por píxel, sombra, se mueve también en reposo].
 // Empieza arriba y baja sola si los cuadros tardan. Sin tarjeta gráfica empieza en la penúltima.
 const CALIDAD = [[1.75, 1024, true], [1, 512, true], [1, 512, false], [1, 0, false]], GUARDA = 'gramatica-3d';
-function sinTarjeta() {
+export function sinTarjeta() {
   try {
     const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER));
     g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n);

@@ -16,7 +16,8 @@ import { empieza, tardo } from './crono.js';
 import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './voz.js';
 import { chispas, foto, hazPractica } from './practica.js';
 import { hazHistorias } from './historias.js';
-import { animaCamino, camino } from './camino.js';
+import { animaCamino, camino, rutaZorro } from './camino.js';
+import { enZorro, haz as zorroHace, zorro } from './zorro.js';
 import { armaRepaso } from './memoria.js';
 import { DE_LECCION, deTema, lluvia, pintaEscena, vale } from './escenas.js';
 import { medallaEx, hazExamen } from './examen.js';
@@ -115,11 +116,16 @@ const libre = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { time
 const carga = new Promise((ya) => { pide3D = () => { pide3D = () => {}; libre(ya); }; })
   .then(() => document.fonts?.load('600 40px Lexend')).catch(() => {}).then(() => import('./tablero3d.js')).then((m) => { tablero = new m.Tablero(); tablero.sonar = Son.sonar; }).catch(() => { tablero = null; });
 function escena(f) {
-  const n = tarea, lugar = app.querySelector('.lienzo'); pide3D();
+  const n = tarea, lugar = app.querySelector('.lienzo'); pide3D(); acompana(lugar);
   carga.then(() => {
     if (n !== tarea || !lugar) return;
     if (tablero) f(tablero, lugar); else lugar.style.display = 'none';
   });
+}
+// En los ejercicios y en el final, el zorro acompaña a las piezas en la misma tarjeta.
+function acompana(lugar) {
+  if (!lugar || lugar.parentElement.matches('.sala') || !lugar.closest('.quiz,.fin')) return;
+  const s = document.createElement('div'); s.className = 'sala'; lugar.before(s); s.innerHTML = zorro(); s.append(lugar); enZorro(s.firstChild);
 }
 const pausa = (ms) => new Promise((f) => setTimeout(f, ms));
 
@@ -202,7 +208,7 @@ function inicio() {
   const reco = recomendadas(), sig = siguiente(), pend = porRepasar(), toca = porRecordar(), empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
   pantalla(`
   <section class="portada">
-    <div class="lienzo"></div>
+    <div class="heroe">${TS.map((t) => `<span class="suelta-${t}" lang="en">${icono(t)}${TIPO[t]}</span>`).join('')}${zorro()}</div>
     <div class="texto">
       <h1>Gramática del TOEIC por patrones</h1>
       <p>Desde cero hasta C1. Cada frase es nueva.</p>
@@ -230,7 +236,7 @@ function inicio() {
     <a class="carta ex-s" href="#slang"><span class="muestra" lang="en"><i>gonna</i><i>call it a day</i></span><h3>Slang</h3><span>Informal y de trabajo</span></a>
   </div></section>
   <section class="suave atlas" id="atlas"></section>`);
-  escena((t, lugar) => t.portada(lugar));
+  enZorro(app.querySelector('.heroe .zorro'), { saluda: true });
   atlas(app.querySelector('#atlas'), frase(prog.sugerido || 'A2'), '');
 }
 
@@ -301,7 +307,7 @@ function nivel(n) {
   pantalla(`<section class="franja n${n.id}">${atras('#inicio')}<b class="letra">${n.id}</b><div><h1>${n.nombre}</h1><p>${n.puntos ? `TOEIC ${n.puntos}+` : 'Para quien empieza sin saber nada'}</p></div>
     <div class="lleva" role="img" aria-label="Llevas ${pct(van)} por ciento"><span><i style="width:${van * 100}%"></i></span><b>${pct(van)}%</b></div></section>
   <section class="ruta">${camino(n.id, l)}</section>`);
-  animaCamino(app);
+  animaCamino(app); const z = app.querySelector('.sendero .zorro'); if (z) enZorro(z, { ruta: rutaZorro(app), corre: prog.seguidas[0] >= 5, saluda: true });
 }
 
 const total = () => { const h = niveles.flatMap((n) => deNivelH(n.id)); return h.filter(Boolean).length / h.length; };
@@ -440,6 +446,7 @@ const centra = (hoja) => { const m = hoja.querySelector('mark, .es'); if (m) hoj
 // El mensaje a la izquierda y el botón siempre en el mismo sitio.
 function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue, largo }) {
   const r = app.querySelector('.resp');
+  if (sigue && !medio) zorroHace(ok ? 'celebra' : 'triste');
   if (sigue) app.querySelector('.avance .ya')?.classList.add(ok ? 'gano' : medio ? 'casi' : 'erro');
   if (sigue) { const seguidas = prog.seguidas[0]; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas: +${Math.min(seguidas, TOPE)}%</span>`; }
   r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${ingles(detalle)}</p>` : ''}${porque ? `<p>${ingles(porque)}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
@@ -1084,14 +1091,16 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
     ${errores.length ? `<details><summary>Ver lo que falló (${errores.length})</summary><ul class="err">${errores.map(linea).join('')}</ul>${confundes(conf)}</details>` : confundes(conf)}
   </section>`);
   const lugar = app.querySelector('.fin .lienzo'), t = figs || (x && DE_LECCION[x.id]?.split(' '));
-  if (t) { pintaEscena(lugar, t.length > 5 ? deTema(t) : t); Son.sonar(buena ? 'fin' : 'toc'); } else escena((tb, l) => tb.fiesta(l, buena));
-  perfil.vuela(monedas); estrena(); if (buena) lluvia(completo ? 160 : m === 3 ? 90 : 36);
+  if (t) { pintaEscena(lugar, t.length > 5 ? deTema(t) : t); lugar.querySelector('.fila-e').insertAdjacentHTML('afterbegin', zorro('ficha-e')); enZorro(lugar.querySelector('.zorro')); Son.sonar(buena ? 'fin' : 'toc'); } else escena((tb, l) => tb.fiesta(l, buena));
+  zorroAlFinal(buena); perfil.vuela(monedas); estrena(); if (buena) lluvia(completo ? 160 : m === 3 ? 90 : 36);
   requestAnimationFrame(() => setTimeout(() => { const i = app.querySelector('.sube-n i'); if (i) i.style.width = `${van * 100}%`; }, 500));
   app.querySelectorAll('.recs button').forEach((b, i) => { b.onclick = recomienda[i][2]; });
   if (prin) { const b = app.querySelector('#sigue'); b.textContent = prin[0]; b.onclick = prin[1]; }
   if (otra) app.querySelector('#otra').onclick = otra;
 }
 
+// Con la sesión pasada celebra dos veces. Si no se pasó, no se pone triste: saluda para animar a seguir.
+const zorroAlFinal = (buena) => { const n = tarea; setTimeout(() => { if (n === tarea) zorroHace(buena ? 'celebra' : 'saluda', buena ? 2 : 1); }, 700); };
 const sinLectura = (n) => deNivel(n).filter((x) => !x.lectura).map((x) => x.id);
 function especial(modo) {
   if (modo === 'simulacro') return practicar(modo, mezclar([...elige(sinLectura('A2'), 4), ...elige(sinLectura('B1'), 10), ...elige(sinLectura('B2'), 10), ...elige(sinLectura('C1'), 6)]), { unico: true, reloj: true });
