@@ -219,7 +219,7 @@ function inicio() {
   const reco = recomendadas(), sig = siguiente(), pend = porRepasar(), toca = porRecordar(), empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
   pantalla(`
   <section class="portada">
-    <div class="heroe">${TS.map((t) => `<span class="suelta-${t}" lang="en">${icono(t)}${TIPO[t]}</span>`).join('')}${zorro()}</div>
+    <div class="lienzo"></div>
     <div class="texto">
       <h1>Gramática del TOEIC por patrones</h1>
       <p>Desde cero hasta C1. Cada frase es nueva.</p>
@@ -243,7 +243,7 @@ function inicio() {
   </section>
   <section class="extras"><h2>Practica aparte</h2><div class="cartas tres">${aparte()}</div></section>
   <section class="suave atlas" id="atlas"></section>`);
-  enZorro(app.querySelector('.heroe .zorro'), { saluda: true });
+  escena((t, lugar) => t.portada(lugar));
   atlas(app.querySelector('#atlas'), frase(prog.sugerido || 'A2'), '');
 }
 
