@@ -34,7 +34,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/escenas.js`: la escena del final según el tema o la lección, y el confeti.
 - `js/memoria.js`: el "Repaso de hoy", que mezcla lo aprendido y cambia el formato. Las fechas (1, 3, 7, 16, 35 y 75 días) están en `js/progreso.js`.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
-- `marca/`: logo e iconos de PRISMA Lab, copiados de `prisma-web/assets`. La pantalla de carga está al inicio de `index.html` y es la misma de prismalabcr.com.
+- `marca/`: iconos de PRISMA Lab, copiados de `prisma-web/assets`. La pantalla de carga está al inicio de `index.html` y es la misma de prismalabcr.com.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.
 - `js/crono.js`: cuánto se tarda en cada respuesta. Con eso y los fallos, `medir()` y `flojas()` de `js/progreso.js` deciden qué recomienda "Para ti".
 - `figuras/chicas/`: copias de 180 px para donde las figuras se ven pequeñas. Se rehacen con `herramientas/chicas.py`. `figuras/anda/dog.webp` es el perro caminando, en 8 cuadros: `herramientas/figuras.py carpeta 240 40 0/1 camina`.
