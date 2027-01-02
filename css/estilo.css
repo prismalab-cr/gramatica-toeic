@@ -10,6 +10,9 @@ color-scheme:light dark;--pri:light-dark(#0b5cf0,#5c9dff);--sobrepri:light-dark(
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:16px}
+/* Candado: el texto no se selecciona ni se imprime; donde se escribe, sí se selecciona (js/candado.js) */
+html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}img,a{-webkit-user-drag:none}
+@media print{body{display:none!important}html::before{content:'Este curso se usa en la web y no se imprime.'}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
 main{flex:1}#app:focus{outline:0}
 header,section,footer{padding-inline:max(16px,5vw,calc((100vw - var(--hoja,1160px))/2))}

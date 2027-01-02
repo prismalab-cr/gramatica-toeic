@@ -1,3 +1,4 @@
+import { candado } from './candado.js';
 import { enteras } from './enteras.js';
 import { crear, deNivel, huella, niveles, tema, temas } from '../data/temas.js';
 import { marcada } from '../data/piezas.js';
@@ -26,6 +27,7 @@ import { hazPerfil } from './perfil.js';
 import * as Pub from './publico.js';
 import { cobrar, logros, TOPE } from './puntos.js';
 import { activar, botonVoz, cerrar, en24, es, oir, palabras, poner24, traducir } from './palabras.js';
+candado();
 
 const app = document.getElementById('app');
 const TIPO = { n: 'noun', v: 'verb', j: 'adjective', r: 'adverb' };
