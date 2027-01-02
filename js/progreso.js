@@ -6,7 +6,7 @@ export const quinto = (ok, n) => (ok === n ? 5 : Math.min(4.5, Math.floor((ok / 
 export const medalla = (v) => (v >= 5 ? 3 : v >= 4.5 ? 2 : v >= 4 ? 1 : 0);
 // Al corregir lo que falló, lo recuperado se suma al resultado anterior: a = { ok, n } o nada.
 export const trasCorregir = (a, ok, n) => (a ? [ok === n ? a.n : Math.floor((a.ok + (a.n - a.ok) * (ok / n)) * 4) / 4, a.n] : [ok, n]);
-export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, extra: {}, seguidas: [0, 0], tienda: {}, perfil: {}, toeic: [], sugerido: '' });
+export const nuevo = () => ({ v: 2, temas: {}, sesiones: {}, caja: {}, pasos: {}, piezas: {}, conf: {}, dias: {}, verbos: {}, verbosN: {}, vocab: {}, fallos: {}, memoria: {}, trucos: {}, areas: {}, ritmo: {}, extra: {}, seguidas: [0, 0], tienda: {}, perfil: {}, toeic: [], sugerido: '' });
 // Sin nada practicado todavía.
 export const vacio = (p) => !['temas', 'pasos', 'sesiones', 'piezas', 'verbos', 'vocab', 'dias', 'caja'].some((c) => Object.keys(p[c] || {}).length) && !p.sugerido;
 
@@ -142,9 +142,14 @@ export function etapa(p, nivel, k, ok) {
 }
 export const etapasHechas = (p, nivel) => (p.piezas[nivel] || [0, 0, 0, 0, 0]).map(medalla);
 
-// Verbos: cuánto se lleva de cada uno (4 ya es completo). Vocabulario: las 4 etapas de cada tema.
-export const verboA = (p, v, n) => { p.verbos[v] = Math.max(p.verbos[v] || 0, n); };
-export const verboListo = (p, v) => (p.verbos[v] || 0) >= 4;
+// Verbos: cada uno se practica en 6 niveles, de A0 (i = 0) a C1 (i = 5). El primero se guarda en
+// `verbos`, donde ya estaba lo practicado antes de que hubiera niveles, y los otros 5 en `verbosN`.
+// Un verbo está completo solo con los 6. Vocabulario: las 4 etapas de cada tema.
+export const GRADOS_V = 6;
+export function verboA(p, v, i, n) { if (!i) p.verbos[v] = Math.max(p.verbos[v] || 0, n); else { const a = (p.verbosN[v] ||= [0, 0, 0, 0, 0]); a[i - 1] = Math.max(a[i - 1], n); } }
+export const verboHecho = (p, v) => [p.verbos[v] || 0, ...(p.verbosN[v] || [0, 0, 0, 0, 0])].map(medalla);
+export const verboVan = (p, v) => verboHecho(p, v).filter(Boolean).length;
+export const verboListo = (p, v) => verboVan(p, v) === GRADOS_V;
 export function vocabA(p, id, k, n) { const a = (p.vocab[id] ||= [0, 0, 0, 0, 0]); a[k] = Math.max(a[k] || 0, n); }
 export const vocabHecho = (p, id) => [0, 1, 2, 3, 4].map((i) => medalla(p.vocab[id]?.[i] || 0));
 
@@ -194,6 +199,7 @@ export function importar(codigo, temas) {
     for (const [k, v] of Object.entries(x.dias || {})) if (dia(k) && par(v) && v[0] <= v[1]) p.dias[k] = v.slice(0, 2);
     const medio = (v) => int(v * 4) && v <= 5;
     for (const [k, v] of Object.entries(x.verbos || {})) if (/^[a-z]{2,20}$/.test(k) && medio(v)) p.verbos[k] = v;
+    for (const [k, v] of Object.entries(x.verbosN || {})) if (/^[a-z]{2,20}$/.test(k) && Array.isArray(v) && v.length === GRADOS_V - 1 && v.every(medio)) p.verbosN[k] = v;
     for (const [k, v] of Object.entries(x.vocab || {})) if (/^[SCL]?[ABC]\d-\d$/.test(k) && Array.isArray(v) && /[45]/.test(v.length) && v.every(medio)) p.vocab[k] = v;
     for (const [k, v] of Object.entries(x.conf || {})) if (/^([nvjr])(?!\1)[nvjr]$/.test(k) && int(v) && v) p.conf[k] = Math.min(v, 9);
     for (const [k, v] of Object.entries(x.fallos || {}).slice(0, TOPE)) if (/^[LVWHT]\|[\w-]{1,30}\|[\w' -]{1,40}$/.test(k) && par(v)) p.fallos[k] = [Math.min(v[0], 3), v[1]];
@@ -202,7 +208,7 @@ export function importar(codigo, temas) {
     for (const [k, t] of Object.entries(x.trucos || {}).slice(0, 300)) if (clave.test(k) && Array.isArray(t) && typeof t[0] === 'string' && int(t[1])) p.trucos[k] = [truco(t[0]), t[1]];
     for (const [k, a] of Object.entries(x.areas || {}).slice(0, 700)) if (/^[LVWHT]\|[\w-]{1,30}$/.test(k) && Array.isArray(a) && a.length === 4 && a.every(int) && a[1] + a[2] <= a[0]) p.areas[k] = a.slice();
     for (const [k, r] of Object.entries(x.ritmo || {}).slice(0, 30)) if (/^\w{1,12}$/.test(k) && par(r)) p.ritmo[k] = r.slice(0, 2);
-    for (const [k, v] of Object.entries(x.extra || {}).slice(0, 2000)) if (/^[LTVWE]\|[\w-]{1,30}(\|\d)?$/.test(k) && int(v)) p.extra[k] = Math.min(v, 6000);
+    for (const [k, v] of Object.entries(x.extra || {}).slice(0, 4000)) if (/^[LTVWE]\|[\w-]{1,30}(\|\d)?$/.test(k) && int(v)) p.extra[k] = Math.min(v, 6000);
     if (par(x.seguidas)) p.seguidas = x.seguidas.slice(0, 2);
     for (const [k, v] of Object.entries(x.tienda || {}).slice(0, 200)) if (/^[amf]-[a-z0-9]{1,16}$/.test(k) && int(v)) p.tienda[k] = v;
     const f = x.perfil; if (f && int(f.al)) p.perfil = { nombre: /^\w{3,16}$/.test(f.nombre) ? f.nombre : '', ...Object.fromEntries(['avatar', 'marco', 'fondo'].map((c) => [c, /^[a-z0-9]{1,16}$/.test(f[c]) ? f[c] : ''])), nivel: !!f.nivel, racha: !!f.racha, visible: f.visible !== false, al: f.al };
@@ -217,7 +223,7 @@ export function importar(codigo, temas) {
 export function unir(a, b) {
   const p = nuevo(), junta = (x, y, f) => Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])].map((k) => [k, x[k] && y[k] ? f(x[k], y[k]) : x[k] || y[k]]));
   const altos = (x, y) => Array.from({ length: Math.max(x.length, y.length) }, (_, i) => Math.max(x[i] || 0, y[i] || 0));
-  p.temas = junta(a.temas, b.temas, (x, y) => (y[1] > x[1] ? y : x)); p.pasos = junta(a.pasos, b.pasos, altos); p.piezas = junta(a.piezas, b.piezas, altos); p.vocab = junta(a.vocab, b.vocab, altos); p.verbos = junta(a.verbos, b.verbos, Math.max);
+  p.temas = junta(a.temas, b.temas, (x, y) => (y[1] > x[1] ? y : x)); p.pasos = junta(a.pasos, b.pasos, altos); p.piezas = junta(a.piezas, b.piezas, altos); p.vocab = junta(a.vocab, b.vocab, altos); p.verbos = junta(a.verbos, b.verbos, Math.max); p.verbosN = junta(a.verbosN || {}, b.verbosN || {}, altos);
   p.dias = junta(a.dias, b.dias, (x, y) => (y[1] > x[1] ? y : x)); p.conf = junta(a.conf, b.conf, Math.max); p.caja = junta(a.caja, b.caja, (x, y) => (y.para > x.para ? y : x));
   p.sesiones = junta(a.sesiones, b.sesiones, (x, y) => {
     const veces = (l, k) => l.filter((r) => r.join() === k).length, l = [...x];

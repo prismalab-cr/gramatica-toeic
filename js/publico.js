@@ -5,6 +5,7 @@ import config from './firebase-config.js';
 import * as Nube from './nube.js';
 import * as P from './progreso.js';
 import { ganados } from './puntos.js';
+const TOPE_P = 1500000; // el máximo que aceptan las reglas de Firebase
 
 const HECHO = 'gramatica-publico', SOLTAR = 'gramatica-soltar'; // lo último publicado ("uid|datos") y si hay que quitar al invitado que ya pasó a una cuenta
 const lee = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -34,7 +35,7 @@ export function nivelIngles(p) {
 }
 export function ficha(p) {
   const f = p.perfil, dias = Object.keys(p.dias).sort();
-  return { nombre: f.nombre, clave: f.nombre.toLowerCase(), avatar: f.avatar || 'm0', marco: f.marco || 'nada', fondo: f.fondo || 'celeste', puntos: ganados(p), nivel: f.nivel ? nivelIngles(p) : '', racha: f.racha ? P.racha(p) : 0, dia: f.racha ? dias.at(-1) || '' : '' };
+  return { nombre: f.nombre, clave: f.nombre.toLowerCase(), avatar: f.avatar || 'm0', marco: f.marco || 'nada', fondo: f.fondo || 'celeste', puntos: Math.min(ganados(p), TOPE_P), nivel: f.nivel ? nivelIngles(p) : '', racha: f.racha ? P.racha(p) : 0, dia: f.racha ? dias.at(-1) || '' : '' };
 }
 
 async function escribe({ F, db, uid }, d) {

@@ -4,7 +4,8 @@ import { figura, figuras } from '../data/figuras.js';
 import { oracion } from '../data/oraciones.js';
 import { slang, USOS } from '../data/slang.js';
 import { niveles } from '../data/temas.js';
-import { TIEMPOS, tiemposDe, verbo, verbos } from '../data/verbos.js';
+import { TIEMPOS, verbo, verbos } from '../data/verbos.js';
+import { enNivel, formasEn } from '../data/verbos-niveles.js';
 import { compara } from './ortografia.js';
 import { AYUDA, deVerbo, ponAyuda, tapada } from './explica.js';
 import { ingles } from './ingles.js';
@@ -46,7 +47,7 @@ export function hazPractica(k) {
   // repite ninguna que ya se vio.
   let escenas = {}; try { escenas = JSON.parse(localStorage.getItem('gramatica-escenas')) || {}; } catch { /* sin almacenamiento */ }
   const deX = (x, slang) => { const f = k.unica(() => oracion(x, slang, escenas), (t) => t); try { localStorage.setItem('gramatica-escenas', JSON.stringify(escenas)); } catch { /* sin almacenamiento */ } return conPersonas(f); };
-  const tiempo = (v, t) => k.unica(() => TIEMPOS[t](v), (x) => x[0]);
+  const tiempo = (v, t) => k.unica(() => (v.grado ? enNivel(v, v.grado, t) : TIEMPOS[t](v)), (x) => x[0]);
   const pon = (w) => { const h = app.querySelector('.hueco'); if (!h) return; h.className = 'hueco lleno p-x'; h.removeAttribute('role'); h.removeAttribute('aria-label'); h.textContent = w; };
   // Lo que pasa al responder: sonido, movimiento de la tarjeta y la palabra dicha.
   const reaccion = (valor, w) => { const c = app.querySelector('.tarjeta'); Son.sonar(valor ? 'bien' : 'mal'); salta(c, valor > 0); if (valor === 1) chispas(c); 
@@ -123,26 +124,28 @@ export function hazPractica(k) {
   const carta = (v, dentro) => `<div class="verbo-c n${v.nivel}"><b lang="en">${dentro || v.b}</b><span>${v.es}</span></div>`;
   const listosDe = (n) => verbos.filter((v) => v.nivel === n && P.verboListo(k.prog(), v.b)).length;
   const proximo = (desde) => { const i = desde ? verbos.indexOf(desde) + 1 : Math.max(0, verbos.findIndex((v) => v.nivel === (k.prog().sugerido || 'A0'))); return [...verbos.slice(i), ...verbos.slice(0, i)].find((v) => v !== desde && !P.verboListo(k.prog(), v.b)); };
+  const rayas = (x) => `<i class="rayas" aria-hidden="true">${niveles.map((n, i) => `<i class="${i < x ? `n${n.id}` : ''}"></i>`).join('')}</i>`;
   function lista(estrena) {
     const hechos = verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, sig = proximo();
-    pantalla(`<section class="ancho">${k.atras('#inicio')}<h1>Verbos</h1><p>Completa cada verbo para llenarlo de color.</p>
+    pantalla(`<section class="ancho">${k.atras('#inicio')}<h1>Verbos</h1><p>Cada verbo tiene 6 niveles, de A0 a C1. Complétalos todos para llenarlo de color.</p>
       <div class="cuenta-v"><b>${hechos}</b><span>de ${verbos.length} verbos</span><div class="medidor"><i style="width:${(hechos / verbos.length) * 100}%"></i></div></div>
       ${sig ? `<div class="fila"><a class="b" href="#verbo-${sig.b}"><span>Practicar <span lang="en">${sig.b}</span></span></a></div>` : ''}
       ${niveles.map((n) => `<h2 class="nivel-v"><span class="chip n${n.id}">${n.id}</span>${n.nombre}<small>${listosDe(n.id)} de ${verbos.filter((v) => v.nivel === n.id).length}</small></h2>
-        <div class="verbos">${verbos.filter((v) => v.nivel === n.id).map((v) => { const x = k.prog().verbos[v.b] || 0; return `<a class="verbo c${v.nivel}${x >= 4 ? ' lleno' : ''}" style="--va:${x >= 4 ? 100 : x * 20}%" href="#verbo-${v.b}" aria-label="${v.b}: ${v.es}${x >= 4 ? ', completo' : ''}"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${x >= 4 ? CHECK : ''}</a>`; }).join('')}</div>`).join('')}</section>`);
+        <div class="verbos">${verbos.filter((v) => v.nivel === n.id).map((v) => { const x = P.verboVan(k.prog(), v.b), ya = x === P.GRADOS_V; return `<a class="verbo c${v.nivel}${ya ? ' lleno' : ''}" href="#verbo-${v.b}" aria-label="${v.b}: ${v.es}, ${ya ? 'completo' : `${x} de ${P.GRADOS_V} niveles`}"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${ya ? CHECK : rayas(x)}</a>`; }).join('')}</div>`).join('')}</section>`);
     if (estrena) { const t = app.querySelector(`[href="#verbo-${estrena}"]`); if (t) { t.scrollIntoView({ block: 'center' }); setTimeout(() => { salta(t, true); chispas(t); }, 350); } }
   }
   const FORMAS = [['b', 'base'], ['s', 'he, she, it'], ['p', 'pasado'], ['pp', 'participio'], ['g', '-ing']];
+  const DE_GRADO = ['Presente y pasado, oraciones cortas', 'Planes, horas y oraciones con because', 'Experiencias, consejos y condiciones', 'Situaciones y lo que alguien contó', 'Suposiciones y lo que pudo pasar', 'Inglés formal, con orden invertido'];
   function verboPant(v) {
-    const x = k.prog().verbos[v.b] || 0, t = TIEMPOS.p(v, v.o), dicho = llena(t[0], t[1]);
+    const h = P.verboHecho(k.prog(), v.b), ya = h.every(Boolean), toca = ya ? 0 : h.indexOf(0), g = niveles[ya ? niveles.length - 1 : toca].id, t = enNivel(v, g, formasEn(v.b, g)[0]), dicho = llena(t[0], t[1]);
     pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras('#verbos', 'Volver a los verbos')}<span class="chip n${v.nivel}">${v.nivel}</span><h1><span lang="en">${v.b}</span></h1><p>${v.es}</p></div>
-      <div class="formas${k.metal(P.medalla(x))}">${FORMAS.map(([f, n], i) => `<button class="forma n${v.nivel}" style="animation-delay:${i * 0.07}s" data-w="${v[f]}"><b lang="en">${v[f]}</b><span>${n}</span></button>`).join('')}</div>
+      <div class="formas${k.metal(ya ? Math.min(...h) : 0)}">${FORMAS.map(([f, n], i) => `<button class="forma n${v.nivel}" style="animation-delay:${i * 0.07}s" data-w="${v[f]}"><b lang="en">${v[f]}</b><span>${n}</span></button>`).join('')}</div>
       <p class="ejemplo" lang="en">${oir}${palabras(dicho)}</p>
-      <div class="fila"><button class="b" id="va">${x >= 4 ? 'Practicar otra vez' : x ? 'Seguir practicando' : 'Practicar este verbo'}</button><a class="b claro" href="#verbos">Ver la lista</a></div>
-      <p class="nota">Toca una forma para oírla. Primero marcas la correcta y luego la escribes.</p></section>`);
+      ${listaNiveles(niveles.map((n, i) => [n.nombre, DE_GRADO[i]]), h, (i) => i > 0 && !h[i] && !h[i - 1]).replace(/<b class="num">(\d)<\/b>/g, (m, i) => `<b class="chip n${niveles[i - 1].id}">${niveles[i - 1].id}</b>`).replaceAll('Completa el anterior', '')}
+      <p>${ya ? '<b>Verbo completo</b>' : 'Cada nivel se abre con 80 o más en el anterior. El verbo se completa al pasar los 6.'}</p></section>`);
     app.querySelectorAll('.forma').forEach((b) => { b.onclick = () => { salta(b, true); decirPalabra(b.dataset.w).catch(() => {}); }; });
     activar(app.querySelector('.ejemplo'), () => dicho);
-    app.querySelector('#va').onclick = () => practicaVerbo(v);
+    app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => practicaVerbo(v, i); });
   }
   const formasDe = (v, buena) => { const l = [...new Set([v.b, v.s, v.p, v.pp, v.g])].filter((w) => w !== buena); while (l.length < 3) l.push(`to ${v.b}`); return mezclar([buena, ...mezclar(l).slice(0, 3)]); };
   
@@ -158,14 +161,20 @@ export function hazPractica(k) {
   };
   // Se marca, se completan letras, se escriben esas mismas formas enteras, se escribe de oído y al final sin pista.
   const cuatro = (v) => ['s', 'p', 'pp', v.quieto ? 'b' : 'g'];
-  function practicaVerbo(v, plan = [['es'], ['pasado'], ['elige', 's'], ['elige', 'p'], ...cuatro(v).map((t) => ['media', t]), ...mezclar(cuatro(v)).map((t) => ['escribe', t]), ['oye', mezclar(cuatro(v))[0]], ...mezclar(tiemposDe(v)).slice(0, 3).map((t) => ['solo', t])], arreglo) {
-    const n = plan.length;
-    ronda({ volver: `#verbo-${v.b}`, plan, corrige: arreglo, clave: ([p, t]) => `V|${v.b}|${t || p}`, fin(ok, conf, res, mal) {
-      const [t, m] = P.trasCorregir(arreglo, ok, n), nota = P.quinto(t, m), todo = P.medalla(nota); P.verboA(k.prog(), v.b, nota); k.guardar();
-      const s = proximo(v);
-      cierre({ ok: t, n: m, salida: ['Ver la lista', '#verbos'], tema: [`"${v.b}`, `"${v.p}`, ...(v.pp === v.p ? [] : [`"${v.pp}`]), `@${mezclar(['m0', 'm1', 'm2', 'm3', 'h0', 'h1', 'h2', 'h3'])[0]}`], titulo: todo ? `<span lang="en">${v.b}</span> completo` : '', otra: () => practicaVerbo(v), arreglar: mal.length && (() => practicaVerbo(v, dobles(mal), { ok: t, n: m })), sig: todo && s && [`Siguiente verbo: ${s.b}`, () => { location.hash = `verbo-${s.b}`; }] });
-      if (todo) { app.querySelector('.fin').insertAdjacentHTML('beforeend', `<div class="verbos una"><span class="verbo c${v.nivel}" id="nuevo"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${CHECK}</span></div>`); const z = app.querySelector('#nuevo'); setTimeout(() => { z.classList.add('lleno'); z.style.setProperty('--va', '100%'); salta(z, true); chispas(z, 24); }, 700); k.estrena(v.b); }
-    } }, ([p, t], ...a) => (/^(es|pasado|elige)$/.test(p) ? elige : escribe)(PASOS[p](v, t), ...a));
+  // El nivel A0 empieza por el significado y el pasado. Los demás van directo a las oraciones, y desde B1 con menos ayudas.
+  function planVerbo(v, i) {
+    const f = formasEn(v.b, niveles[i].id), de = (n) => Array.from({ length: Math.ceil(n / f.length) }, () => mezclar(f)).flat().slice(0, n), con = (p, n) => de(n).map((t) => [p, t]);
+    return i ? [...con('elige', i < 3 ? 3 : 2), ...con('media', 2), ...con('escribe', 3), ...con('solo', i < 3 ? 2 : 3)] : [['es'], ['pasado'], ...con('elige', 3), ...con('media', 3), ...con('escribe', 3), ['oye', mezclar(cuatro(v))[0]], ...con('solo', 2)];
+  }
+  // i: el nivel, de 0 (A0) a 5 (C1). Las tarjetas toman el color de ese nivel.
+  function practicaVerbo(v, i, plan = planVerbo(v, i), arreglo) {
+    const n = plan.length, g = niveles[i].id, x = { ...v, nivel: g, grado: g };
+    ronda({ volver: `#verbo-${v.b}`, plan, corrige: arreglo, clave: ([p, t]) => `V|${v.b}|${t === 'g' && v.quieto ? 'b' : t || p}`, fin(ok, conf, res, mal) {
+      const [t, m] = P.trasCorregir(arreglo, ok, n), nota = P.quinto(t, m), paso = P.medalla(nota), antes = P.verboListo(k.prog(), v.b); P.verboA(k.prog(), v.b, i, nota); k.guardar();
+      const van = P.verboVan(k.prog(), v.b), todo = P.verboListo(k.prog(), v.b), s = proximo(v), falta = P.verboHecho(k.prog(), v.b).indexOf(0);
+      cierre({ ok: t, n: m, salida: ['Ver los niveles', `#verbo-${v.b}`], tema: [`"${v.b}`, `"${v.p}`, ...(v.pp === v.p ? [] : [`"${v.pp}`]), `@${mezclar(['m0', 'm1', 'm2', 'm3', 'h0', 'h1', 'h2', 'h3'])[0]}`], titulo: !paso ? '' : todo && !antes ? `<span lang="en">${v.b}</span> completo` : `<span lang="en">${v.b}</span>: nivel ${g} listo`, dice: paso && !todo ? `Llevas ${van} de ${P.GRADOS_V} niveles de este verbo.` : '', otra: () => practicaVerbo(v, i), arreglar: mal.length && (() => practicaVerbo(v, i, dobles(mal), { ok: t, n: m })), sig: paso && (todo ? s && [`Siguiente verbo: ${s.b}`, () => { location.hash = `verbo-${s.b}`; }] : [`Seguir con ${niveles[falta].id}`, () => practicaVerbo(v, falta)]) });
+      if (todo && !antes) { app.querySelector('.fin').insertAdjacentHTML('beforeend', `<div class="verbos una"><span class="verbo c${v.nivel}" id="nuevo"><b lang="en">${v.b}</b><span>${v.es.split(',')[0]}</span>${CHECK}</span></div>`); const z = app.querySelector('#nuevo'); setTimeout(() => { z.classList.add('lleno'); salta(z, true); chispas(z, 24); }, 700); k.estrena(v.b); }
+    } }, ([p, t], ...a) => (/^(es|pasado|elige)$/.test(p) ? elige : escribe)(PASOS[p](p === 'es' ? { ...x, nivel: v.nivel } : x, t), ...a));
   }
 
   /* ---------- Vocabulario con figuras ---------- */
@@ -301,7 +310,7 @@ export function hazPractica(k) {
       otras: f.palabras.map((z) => z.w).filter((z) => z !== w), porque: `<b lang="en">${w}</b> es ${x.es}.`, largo: largoW(f, x, frase), facil: /^A/.test(f.nivel) }, ...r);
   }
   // Todo lo que ya se completó, con las claves de la memoria.
-  const aprendido = () => { const p = k.prog(); return [...verbos.filter((v) => P.verboListo(p, v.b)).map((v) => `V|${v.b}|todo`), ...[...figuras, ...slang].filter((f) => P.vocabHecho(p, f.id)[3]).flatMap((f) => f.palabras.map((x) => `W|${f.id}|${x.w}`))]; };
+  const aprendido = () => { const p = k.prog(); return [...verbos.filter((v) => P.verboVan(p, v.b)).map((v) => `V|${v.b}|todo`), ...[...figuras, ...slang].filter((f) => P.vocabHecho(p, f.id)[3]).flatMap((f) => f.palabras.map((x) => `W|${f.id}|${x.w}`))]; };
 
   // Devuelve true si la dirección es de esta parte.
   function ruta(h) {

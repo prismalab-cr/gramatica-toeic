@@ -24,7 +24,8 @@ export function logros(p) {
     pon(`E|${n}`, n, Math.max(0, ...(p.sesiones[`examen-${n.toLowerCase()}`] || []).map(([, ok, t]) => P.medalla(P.quinto(ok, t)))), EXAMEN);
   }
   for (const id of Object.keys(p.vocab)) P.vocabHecho(p, id).forEach((m, k) => pon(`W|${id}|${k}`, id.match(/[ABC]\d/)[0], m));
-  for (const [v, n] of Object.entries(p.verbos)) if (verbo[v]) pon(`V|${v}`, verbo[v].nivel, P.medalla(n));
+  for (const [v, n] of Object.entries(p.verbos)) if (verbo[v]) pon(`V|${v}`, verbo[v].nivel, P.medalla(n)); // el primer nivel vale como siempre
+  for (const v of Object.keys(p.verbosN)) if (verbo[v]) P.verboHecho(p, v).forEach((m, i) => { if (i) pon(`V|${v}|${i}`, Object.keys(VALE)[i], m); });
   return r;
 }
 export const ganados = (p, l = logros(p)) => Object.entries(l).reduce((a, [k, v]) => a + v + (p.extra[k] || 0), 0);
