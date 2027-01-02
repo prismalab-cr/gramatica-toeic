@@ -48,7 +48,7 @@ export function hazPerfil({ app, pantalla, cima, guardar, prog, repinta }) {
     e.oninput = ve; q('#sugiere', d).onclick = () => { e.value = sugiere(); ve(); }; ve(); return ve;
   }
   const CAMPO = (v) => `<label for="nombre">Nombre de usuario</label><div class="cam"><input id="nombre" value="${v}" maxlength="${MAX}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="dice-n"><button type="button" class="b claro" id="sugiere">Sugerir</button></div><p class="dice-n" id="dice-n" role="status"></p>`;
-  const llave = (id, t, s, si) => `<label class="lla"><span><b>${t}</b><small>${s}</small></span><input type="checkbox" role="switch" id="${id}" ${si ? 'checked' : ''}></label>`;
+  const llave = (id, t, s, si) => `<label class="lla"><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" role="switch" id="${id}" ${si ? 'checked' : ''}></label>`;
   // Guarda el nombre y pregunta si está libre. Sin conexión se acepta y se comprueba después.
   async function registra(cambios) {
     const antes = { ...prog().perfil }; pon(cambios);
@@ -86,19 +86,20 @@ export function hazPerfil({ app, pantalla, cima, guardar, prog, repinta }) {
 
   /* ---------- Perfil ---------- */
   function yo() {
-    const p = prog(), f = p.perfil, nivel = Pub.nivelIngles(p), racha = P.racha(p), seg = p.seguidas[0];
+    const p = prog(), f = p.perfil, nivel = Pub.nivelIngles(p), racha = P.racha(p);
     pantalla(`<section class="ancho yo">${cima('perfil', 'yo')}
       <div class="quien">${retrato(f, 132)}<div><h1>${f.nombre || 'Tu perfil'}</h1><p>${nivel ? `Nivel ${nivel} aproximado` : 'Aún sin nivel de inglés'}. ${racha} ${racha === 1 ? 'día seguido' : 'días seguidos'}.</p></div></div>
-      <div class="datos"><div class="dato"><b>${Pt.texto(Pt.saldo(p))}</b><span>puntos para gastar</span></div><div class="dato"><b>${Pt.texto(Pt.ganados(p))}</b><span>puntos ganados en total</span></div><div class="dato"><b>${seg}</b><span>${seg === 1 ? 'acierto seguido' : 'aciertos seguidos'}${seg ? `: +${Math.min(seg, Pt.TOPE)}% de puntos` : ''}</span></div></div>
-      <form class="cambia">${CAMPO(f.nombre || '')}<button class="b claro">Guardar nombre</button></form>
+      <details class="mas"${f.nombre ? '' : ' open'}><summary>Cambiar nombre</summary><form class="cambia">${CAMPO(f.nombre || '')}<button class="b claro">Guardar nombre</button></form></details>
+      <div class="datos"><div class="dato"><b>${Pt.texto(Pt.saldo(p))}</b><span>puntos para gastar</span></div><div class="dato"><b>${Pt.texto(Pt.ganados(p))}</b><span>puntos ganados</span></div></div>
       <h2>Qué ven los demás</h2>
-      ${llave('v-visible', 'Salir en el ranking', 'Tu nombre, tu figura y tus puntos', f.visible !== false)}${llave('v-nivel', 'Mostrar mi nivel de inglés', nivel ? `Ahora: ${nivel}` : 'Aparecerá cuando hagas un examen de nivel', f.nivel)}${llave('v-racha', 'Mostrar mi racha de días', racha ? `Ahora: ${racha}` : 'Empieza hoy', f.racha)}
-      <h2>Cómo se ganan puntos</h2>
+      ${llave('v-visible', 'Salir en el ranking', '', f.visible !== false)}${llave('v-nivel', 'Mostrar mi nivel de inglés', '', f.nivel)}${llave('v-racha', 'Mostrar mi racha de días', '', f.racha)}
+      <p class="gana">Ganas puntos al completar lecciones. Con nota de 100 valen el doble.</p>
+      <details class="mas"><summary>Ver cuánto da cada nivel</summary>
       <table class="tarifa"><caption class="oculto">Puntos por nivel de una lección</caption><thead><tr><th scope="col">Nota</th>${Object.keys(Pt.VALE).map((n) => `<th scope="col"><span class="chip n${n}">${n}</span></th>`).join('')}</tr></thead>
         <tbody>${[['80', 0.8], ['90', 0.9], ['100', 2]].map(([t, x]) => `<tr><th scope="row">${t}</th>${Object.values(Pt.VALE).map((v) => `<td>${Pt.texto(Math.round(v * x * 100))}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      <ul class="reglas"><li>Es lo que da cada nivel completo de una lección. Con 100 vale el doble.</li><li>Cada acierto seguido suma 1%: con 30 seguidos, 1 punto pasa a 1.30. El máximo es 100%.</li><li>Los verbos, las palabras, las piezas, el slang y las conversaciones dan lo mismo. El examen final de un nivel vale por cinco.</li><li>Cada cosa da sus puntos una vez. Si mejoras tu nota, ganas la diferencia.</li></ul></section>`);
+      <ul class="reglas"><li>Cada acierto seguido suma 1%, hasta 100%.</li><li>El examen final de un nivel vale por cinco.</li><li>Si mejoras tu nota, ganas la diferencia.</li></ul></details></section>`);
     const nombre = campoNombre(app), av = q('.dice-n');
-    q('.cambia').onsubmit = async (ev) => { ev.preventDefault(); const n = nombre(); if (!n) return; av.textContent = 'Un momento…'; const mal = await registra({ nombre: n }); if (!av.isConnected) return; if (mal) { av.textContent = mal; av.classList.remove('si'); av.classList.add('mal'); } else { av.textContent = 'Guardado.'; q('.quien h1').textContent = n; } };
+    q('.cambia').onsubmit = async (ev) => { ev.preventDefault(); const n = nombre(); if (!n) return; av.textContent = 'Un momento…'; const mal = await registra({ nombre: n }); if (!av.isConnected) return; if (mal) { av.textContent = mal; av.classList.remove('si'); av.classList.add('mal'); } else { av.textContent = 'Guardado.'; q('.quien h1').textContent = n; q('.mas').open = false; } };
     for (const c of ['visible', 'nivel', 'racha']) q(`#v-${c}`).onchange = (ev) => { pon({ [c]: ev.target.checked }); Pub.publica(prog()).then((r) => { if (r === 'ocupado') { choca = true; pide(); } }); };
   }
 
