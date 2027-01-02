@@ -20,6 +20,7 @@ section{padding-block:clamp(32px,5vw,64px)}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;font-weight:600;text-wrap:balance}
 h2{font-size:clamp(25px,3.4vw,34px);line-height:1.15;font-weight:600;text-wrap:balance}
+p,li,small,h3{text-wrap:pretty}.frase,.pide,.tr,.globo-d,.tq-frase,.tq-pide{text-wrap:wrap}/* las oraciones las cuida js/viudas.js */
 h3{font-size:18px;line-height:1.3;font-weight:600}
 p{max-width:66ch}
 a{color:inherit}
