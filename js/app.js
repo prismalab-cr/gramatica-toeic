@@ -210,7 +210,7 @@ function reserva(q) {
 
 /* ---------- Pantallas ---------- */
 const aparte = () => `<a class="carta ex-v" href="#verbos"><span class="muestra" lang="en"><i>go</i><i>went</i><i>gone</i></span><h3>Verbos</h3><span>${practica.verbos().join(' de ')} completos</span></a>
-    <a class="carta ex-p" href="#palabras-${nivelDe().toLowerCase()}"><span class="muestra">${figurasDe(nivelDe(), 3)}</span><h3>Palabras con figuras</h3><span>${practica.palabras().join(' de ')} completas</span></a>
+    <a class="carta ex-p" href="#palabras"><span class="muestra">${figurasDe(nivelDe(), 3)}</span><h3>Palabras con figuras</h3><span>${practica.palabras().join(' de ')} completas</span></a>
     <a class="carta ex-s" href="#slang"><span class="muestra" lang="en"><i>gonna</i><i>call it a day</i></span><h3>Slang</h3><span>Informal y de trabajo</span></a>`;
 function menuPracticar() {
   const n = porRepasar();
@@ -1268,7 +1268,6 @@ function ruta() {
   if (cerrada && Nube.estado().modo === 'sin-verificar') { location.replace('#cuenta'); return; }
   puerta(cerrada, ruta); porVer = 0; perfil.pide(); toeic?.para();
   const color = cerrada ? '' : nivelDeRuta(h); document.documentElement.dataset.nivel = color; if (color) pctAntes[color] = lleno(color);
-  if (h === 'palabras') { location.replace(`#palabras-${nivelDe().toLowerCase()}`); return; }
   if (cerrada) inicio();
   else if (x) leccion(x);
   else if (n) nivel(n);

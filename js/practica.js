@@ -173,9 +173,21 @@ export function hazPractica(k) {
   const ETAPAS_S = [['Significa', 'Qué quiere decir'], ['En la oración', 'Elige la expresión que cabe'], ['Dilo formal', 'Cómo lo dirías en el trabajo'], ['Escribe', 'Completa y luego escríbela entera'], ['Sin pistas', 'Solo la oración. Cada letra de ayuda resta']];
   const temasDe = (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => P.vocabHecho(k.prog(), f.id));
   const etapasDe = (f) => (f.slang ? ETAPAS_S : ETAPAS), dirDe = (f) => (f.slang ? `slang-${f.nivel.toLowerCase()}` : `figuras-${f.id.toLowerCase()}`);
+  const mosaico = (f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), f.id))}" href="#figuras-${f.id.toLowerCase()}"><span class="ocho">${f.palabras.map((x) => foto(x).replace('<img ', '<img loading="lazy" decoding="async" ')).join('')}</span><h3>${f.nombre}</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</a>`;
+  const sabidas = (l) => [l.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), l.length * 8];
+  // Un tema vuelve a la lista de donde se abrió: la de todos los niveles o la de uno.
+  let todos = false;
+  const aTemas = (f) => (f.slang ? 'slang' : todos ? 'palabras' : `palabras-${f.nivel.toLowerCase()}`);
+  function todasLasPalabras() {
+    todos = true; const [van, hay] = sabidas(figuras);
+    pantalla(`<section class="ancho">${k.atras('#inicio')}<h1>Palabras con figuras</h1><p>Elige un tema de cualquier nivel.</p>
+      <div class="cuenta-v"><b>${van}</b><span>de ${hay} palabras</span><div class="medidor"><i style="width:${(van / hay) * 100}%"></i></div></div>
+      ${niveles.map((n) => { const l = figuras.filter((f) => f.nivel === n.id); return `<h2 class="nivel-v"><span class="chip n${n.id}">${n.id}</span>${n.nombre}<small>${sabidas(l).join(' de ')}</small></h2><div class="cartas tres">${l.map(mosaico).join('')}</div>`; }).join('')}</section>`);
+  }
   function vocabulario(n) {
+    todos = false;
     pantalla(`<section class="franja n${n.id}">${k.atras(`#nivel-${n.id.toLowerCase()}`, `Volver a ${n.id}`)}<b class="letra">${n.id}</b><div><h1>Palabras con figuras</h1><p>Las verás en las oraciones de este nivel.</p></div></section>
-      <section><div class="cartas tres">${figuras.filter((f) => f.nivel === n.id).map((f) => `<a class="carta mosaico${k.marco(P.vocabHecho(k.prog(), f.id))}" href="#figuras-${f.id.toLowerCase()}"><span class="ocho">${f.palabras.map((x) => foto(x)).join('')}</span><h3>${f.nombre}</h3>${k.puntosDe(P.vocabHecho(k.prog(), f.id), 'etapas')}</a>`).join('')}</div></section>`);
+      <section><div class="cartas tres">${figuras.filter((f) => f.nivel === n.id).map(mosaico).join('')}</div></section>`);
   }
   function slangs() {
     pantalla(`<section class="ancho">${k.atras('#inicio')}<h1>Slang</h1><p>Expresiones que no se entienden palabra por palabra.</p>
@@ -184,7 +196,7 @@ export function hazPractica(k) {
   }
   function tema(f) {
     const h = P.vocabHecho(k.prog(), f.id);
-    pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras(`#${f.slang ? 'slang' : `palabras-${f.nivel.toLowerCase()}`}`, 'Volver a los temas')}<span class="chip n${f.nivel}">${f.nivel}</span><h1>${f.nombre}</h1></div>
+    pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras(`#${aTemas(f)}`, 'Volver a los temas')}<span class="chip n${f.nivel}">${f.nivel}</span><h1>${f.nombre}</h1></div>
       <div class="album ${f.slang ? 'dichos' : ''}">${f.palabras.map((x, i) => `<button class="cromo" style="animation-delay:${i * 0.05}s" data-w="${x.w}">${f.slang ? '' : foto(x)}<b lang="en">${x.w}</b><span>${x.es}</span>${f.slang ? `<small class="uso u-${x.uso}">${USOS[x.uso]}</small>` : ''}</button>`).join('')}</div>
       ${listaNiveles(etapasDe(f), h, (i) => i > 0 && !h[i] && !h[i - 1])}${f.slang ? '' : `<div class="fila"><a class="b claro" href="#hablar-${f.id.toLowerCase()}">Conversar con ellas</a><a class="b claro" href="#leer-${f.id.toLowerCase()}">Leerlas en un texto</a></div>`}<p>Cada nivel se abre con 80 o más en el anterior.</p></section>`);
     app.querySelectorAll('.cromo').forEach((b) => { b.onclick = () => { salta(b.querySelector('img') || b, true); decirPalabra(b.dataset.w).catch(() => {}); }; });
@@ -195,7 +207,7 @@ export function hazPractica(k) {
     plan ||= e === 3 ? [...todas.map((w) => ['media', w]), ...mezclar(todas).map((w) => ['entera', w])] : e || f.slang ? todas : [todas.slice(0, 4), todas.slice(4)];
     const n = plan.length, va = () => ronda({ volver: `#${dirDe(f)}`, plan, corrige: arreglo, clave: (y) => (e || f.slang ? `W|${f.id}|${e === 3 ? y[1] : y}` : null), fin(ok, conf, res, mal) {
       const [t, m] = P.trasCorregir(arreglo, ok, n), v = P.quinto(t, m), todo = P.medalla(v); P.vocabA(k.prog(), f.id, e, v); k.guardar();
-      cierre({ ok: t, n: m, salida: [f.nombre, `#${dirDe(f)}`], tema: f.slang ? [`@${mezclar(['m0', 'm1', 'm2', 'm3'])[0]}`, `"${mezclar(f.palabras.filter((y) => y.w.length < 12))[0].w}`, `@${mezclar(['h0', 'h1', 'h2', 'h3'])[0]}`] : f.palabras.map((y) => y.w), titulo: todo ? (e === 4 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), { ok: t, n: m })), sig: todo && (e < 4 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang || temasDe(f.nivel).every(Boolean) ? null : [`Más palabras ${f.nivel}`, () => { location.hash = `palabras-${f.nivel.toLowerCase()}`; }]) });
+      cierre({ ok: t, n: m, salida: [f.nombre, `#${dirDe(f)}`], tema: f.slang ? [`@${mezclar(['m0', 'm1', 'm2', 'm3'])[0]}`, `"${mezclar(f.palabras.filter((y) => y.w.length < 12))[0].w}`, `@${mezclar(['h0', 'h1', 'h2', 'h3'])[0]}`] : f.palabras.map((y) => y.w), titulo: todo ? (e === 4 ? 'Tema completo' : `Etapa ${e + 1} lista`) : '', otra: () => etapa(f, e), arreglar: mal.length && (() => etapa(f, e, dobles(mal), { ok: t, n: m })), sig: todo && (e < 4 ? [etapasDe(f)[e + 1][0], () => etapa(f, e + 1)] : f.slang || temasDe(f.nivel).every(Boolean) ? null : [`Más palabras ${f.nivel}`, () => { location.hash = aTemas(f); }]) });
     } }, (que, i, ...a) => (f.slang ? preguntaS(f, e, que, i, ...a) : e === 0 ? asocia(f, que, i, ...a) : pregunta(f, e, que, i, ...a)));
     if (e !== 3) { va(); return; }
     const usa = new Set(plan.map((y) => y[1])); // antes de escribir se ven las palabras que van a salir
@@ -295,11 +307,12 @@ export function hazPractica(k) {
   function ruta(h) {
     if (h === 'verbos') { lista(k.estrena()); return true; }
     if (h.startsWith('verbo-') && verbo[h.slice(6)]) { verboPant(verbo[h.slice(6)]); return true; }
+    if (h === 'palabras') { todasLasPalabras(); return true; }
     const n = niveles.find((v) => h === `palabras-${v.id.toLowerCase()}`); if (n) { vocabulario(n); return true; }
     const f = h.startsWith('figuras-') && figura[h.slice(8).toUpperCase()]; if (f) { tema(f); return true; }
     if (h === 'slang') { slangs(); return true; }
     const s = slang.find((x) => h === dirDe(x)); if (s) { tema(s); return true; }
     return false;
   }
-  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, areaDe, clavesDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => [figuras.reduce((a, f) => a + (P.vocabHecho(k.prog(), f.id)[3] ? 8 : 0), 0), figuras.length * 8], temasDe };
+  return { ruta, nivelDeVerbo: (b) => verbo[b]?.nivel, nombreDe, areaDe, clavesDe, una, formatosDe, repasa, aprendido, globo, conPersonas, reparto, escribe, elige, HUECO, verbos: () => [verbos.filter((v) => P.verboListo(k.prog(), v.b)).length, verbos.length], palabras: () => sabidas(figuras), temasDe };
 }
