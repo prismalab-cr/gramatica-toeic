@@ -4,12 +4,17 @@ service cloud.firestore {
     // Cada persona solo llega a su propio progreso, y solo lo guarda con el correo verificado.
     match /progreso/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow create: if guarda();
+      // Cada guardado parte del último: una pestaña o un dispositivo atrasado no puede pisar lo más nuevo.
+      allow update: if guarda() && request.resource.data.rev == resource.data.rev + 1;
+      function guarda() {
+        return request.auth != null && request.auth.uid == uid
         && request.auth.token.email_verified == true
         && request.resource.data.keys().hasOnly(['datos', 'rev', 'al'])
-        && request.resource.data.datos is string && request.resource.data.datos.size() < 200000
+        && request.resource.data.datos is string && request.resource.data.datos.size() < 400000
         && request.resource.data.rev is int
         && request.resource.data.al == request.time;
+      }
     }
 
     // Ranking. Lo escribe cada quien, con cuenta verificada o como invitado (identidad anónima).
@@ -36,7 +41,7 @@ service cloud.firestore {
           && d.avatar.matches('[a-z0-9]{1,16}') && d.marco.matches('[a-z0-9]{1,16}') && d.fondo.matches('[a-z0-9]{1,16}')
           && d.puntos is int && d.puntos >= 0 && d.puntos <= 1500000
           && d.nivel in ['', 'A0', 'A1', 'A2', 'B1', 'B2', 'C1']
-          && d.racha is int && d.racha >= 0 && d.racha <= 5000 && d.dia is string && d.dia.size() <= 10;
+          && d.racha is int && d.racha >= 0 && d.racha <= 5000 && d.dia.matches('([0-9]{4}-[0-9]{2}-[0-9]{2})?');
       }
     }
     // De quién es cada nombre: no se puede tomar uno ajeno ni guardar varios.
