@@ -95,15 +95,8 @@ const partes = (t) => enOraciones(paraVoz(t)).filter((x) => /[a-z]|___/i.test(x)
 // Devuelve cada trozo con su voz (0 mujer, 1 hombre).
 const turnos = (t) => t.split(' // ').flatMap((x) => {
   const m = x.match(/^\[([mh])\d\]/), de = m ? +(m[1] === 'h') : lector();
-  return partes(m ? x.slice(4) : x).flatMap((y) => (de > 1 ? [sinHueco(y)] : enTrozos(y))).map((y) => ({ ...y, de }));
+  return partes(m ? x.slice(4) : x).map((y) => ({ ...sinHueco(y), de }));
 });
-// "The ___ is open.": con una o dos palabras antes del espacio, el modelo se las come. Esas
-// salen de las palabras grabadas, luego va el toque y después el resto de la oración.
-function enTrozos(x) {
-  const m = x.match(/^["“]?([A-Za-z]+(?: [A-Za-z]+)?) ___(?= \w+ \w)/);
-  return m ? [{ grabadas: m[1].split(' '), previo: `${m[1]}...` }, sinHueco(x.slice(m[0].length - 3))] : [sinHueco(x)];
-}
-
 // Deja lista la siguiente oración mientras la persona lee.
 export function adelantar(texto) {
   if (modo !== 'lista' && !grabado(texto)) return;
@@ -166,13 +159,6 @@ export async function hablar(texto) {
   if (!ya && modo !== 'lista') await descargar();
   if (!vivo()) return;
   for (const [i, h] of l.entries()) {
-    if (h.grabadas) {
-      const g = await Promise.all(h.grabadas.map((w) => grabada(w, h.de))).catch(() => []); if (!vivo()) return;
-      const suenan = g.length && g.every(Boolean) ? g : [await onda(h.previo, true, h.de)]; if (!vivo()) return;
-      if (l[i + 1]?.texto) onda(l[i + 1].texto, false, l[i + 1].de).catch(() => {});
-      for (const b of suenan) { await tocar(b); if (!vivo()) return; }
-      continue;
-    }
     const b = h.solo ? soloToque() : await onda(h.texto, true, h.de); if (!vivo()) return;
     if (l[i + 1]?.texto) onda(l[i + 1].texto, false, l[i + 1].de).catch(() => {});
     await tocar(h.solo || !(h.antes || h.despues || h.medio) ? b : marca(b, h)); if (!vivo()) return;
