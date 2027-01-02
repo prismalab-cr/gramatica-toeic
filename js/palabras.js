@@ -2,6 +2,7 @@
 import { significado } from '../data/diccionario.js';
 import { apellidos, ciudades, empresas, nombresPila } from '../data/vocabulario.js';
 import { a12, conHora, HORA } from './hora.js';
+import { llenaHoja } from './hoja.js';
 import { despuesDe, ponVolumen, volumen } from './sonido.js';
 import * as Voz from './voz.js';
 
@@ -92,6 +93,7 @@ function modo(si) {
   traduce = si; document.body.classList.toggle('glosas', si);
   document.querySelectorAll('.tra').forEach((b) => b.setAttribute('aria-pressed', si));
   const f = document.querySelector('.frase'); if (f?.style.height) f.style.height = 'auto';
+  llenaHoja();
 }
 document.addEventListener('click', (e) => {
   if (e.target.closest('#globo')) return;
