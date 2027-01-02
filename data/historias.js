@@ -1,3 +1,5 @@
+import { GUION_MAS } from './historias-mas.js';
+
 // Conversaciones y lecturas cortas para cada tema de palabras. Se arman al momento:
 //   {x:uno/dos/tres} elige una opción y {x} la repite. {x!} es una de las que no salieron
 //   (para las respuestas falsas). {y~x:a/b/c} va con {x}: si salió el segundo de {x}, sale el
@@ -839,7 +841,7 @@ After a difficult year, {N:Daniel/Peter/Omar/Mark} decided to leave his job. He 
 const may = (t) => t.replace(/^\W*\w/, (c) => c.toUpperCase());
 export const guiones = {}; // { 'A0-0': { C: [...], T: [...] } }: cada uno con sus líneas sin armar
 let suyo, g;
-for (const l of GUION.split('\n')) {
+for (const l of `${GUION}\n${GUION_MAS}`.split('\n')) { // los temas 4, 5 y 6 están en historias-mas.js
   if (l[0] === '#') { suyo = guiones[l.slice(1)] = { C: [], T: [] }; continue; }
   if (l === 'C') { g = { id: `C${suyo.C.length}`, lineas: [], pide: [] }; suyo.C.push(g); continue; }
   if (/^T /.test(l)) { g = { id: `T${suyo.T.length}`, titulo: l.slice(2), lineas: [], pide: [] }; suyo.T.push(g); continue; }
@@ -849,7 +851,7 @@ for (const l of GUION.split('\n')) {
 //  nombres: los de A y B. En las lecturas, quién es ''.
 export function armaGuion(x, nombres = []) {
   // En las preguntas, A y B son quienes hablan. Al inicio de una opción, "A badge" es el artículo.
-  const [a, b] = nombres, conNombre = (t, todas) => (!a || x.titulo ? t : t.replace(/\bB\b/g, b).replace(todas ? /\bA\b/g : /\bA(?='s\b|$| (?:lost|has|should)\b)/g, a));
+  const [a, b] = nombres, conNombre = (t, todas) => (!a || x.titulo ? t : t.replace(/\bB\b/g, b).replace(todas ? /\bA\b/g : /\bA(?='s\b|$| (?:lost|has|should|is|was|had|will|would|might|doesn't|forgot|works|changed|became|called|checked|refunded|ignored|found|wrote)\b)/g, a));
   const v = { a: nombres[0], b: nombres[1] }, l = {}, i = {};
   const llena = (t) => t.replace(/\{(\w)(?:~(\w))?(?::([^}]*))?\}/g, (_, k, con, ops) => { if (ops) { l[k] = ops.split('/'); i[k] = con ? i[con] : Math.floor(Math.random() * l[k].length); v[k] = l[k][i[k]]; } return v[k]; });
   const lineas = x.lineas.map((t) => { const m = t.match(/^([AB]): (.*)$/); return m ? [m[1], llena(m[2])] : ['', llena(t)]; });

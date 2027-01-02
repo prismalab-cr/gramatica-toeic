@@ -257,13 +257,13 @@ test('ninguna palabra con figura se repite, ni dentro ni entre temas', () => {
   const l = figuras.flatMap((f) => f.palabras.map((x) => x.w)); assert.equal(new Set(l).size, l.length); assert.equal(new Set(figuras.map((f) => f.nombre)).size, figuras.length);
 });
 
-test('los tres primeros temas de cada nivel tienen tres conversaciones y tres lecturas, con 3 preguntas de 4 respuestas como el TOEIC', () => {
-  for (const f of figuras.filter((y) => +y.id.slice(3) < 3 || guiones[y.id])) {
+test('todos los temas de palabras tienen tres conversaciones y tres lecturas, con 3 preguntas de 4 respuestas como el TOEIC', () => {
+  for (const f of figuras) {
     const g = guiones[f.id]; assert.equal(g.C.length, 3, f.id); assert.equal(g.T.length, 3, f.id);
     for (const x of [...g.C, ...g.T]) for (let i = 0; i < 40; i++) {
       const a = armaGuion(x, ['Ana', 'Tom']), cual = `${f.id} ${a.id}`, texto = a.lineas.map((l) => l[1]).join(' ');
       assert.equal(a.pide.length, 3, cual); for (const q of a.pide) { assert.equal(new Set([q.buena, ...q.malas]).size, 4, `${cual}: ${q.pide}`); assert.ok(![q.pide, q.buena, ...q.malas].some((t) => /[{}~]|undefined|\b[AB]'s\b/.test(t)), `${cual}: ${q.pide}`); }
-      assert.ok(!/[{}~]|undefined/.test(texto), cual); assert.ok(new Set([...texto.matchAll(/\[(?:([^\]:]+):)?([^\]]+)\]/g)].map((m) => m[1] || m[2])).size >= 2, cual);
+      assert.ok(!/[{}~]|undefined/.test(texto), cual); for (const q of a.pide) for (const t of [q.buena, ...q.malas]) assert.ok(!/\bA (is|was|has|will|lost|forgot|called|found|might|would|had)\b/.test(t) || a.titulo, `${cual}: ${t}`); assert.ok(new Set([...texto.matchAll(/\[(?:([^\]:]+):)?([^\]]+)\]/g)].map((m) => m[1] || m[2])).size >= 2, cual);
       for (const m of texto.matchAll(/\[(?:([^\]:]+):)?([^\]]+)\]/g)) assert.ok(f.palabras.some((p) => p.w === (m[1] || m[2])), `${cual}: ${m[0]}`);
     }
   }
