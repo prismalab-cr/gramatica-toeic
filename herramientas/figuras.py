@@ -17,6 +17,12 @@ def mano(x, y, z, c='azul', piel='piel', lado=1, rz=0):
         for i in range(4): tubo([(.25 * lado, -.02, .16 - i * .11), (.62 * lado, -.02, .15 - i * .1)], .065, piel, **S)
         tubo([(-.05 * lado, -.1, .2), (.14 * lado, -.13, .42)], .075, piel, **S)
 
+def avion_plano(x, y, z, e, c, rz=-45, g=.05):
+    """Avión visto desde arriba, como símbolo plano. Mide 2 * e de largo."""
+    m = [(0, 1), (.13, .8), (.15, .32), (.95, -.22), (.95, -.42), (.15, -.16), (.11, -.62), (.38, -.84), (.38, -1), (0, -.88)]
+    placa([(a * e, b * e) for a, b in m + [(-a, b) for a, b in m[-2:0:-1]]], g, c, x, y, z, rot=(0, -rz, 0), b=.01)
+
+# Las figuras se usan para preguntar "¿Cómo se dice?": ninguna lleva escrita su propia palabra.
 def casco():
     """Casco de obra: media esfera, visera y tres nervios."""
     n, k = 40, 14; v = [(math.cos(6.2832 * i / n) * math.cos(1.5 * j / k), 1.18 * math.sin(6.2832 * i / n) * math.cos(1.5 * j / k), 1.02 * math.sin(1.5 * j / k)) for j in range(k + 1) for i in range(n)]
@@ -68,7 +74,9 @@ def bread():
 bread.v = (-38, 24, True)
 @f
 def milk():
-    box(-.45, 0, .8, .95, .95, 1.6, 'blanco', .04); placa([(-.48, 0), (0, .5), (.48, 0)], .95, 'azul', -.45, 0, 1.6, b=.02); box(-.45, 0, 2.15, .95, .1, .22, 'azul', .02); box(-.45, -.48, .5, .97, .03, .55, 'azul', .01); txt('MILK', -.45, -.51, .5, .33, 'blanco')
+    box(-.45, 0, .8, .95, .95, 1.6, 'blanco', .04); placa([(-.48, 0), (0, .5), (.48, 0)], .95, 'azul', -.45, 0, 1.6, b=.02); box(-.45, 0, 2.15, .95, .1, .22, 'azul', .02); box(-.45, -.48, .5, .97, .03, .55, 'azul', .01); 
+    with en(-.45, -.52, .5, e=.62): # cara de vaca en la etiqueta
+        [sph(k * .42, 0, .14, .17, 'oscuro', (1.25, .35, .7), (0, k * 18, 0)) for k in (-1, 1)]; [sph(k * .2, 0, .36, .09, 'crema', (.7, .5, 1.3)) for k in (-1, 1)]; sph(0, 0, .04, .34, 'blanco', (.95, .35, 1.05)); sph(.15, -.06, .16, .15, 'oscuro', (.9, .5, 1.1)); sph(0, -.09, -.17, .24, 'rosa', (1.15, .4, .72)); [sph(k * .1, -.19, -.16, .035, 'oscuro') for k in (-1, 1)]; sph(-.14, -.13, .13, .045, 'oscuro'); sph(.14, -.15, .13, .045, 'blanco')
     cyl(.75, -.35, .5, .36, 1.0, 'vidrio', r2=.42, b=.03); cyl(.75, -.35, .42, .33, .78, 'blanco', r2=.38, b=.03)
 @f
 def egg(): sph(-.45, 0, .72, .56, '#f7dfc0', (1, 1, 1.28)); cyl(.75, -.3, .06, .74, .08, 'blanco', b=.04); sph(.75, -.3, .12, .3, 'sol', (1, 1, .75)); tor(-.45, 0, .16, .34, .12, 'azul')
@@ -97,7 +105,7 @@ fish.v = (-20, 12, False)
 def car(): carro('rojo')
 @f
 def bus():
-    box(0, 0, .98, 3.0, 1.05, 1.35, 'sol', .14); [box(-1.0 + i * .52, -.53, 1.22, .42, .05, .5, 'cielo', .04) for i in range(4)]; box(1.12, -.53, .9, .42, .05, 1.1, 'cielo', .04); box(-1.5, 0, 1.2, .06, .85, .6, 'cielo', .04); box(0, -.53, .72, 3.02, .04, .1, 'oscuro', .01); [llanta(x, y, .32, .32, .2) for x in (-.9, .85) for y in (-.45, .45)]; [sph(-1.5, y, .62, .09, 'blanco') for y in (-.35, .35)]; box(-1.42, 0, 1.68, .3, .7, .16, 'oscuro', .04); txt('BUS', 0, -.54, .55, .22, 'oscuro')
+    box(0, 0, .98, 3.0, 1.05, 1.35, 'sol', .14); [box(-1.0 + i * .52, -.53, 1.22, .42, .05, .5, 'cielo', .04) for i in range(4)]; box(1.12, -.53, .9, .42, .05, 1.1, 'cielo', .04); box(-1.5, 0, 1.2, .06, .85, .6, 'cielo', .04); box(0, -.53, .72, 3.02, .04, .1, 'oscuro', .01); [llanta(x, y, .32, .32, .2) for x in (-.9, .85) for y in (-.45, .45)]; [sph(-1.5, y, .62, .09, 'blanco') for y in (-.35, .35)]; box(-1.42, 0, 1.68, .3, .7, .16, 'oscuro', .04); box(0, -.53, .52, 3.02, .04, .07, 'blanco', .01)
 car.v = bus.v = (-38, 20, True)
 def perro(paso=None):
     """El perro mira a la izquierda. paso: de 0 a 1 dentro de un ciclo al caminar, o None si está quieto."""
@@ -146,8 +154,11 @@ def luggage():
     box(1.05, -.25, .5, .95, .6, .85, 'naranja', .15); tubo([(.8, -.25, .92), (.85, -.25, 1.2), (1.25, -.25, 1.2), (1.3, -.25, .92)], .06, 'cafe'); box(1.05, -.56, .45, .5, .06, .35, '#c9640c', .03)
 @f
 def passport():
-    with en(ry=7):
-        box(.05, .1, 0, 1.6, .06, 2.15, 'blanco', .03); box(0, 0, 0, 1.65, .16, 2.25, '#1b3f9e', .06); cyl(0, -.09, .1, .46, .05, 'oro', 'y', b=.01); cyl(0, -.11, .1, .39, .05, '#1b3f9e', 'y', b=.01); [tor(0, -.14, .1, .385, .02, 'oro', rot=(90, 0, r)) for r in (0,)]; tubo([(-.38, -.14, .1), (.38, -.14, .1)], .02, 'oro', **S); sph(0, -.12, .1, .385, 'oro', (.45, .05, 1)); sph(0, -.135, .1, .345, '#1b3f9e', (.42, .06, 1)); txt('PASSPORT', 0, -.1, .8, .27, 'oro'); box(0, -.1, -.75, .5, .04, .1, 'oro', .02)
+    with en(ry=7): # pasaporte de Costa Rica: avión dorado y la bandera
+        box(.05, .1, 0, 1.6, .06, 2.15, 'blanco', .03); box(0, 0, 0, 1.65, .16, 2.25, '#1b3f9e', .06); txt('COSTA RICA', 0, -.1, .84, .22, 'oro')
+        tor(0, -.1, .14, .5, .03, 'oro', 'y'); avion_plano(0, -.11, .14, .39, 'oro')
+        box(0, -.085, -.74, .88, .04, .54, 'oro', .02); z = -.5
+        for c, h in (('#1f56e0', .08), ('blanco', .08), ('rojo', .16), ('blanco', .08), ('#1f56e0', .08)): box(0, -.105, z - h / 2, .82, .04, h, c, .004); z -= h
 @f
 def map_():
     for i, c in enumerate(('#bfe8a8', '#d9f0c4', '#bfe8a8')):
@@ -180,14 +191,17 @@ def umbrella():
 @f
 def camera():
     box(0, 0, .75, 2.2, .75, 1.35, 'oscuro', .14); box(0, -.01, .75, 2.22, .77, .62, 'rojo', .03); box(0, 0, 1.52, .75, .6, .35, 'oscuro', .1); cyl(0, -.5, .72, .58, .5, 'gris', 'y'); cyl(0, -.75, .72, .47, .12, 'oscuro', 'y'); sph(0, -.72, .72, .36, '#3a63c9', (1, .4, 1)); sph(-.12, -.88, .84, .07, 'blanco'); cyl(-.78, 0, 1.5, .16, .14, 'sol'); box(.8, -.38, 1.2, .3, .06, .2, 'blanco', .02)
+def tren_plano(x, y, z, e):
+    """Frente de un tren, como símbolo plano."""
+    with en(x, y, z, e=e): placa(redondo(1.1, 1.35, .28), .1, 'blanco', 0, 0, .1, b=.02); box(0, -.06, .3, .8, .06, .45, 'azul', .02); [cyl(k * .3, -.07, -.28, .11, .06, 'sol', 'y', b=.01) for k in (-1, 1)]; [tubo([(k * .25, 0, -.62), (k * .48, 0, -.95)], .06, 'blanco', **S) for k in (-1, 1)]
 @f
 def ticket():
     m = lambda w: [(-w, .62)] + [(w, .62)] + arco(w, 0, .16, 90, 270, 10) + [(w, -.62), (-w, -.62)] + arco(-w, 0, .16, 270, 450, 10)
-    with en(ry=-14): placa(m(1.45), .09, 'rojo', b=.02); [box(.72, -.05, .5 - i * .165, .04, .03, .08, 'blanco', .005) for i in range(7)]; txt('TICKET', -.33, -.06, .2, .42, 'blanco'); box(-.33, -.05, -.24, 1.3, .03, .09, 'sol', .01); placa(estrella(.23), .05, 'sol', 1.08, -.06, 0, b=.01)
+    with en(ry=-14): placa(m(1.45), .09, 'rojo', b=.02); [box(.72, -.05, .5 - i * .165, .04, .03, .08, 'blanco', .005) for i in range(7)]; tren_plano(-.92, -.06, .02, .42); [box(x, -.05, z, w, .03, .1, c, .01) for x, z, w, c in ((.04, .27, .95, 'blanco'), (-.08, .03, .7, 'blanco'), (.04, -.27, .95, 'sol'))]; placa(estrella(.23), .05, 'sol', 1.08, -.06, 0, b=.01)
     with en(.15, .2, .28, ry=8): placa(m(1.45), .09, 'azul', b=.02)
 @f
 def hotel():
-    box(0, 0, 1.25, 1.8, 1, 2.5, 'turquesa', .05); box(0, 0, 2.55, 1.95, 1.15, .12, 'blanco'); [box(x, -.51, z, .34, .05, .34, 'luz-sol', .02) for x in (-.55, 0, .55) for z in (1.05, 1.55)]; box(0, -.6, .35, .7, .1, .7, 'cafe', .02); box(0, -.8, .78, 1.15, .7, .12, 'rojo', .03); box(0, -.6, 2.08, 1.65, .16, .5, 'rojo', .05); txt('HOTEL', 0, -.7, 2.08, .4, 'blanco'); [placa(estrella(.16), .08, 'sol', x, -.4, 2.8, b=.015) for x in (-.4, 0, .4)]; [box(.95, y, z, .05, .2, .3, 'cielo', .01) for y in (-.2, .25) for z in (.9, 1.5, 2.1)]
+    box(0, 0, 1.25, 1.8, 1, 2.5, 'turquesa', .05); box(0, 0, 2.55, 1.95, 1.15, .12, 'blanco'); [box(x, -.51, z, .34, .05, .34, 'luz-sol', .02) for x in (-.55, 0, .55) for z in (1.05, 1.55)]; box(0, -.6, .35, .7, .1, .7, 'cafe', .02); box(0, -.8, .78, 1.15, .7, .12, 'rojo', .03); box(0, -.6, 2.08, 1.65, .16, .5, 'rojo', .05); box(0, -.7, 2.04, .9, .06, .12, 'blanco', .02); box(-.47, -.7, 2.09, .08, .06, .36, 'blanco', .02); box(.45, -.7, 1.98, .08, .06, .18, 'blanco', .02); cyl(-.3, -.7, 2.18, .085, .06, 'blanco', 'y', b=.01); placa(redondo(.6, .16, .06), .06, 'blanco', .13, -.7, 2.16, b=.01); [placa(estrella(.16), .08, 'sol', x, -.4, 2.8, b=.015) for x in (-.4, 0, .4)]; [box(.95, y, z, .05, .2, .3, 'cielo', .01) for y in (-.2, .25) for z in (.9, 1.5, 2.1)]
 camera.v = (-22, 16, True); ticket.v = (-14, 10, False); umbrella.v = (-20, 8, False)
 @f
 def calendar():
@@ -203,7 +217,7 @@ def envelope():
 @f
 def newspaper():
     with en(ry=6):
-        box(.1, .1, -.06, 1.9, .1, 2.35, 'gris', .02); box(0, 0, 0, 1.9, .1, 2.35, 'blanco', .02); txt('NEWS', 0, -.06, .92, .55, 'oscuro'); box(0, -.05, .62, 1.7, .03, .04, 'oscuro', .005); box(-.42, -.055, .14, .85, .04, .75, 'cielo', .01); placa([(-.4, 0), (-.1, .4), (.08, .18), (.2, .32), (.4, 0)], .04, 'verde', -.42, -.08, -.2, b=.005); sph(-.2, -.07, .35, .09, 'sol', (1, .3, 1))
+        box(.1, .1, -.06, 1.9, .1, 2.35, 'gris', .02); box(0, 0, 0, 1.9, .1, 2.35, 'blanco', .02); box(0, -.055, .98, 1.7, .04, .2, 'oscuro', .01); box(-.25, -.055, .76, 1.2, .04, .1, 'oscuro', .01); box(0, -.05, .62, 1.7, .03, .04, 'oscuro', .005); box(-.42, -.055, .14, .85, .04, .75, 'cielo', .01); placa([(-.4, 0), (-.1, .4), (.08, .18), (.2, .32), (.4, 0)], .04, 'verde', -.42, -.08, -.2, b=.005); sph(-.2, -.07, .35, .09, 'sol', (1, .3, 1))
         lineas(.47, -.055, .46, 5, .72, 'acero', .155, .06); lineas(-.42, -.055, -.4, 5, .8, 'acero', .155, .06); lineas(.47, -.055, -.4, 5, .72, 'acero', .155, .06)
 @f
 def printer():
@@ -477,7 +491,7 @@ def target():
     [box(k * .6, .25, -1.2, .12, .12, .9, 'madera', .03, (0, k * -12, 0)) for k in (-1, 1)]
 @f
 def invoice():
-    with en(ry=5): box(0, 0, 0, 1.9, .1, 2.4, 'blanco', .03); txt('INVOICE', 0, -.07, .92, .38, 'azul'); [(box(-.3, -.06, .5 - .27 * i, .95, .04, .09, 'gris', .02), box(.6, -.06, .5 - .27 * i, .4, .04, .09, 'gris', .02)) for i in range(4)]; box(0, -.06, -.52, 1.6, .03, .03, 'oscuro', .005); box(.3, -.07, -.8, 1.05, .05, .32, 'sol', .03); txt('PAY $', .3, -.11, -.8, .26, 'oscuro')
+    with en(ry=5): box(0, 0, 0, 1.9, .1, 2.4, 'blanco', .03); placa(rueda(.19, 8, .07), .05, 'azul', -.6, -.07, .9, b=.01); cyl(-.6, -.11, .9, .08, .04, 'blanco', 'y', b=.01); box(.35, -.06, .98, .9, .04, .12, 'azul', .02); box(.5, -.06, .8, .6, .04, .08, 'gris', .02); [(box(-.3, -.06, .5 - .27 * i, .95, .04, .09, 'gris', .02), box(.6, -.06, .5 - .27 * i, .4, .04, .09, 'gris', .02)) for i in range(4)]; box(0, -.06, -.52, 1.6, .03, .03, 'oscuro', .005); box(.3, -.07, -.8, 1.05, .05, .32, 'sol', .03); txt('PAY $', .3, -.11, -.8, .26, 'oscuro')
     moneda(1.0, -.35, -1.0, .38, .12)
 @f
 def investment():
@@ -525,7 +539,7 @@ def expiration():
     box(.95, -.1, .95, 1.05, .1, 1.15, 'blanco', .04); box(.95, -.12, 1.4, 1.07, .12, .26, 'rojo', .03); txt('MAY', .95, -.2, 1.4, .2, 'blanco'); txt('6', .95, -.17, .88, .75, 'rojo'); equis(-.45, -.55, .42, .5, 'rojo', .07)
 @f
 def certificate():
-    box(0, 0, 0, 2.7, .1, 1.95, 'oro', .03); box(0, -.03, 0, 2.48, .1, 1.73, 'blanco', .02); txt('CERTIFICATE', 0, -.09, .52, .3, 'azul'); lineas(0, -.09, .16, 3, 1.6, 'gris', .2, .06); box(-.6, -.09, -.6, .8, .03, .03, 'oscuro', .005)
+    box(0, 0, 0, 2.7, .1, 1.95, 'oro', .03); box(0, -.03, 0, 2.48, .1, 1.73, 'blanco', .02); box(0, -.09, .5, 1.5, .03, .17, 'azul', .02); [placa(estrella(.12), .04, 'sol', k * .95, -.1, .5, b=.008) for k in (-1, 1)]; lineas(0, -.09, .16, 3, 1.6, 'gris', .2, .06); box(-.6, -.09, -.6, .8, .03, .03, 'oscuro', .005)
     [placa([(-.13, 0), (.13, 0), (.2, -.62), (.05, -.5), (-.1, -.64)], .05, 'rojo', .85 + k * .12, -.12, -.5, rot=(0, k * 12, 0), b=.01) for k in (-1, 1)]; placa(rueda(.28, 14, .06), .1, 'rojo', .85, -.17, -.42, b=.02); placa(estrella(.18), .06, 'sol', .85, -.25, -.42, b=.01)
 headquarters.v = (-22, 16, True); obstacle.v = (-38, 20, True); warehouse.v = (-24, 18, True); component.v = procedure.v = inventory.v = expiration.v = (-14, 12, True); certificate.v = (-14, 8, False)
 @f
@@ -668,7 +682,7 @@ def venue():
 @f
 def draft():
     with en(ry=5):
-        box(.12, .1, -.06, 1.9, .06, 2.4, 'gris', .02); box(0, 0, 0, 1.9, .08, 2.4, 'blanco', .02); txt('DRAFT', 0, -.06, .88, .42, 'gris'); lineas(0, -.05, .45, 6, 1.5, 'acero', .26, .08); [tubo([(a, -.09, z), (b, -.09, z + .02)], .035, 'rojo', **S) for a, b, z in ((-.65, .1, .19), (.0, .7, -.33))]; tor(.35, -.08, .45, .3, .035, 'rojo', rot=(90, 0, 0)); tubo([(-.7, -.09, -.75), (-.55, -.09, -.6), (-.45, -.09, -.8), (-.3, -.09, -.62)], .03, 'rojo')
+        box(.12, .1, -.06, 1.9, .06, 2.4, 'gris', .02); box(0, 0, 0, 1.9, .08, 2.4, 'blanco', .02); box(-.2, -.05, .88, 1.1, .04, .18, 'gris', .02); tubo([(-.8, -.1, .84), (-.45, -.1, .93), (-.1, -.1, .83), (.25, -.1, .93), (.42, -.1, .86)], .035, 'rojo'); lineas(0, -.05, .45, 6, 1.5, 'acero', .26, .08); [tubo([(a, -.09, z), (b, -.09, z + .02)], .035, 'rojo', **S) for a, b, z in ((-.65, .1, .19), (.0, .7, -.33))]; tor(.35, -.08, .45, .3, .035, 'rojo', rot=(90, 0, 0)); tubo([(-.7, -.09, -.75), (-.55, -.09, -.6), (-.45, -.09, -.8), (-.3, -.09, -.62)], .03, 'rojo')
     with en(.55, -.15, -.72, ry=40, rx=14): cyl(0, 0, .1, .02, .22, 'piel', r2=.12, b=.005); cyl(0, 0, .8, .13, 1.2, 'sol', b=.02, n=6); cyl(0, 0, 1.46, .135, .14, 'gris'); cyl(0, 0, 1.6, .13, .18, 'rosa')
 @f
 def outage():
@@ -684,6 +698,16 @@ def workforce():
         if k: sph(x, y, z + 1.27, .32, h, (1, 1.05, .8)); cyl(x, y - .03, z + 1.24, .38, .06, h, b=.02)
 consensus.v = (-12, 26, True); expertise.v = resignation.v = endorsement.v = venue.v = outage.v = workforce.v = (-12, 14, True); draft.v = (-12, 8, False)
 
+def web(png, n=.11):
+    """Guarda la copia .webp que va en figuras/: la sombra del piso se desvanece antes del borde del cuadro."""
+    from PIL import Image
+    im = Image.open(png).convert('RGBA'); l = im.size[0]; A = im.getchannel('A')
+    for y in range(l):
+        for x in range(l):
+            a, k = A.getpixel((x, y)), min(x, y, l - 1 - x, l - 1 - y) / (l * n)
+            if a < 160 and k < 1: A.putpixel((x, y), int(a * k * k))
+    im.putalpha(A); im.save(png[:-3] + 'webp', quality=86, method=6)
+
 if __name__ == '__main__':
     a = sys.argv[1:]; ruta = a[0]; lado = int(a[1]) if len(a) > 1 else 360; m = int(a[2]) if len(a) > 2 else 48; k, n = map(int, a[3].split('/')) if len(a) > 3 else (0, 1); solo = a[4:]
     escena(lado, m)
@@ -697,6 +721,6 @@ if __name__ == '__main__':
     for i, (w, fn) in enumerate(F.items()):
         if i % n != k or (solo and w not in solo) or (not solo and os.path.exists(f'{ruta}/{w}.png')): continue
         limpia()
-        try: fn(); render(f'{ruta}/{w}.png', *getattr(fn, 'v', (-24, 18, True)))
+        try: fn(); render(f'{ruta}/{w}.png', *getattr(fn, 'v', (-24, 18, True))); web(f'{ruta}/{w}.png')
         except Exception as e: print('FALLA', w, repr(e), flush=True)
     print('listo', k, flush=True)
