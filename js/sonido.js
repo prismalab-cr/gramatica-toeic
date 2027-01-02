@@ -102,3 +102,12 @@ export function monedas(tiempos) {
   return () => g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
 }
 export const contexto = () => (preparar(), ctx);
+// El saludo del zorro: dos notas que suben y un "Hello!" con voz aguda.
+let hola;
+export async function saludo() {
+  if (!activo) return; preparar(); if (!ctx) return;
+  hola ||= fetch(new URL('../figuras/zorro/hola.mp3?v=44352480', import.meta.url)).then((r) => { if (!r.ok) throw new Error('sin saludo'); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch(() => { hola = null; });
+  const [b] = await Promise.all([hola, ctx.resume().catch(() => {})]); if (!activo || ctx.state !== 'running') return;
+  tecla(7, 0, 0.1, 0.3); tecla(12, 0.09, 0.1, 0.4);
+  if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.connect(canal('efectos')); s.start(ctx.currentTime + 0.2); }
+}

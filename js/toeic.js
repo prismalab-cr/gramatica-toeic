@@ -19,7 +19,7 @@ const lee = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch {
 const pon = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch { /* sin almacenamiento */ } };
 export const enCurso = () => !!lee(CURSO);
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
-const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../css/toeic.css?v=1', import.meta.url).href;
+const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../css/toeic.css?v=d04a22c7', import.meta.url).href;
 export const lista = new Promise((f) => { css.onload = css.onerror = f; document.head.append(css); });
 
 const ACENTO = { W1: 'W-Am', W2: 'W-Am', M1: 'M-Am', M2: 'M-Am', W3: 'W-Br', W4: 'W-Br', M3: 'M-Br', M4: 'M-Br' }, CARA = { W1: 'm0', W2: 'm1', W3: 'm2', W4: 'm3', M1: 'h0', M2: 'h1', M3: 'h2', M4: 'h3' };

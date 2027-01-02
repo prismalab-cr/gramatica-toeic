@@ -17,6 +17,7 @@ import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './
 import { chispas, foto, hazPractica } from './practica.js';
 import { hazHistorias } from './historias.js';
 import { animaCamino, camino } from './camino.js';
+import { enZorro, zorro } from './zorro.js';
 import { armaRepaso } from './memoria.js';
 import { DE_LECCION, deTema, lluvia, pintaEscena, vale } from './escenas.js';
 import { medallaEx, hazExamen } from './examen.js';
@@ -212,8 +213,8 @@ const ESTAMPA = { A0: 'house', A1: 'airplane', A2: 'bridge', B1: 'factory', B2: 
 function inicio() {
   const reco = recomendadas(), sig = siguiente(), pend = porRepasar(), toca = porRecordar(), empezo = Object.keys(prog.temas).length || Object.keys(prog.pasos).length;
   pantalla(`
-  <section class="portada">
-    <div class="lienzo"></div>
+  <section class="portada con-zorro">
+    ${zorro()}
     <div class="texto">
       <h1>Gramática del TOEIC por patrones</h1>
       <p>Desde cero hasta C1. Cada frase es nueva.</p>
@@ -237,7 +238,7 @@ function inicio() {
   </section>
   <section class="extras"><h2>Practica aparte</h2><div class="cartas tres">${aparte()}</div></section>
   <section class="suave atlas" id="atlas"></section>`);
-  escena((t, lugar) => t.portada(lugar));
+  enZorro(app.querySelector('.zorro'));
   atlas(app.querySelector('#atlas'), frase(prog.sugerido || 'A2'), '');
 }
 
@@ -1269,7 +1270,7 @@ addEventListener('hashchange', ruta);
 // Salir de un paso hacia la misma lección no cambia el hash: se atiende aquí.
 app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) { e.preventDefault(); ruta(); } });
 prepararMusica(); addEventListener('pointerdown', Son.preparar, true); addEventListener('keydown', Son.preparar, true);
-addEventListener('click', (e) => { if (e.target.closest('a,button') && !e.target.closest('.ops,.toca,.pinta,.w,#globo')) Son.sonar('clic'); });
+addEventListener('click', (e) => { if (e.target.closest('a,button') && !e.target.closest('.ops,.toca,.pinta,.w,#globo,.zorro')) Son.sonar('clic'); });
 // Cada botón responde al toque con un pequeño salto; el borde de foco solo sale al usar el teclado.
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 addEventListener('pointerdown', (e) => {

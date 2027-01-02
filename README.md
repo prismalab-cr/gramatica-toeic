@@ -13,6 +13,10 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
     python3 -m http.server 8000     # abre http://localhost:8000
     npm test                        # genera miles de preguntas y las revisa
 
+## Antes de publicar
+
+    node herramientas/versiones.mjs # pone la huella de cada archivo en index.html; npm test avisa si falta
+
 ## Dónde está cada cosa
 
 - `data/areas.js`: las 14 áreas de las que hablan las frases (oficina, viajes, hotel, restaurante, salud, educación, tecnología, construcción, ambiente, transporte, arte, deporte, tiendas y ciencia). Cada pregunta toma un área distinta. Agregar verbos y objetos aquí multiplica las frases.
@@ -47,6 +51,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/nube.js` y `js/cuenta.js`: cuentas con Google o con correo verificado, y progreso en línea, con Firebase. Los datos del proyecto van en `js/firebase-config.js` y las reglas de acceso en `firebase/firestore.rules`. Se practica con cuenta o como invitado. El progreso de invitado queda solo en el dispositivo y se puede transferir una vez, a una sola cuenta. Con la configuración vacía, la página funciona sin cuentas.
 - `js/puntos.js`: puntos por nivel completo. A0 da 1, A1 2, A2 3, B1 4, B2 5 y C1 6, por la nota (80 da 0.8, 90 da 0.9 y 100 da el doble), más 1% por cada acierto seguido, hasta 100%. Salen del progreso, así que no se cobran dos veces.
 - `js/perfil.js` y `css/perfil.css`: nombre de usuario, perfil, tienda, ranking y las monedas que vuelan al saldo al terminar (`vuela()`, con el sonido de `monedas()` en `js/sonido.js`). Precios y nombres en `data/tienda.js`. Los avatares se modelan con `herramientas/avatares.py`.
+- `js/zorro.js`: el zorro 3D de la portada, que saluda al tocarlo (`saludo()` en `js/sonido.js`). `figuras/zorro/zorro.glb` y el saludo se generan con `herramientas/zorro.mjs` a partir del archivo de Meshy, que no está en el repositorio.
 - Figuras de Meshy: `node herramientas/avatar-meshy.mjs personaje.glb zorro` hace la foto y el saludo animado, y el id se agrega a `VIVOS` en `data/tienda.js`. Conserva su id, su nombre y su precio, así que quien ya la tenía la sigue teniendo.
 - `js/filtro.js`: qué nombres se aceptan. La lista está en `herramientas/filtro-palabras.txt`; al cambiarla, `node herramientas/filtro.mjs` rehace `data/filtro.js`, que solo trae huellas.
 - `js/publico.js`: lo que se publica en el ranking. Un invitado usa una identidad anónima de Firebase. Necesita activado el ingreso **Anónimo** en Authentication y publicadas las reglas de `firebase/firestore.rules`. El navegador calcula los puntos: las reglas limitan formatos, topes y nombres, pero no pueden comprobar que alguien hizo de verdad las lecciones.
@@ -55,7 +60,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 
 ## Licencias de terceros
 
-- Three.js 0.185.0: MIT.
+- Three.js 0.185.0, con GLTFLoader y el decodificador de meshoptimizer (`js/vendor/three-gltf.min.js`): MIT.
 - onnxruntime-web 1.22.0 (`js/vendor/ort`): MIT, Microsoft Corporation.
 - Lexend (`fuentes/lexend.woff2`): SIL Open Font License 1.1, The Lexend Project Authors.
 - Firebase JS SDK 13.5.1 (`js/vendor/firebase`): Apache 2.0.

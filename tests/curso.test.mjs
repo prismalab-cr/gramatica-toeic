@@ -295,7 +295,7 @@ test('las estadísticas ocultas separan fallar de tardar y sobreviven al guardad
 
 test('la página precarga justo los módulos que usa de entrada, y cada figura tiene su copia chica', () => {
   const vistos = new Set(), raiz = new URL('../', import.meta.url), anda = (u) => { if (vistos.has(u.href)) return; vistos.add(u.href); for (const [, m] of readFileSync(u, 'utf8').matchAll(/^import .*?from '(\..*?)'/gm)) anda(new URL(m, u)); };
-  anda(new URL('js/app.js', raiz)); const pide = [...readFileSync(new URL('index.html', raiz), 'utf8').matchAll(/modulepreload" href="(.*?)"/g)].map(([, h]) => new URL(h, raiz).href);
+  anda(new URL('js/app.js', raiz)); const pide = [...readFileSync(new URL('index.html', raiz), 'utf8').matchAll(/modulepreload" href="(.*?)(?:\?v=\w+)?"/g)].map(([, h]) => new URL(h, raiz).href);
   assert.deepEqual(pide.sort(), [...vistos].sort());
   for (const f of figuras) for (const x of f.palabras) assert.ok(existsSync(new URL(`figuras/chicas/${x.w}.webp`, raiz)), x.w);
 });

@@ -8,9 +8,9 @@ import * as P from './progreso.js';
 import { chispas } from './practica.js';
 import * as Son from './sonido.js';
 
-const rutaDe = (a) => (/^[mh]\d$/.test(a) ? `figuras/personas/${a}.webp` : `figuras/avatares/${a}.webp`);
+const rutaDe = (a) => (/^[mh]\d$/.test(a) ? `figuras/personas/${a}.webp` : `figuras/avatares/${a}.webp${VIVOS[a] ? `?v=${VIVOS[a]}` : ''}`);
 // Las figuras con movimiento se mueven donde se ven grandes: la tienda y el perfil. En la lista del ranking y arriba queda la foto.
-const cara = (a, lado) => { const img = `<img src="${rutaDe(a)}" alt="" decoding="async">`; return VIVOS.has(a) && lado >= 80 ? `<picture><source media="(prefers-reduced-motion: no-preference)" srcset="figuras/avatares/${a}-vivo.webp">${img}</picture>` : img; };
+const cara = (a, lado) => { const img = `<img src="${rutaDe(a)}" alt="" decoding="async">`; return VIVOS[a] && lado >= 80 ? `<picture><source media="(prefers-reduced-motion: no-preference)" srcset="figuras/avatares/${a}-vivo.webp?v=${VIVOS[a]}">${img}</picture>` : img; };
 const vuelta = (n, f) => Array.from({ length: n }, (_, i) => f((i * 360) / n, i)).join('');
 // Los marcos con adornos se dibujan; el resto son puro color y están en css/perfil.css.
 const ADORNOS = {
