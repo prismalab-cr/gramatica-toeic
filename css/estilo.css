@@ -395,3 +395,10 @@ main:empty{min-height:100vh}
 #baja span{display:grid}#baja small{font-weight:400;color:var(--sua)}#baja #voz{flex:none;padding:6px 18px}#baja #voz span{display:inline}
 @media(max-width:620px){.voces div{grid-template-columns:minmax(0,1fr);gap:8px}.vz{grid-template:auto auto/minmax(0,1fr) 111px;column-gap:14px;min-height:60px;padding:9px 14px}.vz svg{grid-area:1/2/3/3;margin:0;align-self:center}#baja{flex-wrap:wrap;padding-block:14px}}
 @media(prefers-reduced-motion:reduce){.vz.suena .ya{animation:none;clip-path:none}}
+/* El marco de una tarjeta sobresale 6 px: la separación lo cuenta, para que no toque a su vecina ni a los títulos. */
+.cartas{gap:26px;margin-top:26px}.cartas+h2{margin-top:clamp(48px,6vw,64px)}.largos{gap:24px}.etapas{gap:18px}
+@media(max-width:720px){.cartas{gap:24px 20px}.largos{gap:20px}}
+/* En el celular, un título que no cabe junto a la letra del nivel baja a su propio renglón, y el nombre del nivel no toca la letra. */
+@media(max-width:560px){.franja>div:not(.lleva){min-width:min-content}.niv .carta:not(.sim){aspect-ratio:auto;min-height:148px;gap:12px}}
+@media(max-width:350px){.largos{gap:16px}.largos .carta{padding-inline:9px}.largos .carta span{font-size:13px}}
+.tq-dos .carta{gap:14px}

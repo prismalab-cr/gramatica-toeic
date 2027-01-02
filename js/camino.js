@@ -5,7 +5,7 @@ const PAISAJE = {
   A0: ['tree', 'house', 'dog', 'school', 'cat', 'bus', 'phone', 'fish'], A1: ['airplane', 'hotel', 'luggage', 'camera', 'umbrella', 'map', 'ticket', 'passport'], A2: ['bridge', 'truck', 'helicopter', 'ferry', 'bell', 'gift', 'anchor', 'flashlight'],
   B1: ['factory', 'crane', 'recycling', 'laboratory', 'performance', 'agenda', 'equipment', 'audience'], B2: ['headquarters', 'warehouse', 'vehicle', 'certificate', 'target', 'souvenir', 'passenger', 'brochure'], C1: ['venue', 'milestone', 'breakthrough', 'expertise', 'merger', 'consensus', 'incentive', 'leverage'],
 };
-const GENTE = ['m1', 'h2', 'm3', 'h0', 'm0', 'h1', 'm2', 'h3'], ALTO = 180, AIRE = 46;
+const GENTE = ['m1', 'h2', 'm3', 'h0', 'm0', 'h1', 'm2', 'h3'], ALTO = 202, AIRE = 46;
 const img = (src, clase = '') => `<img class="${clase}" src="figuras/chicas/${src}.webp" decoding="async" alt="" loading="lazy">`;
 
 // Dónde cae cada parada: x en porcentaje del ancho, y en píxeles. La que sigue lleva más aire arriba para su letrero.
