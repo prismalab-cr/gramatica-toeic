@@ -3,12 +3,14 @@ import * as Nube from './nube.js';
 import * as Pub from './publico.js';
 import * as Pt from './puntos.js';
 import { MAX, revisa, sugiere } from './filtro.js';
-import { AVATARES, COSAS, FONDOS, MARCOS, PRECIO } from '../data/tienda.js';
+import { AVATARES, COSAS, FONDOS, MARCOS, PRECIO, VIVOS } from '../data/tienda.js';
 import * as P from './progreso.js';
 import { chispas } from './practica.js';
 import * as Son from './sonido.js';
 
 const rutaDe = (a) => (/^[mh]\d$/.test(a) ? `figuras/personas/${a}.webp` : `figuras/avatares/${a}.webp`);
+// Las figuras con movimiento se mueven donde se ven grandes: la tienda y el perfil. En la lista del ranking y arriba queda la foto.
+const cara = (a, lado) => { const img = `<img src="${rutaDe(a)}" alt="" decoding="async">`; return VIVOS.has(a) && lado >= 80 ? `<picture><source media="(prefers-reduced-motion: no-preference)" srcset="figuras/avatares/${a}-vivo.webp">${img}</picture>` : img; };
 const vuelta = (n, f) => Array.from({ length: n }, (_, i) => f((i * 360) / n, i)).join('');
 // Los marcos con adornos se dibujan; el resto son puro color y están en css/perfil.css.
 const ADORNOS = {
@@ -19,7 +21,7 @@ const ADORNOS = {
 // La figura con su fondo y su marco. d = { avatar, marco, fondo }, y solo se dibuja lo que existe en la tienda.
 export function retrato(d, lado = 48) {
   const a = Object.hasOwn(AVATARES, d.avatar) ? d.avatar : 'm0', m = Object.hasOwn(MARCOS, d.marco) ? d.marco : 'nada', f = Object.hasOwn(FONDOS, d.fondo) ? d.fondo : 'celeste';
-  return `<span class="av ma-${m}" style="--l:${lado}px" aria-hidden="true"><span class="fo fo-${f}"><img src="${rutaDe(a)}" alt="" decoding="async"></span>${ADORNOS[m] ? `<svg viewBox="-6 -6 112 112">${ADORNOS[m]()}</svg>` : ''}</span>`;
+  return `<span class="av ma-${m}" style="--l:${lado}px" aria-hidden="true"><span class="fo fo-${f}">${cara(a, lado)}</span>${ADORNOS[m] ? `<svg viewBox="-6 -6 112 112">${ADORNOS[m]()}</svg>` : ''}</span>`;
 }
 export const MONEDA = '<svg class="mon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e39a00"/><circle cx="12" cy="11.300" r="9.600" fill="#ffc928"/><path fill="#b87400" d="m12 5.500 1.800 3.700 4 .6-2.900 2.800.7 4-3.600-1.900-3.600 1.900.7-4-2.900-2.800 4-.6z"/></svg>';
 const pts = (c) => `${Pt.texto(c)} ${c === 100 ? 'punto' : 'puntos'}`;

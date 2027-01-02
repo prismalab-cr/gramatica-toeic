@@ -7,6 +7,8 @@ export const AVATARES = {
   perezoso: ['Perezoso', 80], tucan: ['Tucán', 80], fantasma: ['Fantasma', 100], ninja: ['Ninja', 120], pirata: ['Pirata', 120], robot: ['Robot', 150], extraterrestre: ['Marciano', 180],
   astronauta: ['Astronauta', 220], corona: ['Realeza', 300], unicornio: ['Unicornio', 350], dragon: ['Dragón', 500],
 };
+// Los que ya son de Meshy y se mueven: figuras/avatares/<id>-vivo.webp. Se hacen con herramientas/avatar-meshy.mjs.
+export const VIVOS = new Set(['zorro']);
 export const MARCOS = {
   nada: ['Sin marco', 0], azul: ['Azul', 8], coral: ['Coral', 8], puntos: ['Puntos', 15], doble: ['Doble', 20], dulce: ['Caramelo', 40], arcoiris: ['Arcoíris', 70],
   hielo: ['Hielo', 90], laurel: ['Laurel', 120], neon: ['Neón', 150], estrellas: ['Estrellas', 200], fuego: ['Fuego', 300], galaxia: ['Galaxia', 400], oro: ['Oro', 600],

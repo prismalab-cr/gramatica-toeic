@@ -1,4 +1,3 @@
-import { zorro } from './zorro.js';
 // El camino de un nivel: paradas redondas unidas por un sendero, con personajes, letreros y
 // figuras a los lados. Todas las paradas están abiertas; el camino solo muestra por dónde vas.
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,24 +28,12 @@ export function camino(nivel, l) {
   });
   return `<ol class="sendero" style="height:${alto}px"><svg viewBox="0 0 100 ${alto}" preserveAspectRatio="none" aria-hidden="true">${sigue < 0 ? '' : `<path d="${traza(sigue, l.length - 1)}"/>`}${sigue ? `<path class="andado" d="${traza(0, sigue < 0 ? l.length - 1 : sigue)}"/>` : ''}</svg>
     ${adornos.join('')}
-    ${sigue < 0 ? '' : `<li class="guia" aria-hidden="true" data-i="${sigue}">${zorro()}</li>`}
     ${l.map((p, i) => `<li class="parada${i === sigue ? ' ahora' : ''}" style="left:${ps[i].x}%;top:${ps[i].y}px"><a href="${p.href}"${i === sigue ? ' aria-current="step"' : ''}>${i === sigue ? '<em>Sigue aquí</em>' : ''}<span class="disco${p.marco}">${p.dibujo}</span><b>${p.nombre}</b><span class="tramo" role="img" aria-label="${Math.round(p.lleno * 100)} por ciento"><i style="width:${p.lleno * 100}%"></i></span></a></li>`).join('')}</ol>`;
 }
 // Cada parada y cada adorno salta cuando llega a la vista.
 export function animaCamino(zona) {
-  const l = [...zona.querySelectorAll('.sendero>li:not(.guia)')]; if (quieto.matches || !l.length) return;
+  const l = [...zona.querySelectorAll('.sendero>li')]; if (quieto.matches || !l.length) return;
   l.forEach((x) => x.classList.add('falta'));
   const ojo = new IntersectionObserver((v) => v.filter((e) => e.isIntersecting).forEach(({ target }, i) => { ojo.unobserve(target); target.style.setProperty('--d', `${i * 0.07}s`); target.classList.replace('falta', 'llega'); }), { rootMargin: '0px 0px -40px' });
   l.forEach((x) => ojo.observe(x));
-}
-// Por dónde llega el zorro, en píxeles del sendero: sale de la parada anterior, sigue los puntos y se
-// queda de pie junto a la que toca, del lado que no tiene adorno.
-export function rutaZorro(zona) {
-  const s = zona.querySelector('.sendero'), i = +s.querySelector('.guia').dataset.i, w = s.clientWidth, z = s.querySelector('.zorro'), paradas = [...s.querySelectorAll('.parada')];
-  const de = (k) => { const e = paradas[k]; return [(parseFloat(e.style.left) / 100) * w, parseFloat(e.style.top)]; };
-  const [x, y] = de(i), lado = Math.abs(x - w / 2) > 2 ? Math.sign(w / 2 - x) : Math.floor(i / 4) % 2 || !i ? -1 : 1, lejos = 46 + z.offsetWidth * 0.52, fin = [x + lado * lejos, y + 96];
-  if (!i) return [fin];
-  const [a, b] = de(i - 1), sale = x > a ? 1 : -1, p0 = [a + sale * 50, b + 90], c1 = [a + sale * 62, b + 150], l = [];
-  for (let k = 0; k <= 24; k++) { const t = k / 24, u = 1 - t; l.push([0, 1].map((e) => u ** 3 * p0[e] + 3 * u * u * t * c1[e] + 3 * u * t * t * (e ? fin[1] - 50 : fin[0]) + t ** 3 * fin[e])); }
-  return l;
 }

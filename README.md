@@ -44,10 +44,10 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/palabras.js`: globo con el significado, icono para escuchar, botón de voz natural y Traducir.
 - `js/voz-worker.js` dice las oraciones cortas después de una frase previa que recorta, porque el modelo deja mudas sus primeras palabras. `js/hora.js` (`renglones`) pone la respuesta de una pregunta en su propio renglón.
 - En `js/app.js`, `paradas(n)` es el orden del camino de un nivel, `siguiente()` da lo primero que falta y `lleno(n)` es el avance que muestran todas las pantallas. `errores(n)` es la práctica extra de tocar el error.
-- `js/zorro.js`: el zorro 3D de los ejercicios, el camino y el final. `figuras/zorro/zorro.glb` trae siete animaciones: reposo, mira, saluda, celebra, triste, camina y corre. Se genera con `herramientas/zorro.mjs` a partir del archivo de Meshy, que no está en el repositorio. `figuras/zorro/reposo.webp` es la foto que se ve mientras carga.
 - `js/nube.js` y `js/cuenta.js`: cuentas con Google o con correo verificado, y progreso en línea, con Firebase. Los datos del proyecto van en `js/firebase-config.js` y las reglas de acceso en `firebase/firestore.rules`. Se practica con cuenta o como invitado. El progreso de invitado queda solo en el dispositivo y se puede transferir una vez, a una sola cuenta. Con la configuración vacía, la página funciona sin cuentas.
 - `js/puntos.js`: puntos por nivel completo. A0 da 1, A1 2, A2 3, B1 4, B2 5 y C1 6, por la nota (80 da 0.8, 90 da 0.9 y 100 da el doble), más 1% por cada acierto seguido, hasta 100%. Salen del progreso, así que no se cobran dos veces.
 - `js/perfil.js` y `css/perfil.css`: nombre de usuario, perfil, tienda, ranking y las monedas que vuelan al saldo al terminar (`vuela()`, con el sonido de `monedas()` en `js/sonido.js`). Precios y nombres en `data/tienda.js`. Los avatares se modelan con `herramientas/avatares.py`.
+- Figuras de Meshy: `node herramientas/avatar-meshy.mjs personaje.glb zorro` hace la foto y el saludo animado, y el id se agrega a `VIVOS` en `data/tienda.js`. Conserva su id, su nombre y su precio, así que quien ya la tenía la sigue teniendo.
 - `js/filtro.js`: qué nombres se aceptan. La lista está en `herramientas/filtro-palabras.txt`; al cambiarla, `node herramientas/filtro.mjs` rehace `data/filtro.js`, que solo trae huellas.
 - `js/publico.js`: lo que se publica en el ranking. Un invitado usa una identidad anónima de Firebase. Necesita activado el ingreso **Anónimo** en Authentication y publicadas las reglas de `firebase/firestore.rules`. El navegador calcula los puntos: las reglas limitan formatos, topes y nombres, pero no pueden comprobar que alguien hizo de verdad las lecciones.
 - `js/voz.js` y `js/voz-worker.js`: voz de mujer y de hombre. `voz/palabras/` trae las palabras grabadas; `voz/frases/` trae grabadas las oraciones de las conversaciones y lecturas, un archivo por texto y voz (`m-` mujer, `h-` hombre): un índice `{oración: [inicio, largo]}` seguido de los MP3. Si cambias un texto de `data/historias.js`, las oraciones nuevas las dice el modelo hasta que se graben. Las demás oraciones las crea el modelo de `voz/` en el navegador de cada persona. El modelo pesa 107 MB, se baja solo si la persona acepta y queda guardado en su dispositivo.
@@ -55,7 +55,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 
 ## Licencias de terceros
 
-- Three.js 0.185.0, con GLTFLoader y el decodificador de meshoptimizer (`js/vendor/three-gltf.min.js`): MIT.
+- Three.js 0.185.0: MIT.
 - onnxruntime-web 1.22.0 (`js/vendor/ort`): MIT, Microsoft Corporation.
 - Lexend (`fuentes/lexend.woff2`): SIL Open Font License 1.1, The Lexend Project Authors.
 - Firebase JS SDK 13.5.1 (`js/vendor/firebase`): Apache 2.0.
