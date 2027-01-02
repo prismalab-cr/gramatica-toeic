@@ -366,3 +366,5 @@ main:empty{min-height:100vh}
 :is(.charla,.dialogo)>div{gap:20px}.turno+.turno .cara{margin-top:-60px}
 @media(max-width:560px){.turno img{width:38px;height:42px}.cara{width:44px}}
 @media(max-height:680px) and (max-width:560px){:is(.charla,.dialogo)>div{gap:15px}.turno img{height:38px}}
+/* Logo de PRISMA Lab y, debajo, el nombre del curso */
+header .marca{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}.marca img{display:block;height:22px;width:auto}.marca span{font-size:13px;line-height:1.2;font-weight:500;color:var(--sua)}@media(max-width:480px){.marca img{height:18px}.marca span{font-size:12px}}
