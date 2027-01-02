@@ -4,7 +4,7 @@
 //  derivados: verbo/noun:objetos
 //  adj:       adjective:cosas que describe (las formas están en vocabulario.js)
 // Un objeto debe tener sentido con SU verbo y con cualquier persona del área,
-// y solo termina en -s si es plural.
+// y solo termina en -s si es plural. Lleva the, salvo con ~ (~breakfast: serve breakfast).
 const l = (s) => s.split('|');
 
 // base|-s|pasado|participio|-ing
@@ -97,8 +97,8 @@ const NOMBRES = Object.fromEntries(l(`cancel/cancellation|celebrate/celebration|
 const area = (id, nombre, d) => ({
   id, nombre,
   roles: l(d.roles), plurales: l(d.plurales), gente: l(d.gente), deptos: l(d.deptos), empresas: l(d.empresas),
-  verbos: l(d.verbos).flatMap((s) => { const [b, o] = s.split(':'), [, s3, p, pp, g] = FORMAS[b]; return o.split(',').map((x) => ({ b, s: s3, p, pp, g, o: 'the ' + x })); }),
-  derivados: l(d.derivados).flatMap((s) => { const [v, o] = s.split(':'); return o.split(',').map((x) => ({ ...NOMBRES[v], o: 'the ' + x })); }),
+  verbos: l(d.verbos).flatMap((s) => { const [b, o] = s.split(':'), [, s3, p, pp, g] = FORMAS[b]; return o.split(',').map((x) => ({ b, s: s3, p, pp, g, o: x[0] === '~' ? x.slice(1) : 'the ' + x })); }),
+  derivados: l(d.derivados).flatMap((s) => { const [v, o] = s.split(':'); return o.split(',').map((x) => ({ ...NOMBRES[v], o: x[0] === '~' ? x.slice(1) : 'the ' + x })); }),
   adj: Object.fromEntries(l(d.adj).map((s) => { const [a, c] = s.split(':'); return [a, c.split(',')]; })),
 });
 
@@ -117,13 +117,13 @@ export const areas = [
   }),
   area('hotel', 'Hoteles y turismo', {
     roles: 'concierge|housekeeper|hotel manager|receptionist|porter', plurales: 'housekeepers|receptionists|porters|hotel managers', gente: 'guests|visitors|tourists', deptos: 'housekeeping|reservations|maintenance|events', empresas: 'Marlow Hotel|Casa Brisa|Sunport Resort',
-    verbos: 'clean:rooms,lobby,pool,windows|prepare:rooms,breakfast,guest list|greet:guests,visitors|serve:breakfast,drinks,dinner|book:rooms,spa,banquet hall|replace:towels,lamps,carpet,pillows|check:room list,reservations,room keys',
+    verbos: 'clean:rooms,lobby,pool,windows|prepare:rooms,~breakfast,guest list|greet:guests,visitors|serve:~breakfast,drinks,~dinner|book:rooms,spa,banquet hall|replace:towels,lamps,carpet,pillows|check:room list,reservations,room keys',
     derivados: 'renovate:lobby,rooms,pool,rooftop terrace|inspect:rooms,kitchen,pool|decorate:lobby,ballroom,rooms|replace:carpet,beds,towels',
     adj: 'attractive:lobby,garden,room|professional:service,concierge|impressive:pool,ballroom,view|competitive:rate,price|successful:season,banquet|additional:bed,towel',
   }),
   area('restaurante', 'Cocina y restaurantes', {
     roles: 'chef|waiter|cook|baker|server|restaurant owner', plurales: 'chefs|waiters|cooks|bakers|servers', gente: 'diners|customers|guests', deptos: 'catering|kitchen|bakery|delivery', empresas: 'Orbis Kitchen|Tresol Café|Oliva Bakery',
-    verbos: 'cook:soup,dinner,vegetables,fish|serve:dessert,soup,coffee,lunch|prepare:salad,sauce,menu,dessert|order:vegetables,ingredients,fish,bread|taste:soup,sauce,new recipe|wash:dishes,fruit,vegetables|bake:bread,cake,cookies|change:menu,recipe,opening hours',
+    verbos: 'cook:soup,~dinner,vegetables,fish|serve:~dessert,soup,~coffee,~lunch|prepare:salad,sauce,menu,dessert|order:vegetables,ingredients,fish,bread|taste:soup,sauce,new recipe|wash:dishes,fruit,vegetables|bake:bread,cake,cookies|change:menu,recipe,opening hours',
     derivados: 'prepare:menu,salad,banquet,sauce|deliver:ingredients,bread,vegetables|select:ingredients,wine,menu|inspect:kitchen,freezer',
     adj: 'creative:recipe,menu,dessert,chef|impressive:menu,dessert,kitchen|reliable:waiter,supplier|attractive:menu,table|successful:recipe,restaurant|additional:dessert,ingredient',
   }),
@@ -153,8 +153,8 @@ export const areas = [
   }),
   area('ambiente', 'Naturaleza y agricultura', {
     roles: 'farmer|gardener|biologist|park ranger|volunteer|veterinarian', plurales: 'farmers|gardeners|biologists|park rangers|volunteers', gente: 'farmers|volunteers|visitors', deptos: 'recycling|wildlife|water|energy', empresas: 'Greenway Farms|Ceibo Park|Rocío Gardens',
-    verbos: 'plant:trees,flowers,vegetables,corn|water:garden,flowers,plants|clean:beach,river,park|protect:forest,birds,river,animals|feed:animals,horses,chickens|harvest:corn,coffee,vegetables,apples|collect:seeds,eggs,water samples|recycle:paper,plastic,bottles',
-    derivados: 'protect:forest,river,animals|collect:seeds,plastic,water samples|produce:coffee,corn,solar energy|reduce:waste,pollution,water use',
+    verbos: 'plant:trees,flowers,vegetables,corn|water:garden,flowers,plants|clean:beach,river,park|protect:forest,birds,river,animals|feed:animals,horses,chickens|harvest:corn,coffee,vegetables,apples|collect:seeds,eggs,water samples|recycle:~paper,~plastic,bottles',
+    derivados: 'protect:forest,river,animals|collect:seeds,~plastic,water samples|produce:~coffee,~corn,~solar energy|reduce:~waste,~pollution,~water use',
     adj: 'effective:program,fertilizer,method|successful:harvest,farm|informative:guide,park tour|impressive:forest,waterfall,garden|significant:change,reduction|annual:harvest,festival',
   }),
   area('transporte', 'Transporte y logística', {
@@ -197,3 +197,14 @@ export function otraArea() {
   return actual;
 }
 export const deAhora = () => actual;
+
+// Qué acciones se repiten (cada lunes), cuáles duran (right now) y cuáles se hacen de cierta
+// manera (carefully). "Signs the lease every week" o "quickly watching" no los diría nadie.
+const ve = (t) => new Set(t.split(' '));
+const SEGUIDO = ve('bake check clean collect cook count deliver feed grade greet inspect label load observe order park perform practice prepare print recycle serve taste teach test track train update use visit wash watch water weigh carry drink eat organize');
+const SUELTO = /(theory|guest list|operating room|vaccine|catalog|conference|workshop|company dinner|library|school trip|science fair|marathon|tournament|training camp|ship|airplane|anchor|bridge|helicopter|milk|course|plane)$/;
+const INSTANTE = ve('cancel choose complete confirm buy sell return publish approve accept achieve announce avoid book find gain lose need offer overcome receive request see win rent order extend share contact protect');
+const MODO = ve('analyze book build check clean complete deliver design develop edit examine explain film grade inspect install label load measure organize pack paint prepare print record repair replace review test track train translate treat update wash weigh write harvest cook');
+export const seguido = (x) => SEGUIDO.has(x.b) && !SUELTO.test(x.o);
+export const dura = (x) => !INSTANTE.has(x.b);
+export const conModo = (x) => MODO.has(x.b);

@@ -468,11 +468,11 @@ const centra = (hoja) => { const m = hoja.querySelector('mark, .es'); if (m) hoj
 
 // Zona fija de abajo. El porqué sale siempre, también al acertar: pudo ser suerte.
 // El mensaje a la izquierda y el botón siempre en el mismo sitio.
-function responde({ ok, medio, titulo, detalle = '', porque = '', boton = 'Siguiente', sigue, largo }) {
+function responde({ ok, medio, titulo, detalle = '', porque = '', nota = '', boton = 'Siguiente', sigue, largo }) {
   const r = app.querySelector('.resp');
   if (sigue) app.querySelector('.avance .ya')?.classList.add(ok ? 'gano' : medio ? 'casi' : 'erro');
   if (sigue) { const seguidas = prog.seguidas[0]; Son.racha(seguidas); if (ok && seguidas > 2) titulo += ` <span class="racha">${seguidas} seguidas: +${Math.min(seguidas, TOPE)}%</span>`; }
-  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${ingles(detalle)}</p>` : ''}${porque ? `<p>${ingles(porque)}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
+  r.innerHTML = `<div><h2 class="${ok ? 'si' : medio ? 'medio' : 'no'}">${titulo}</h2>${detalle ? `<p>${ingles(detalle)}</p>` : ''}${porque ? `<p>${ingles(porque)}</p>` : ''}${nota ? `<p class="rara"><span class="uso u-i">Poco común</span> ${ingles(nota)}</p>` : ''}</div>${sigue ? `<div class="sigue-c"><button class="b" id="sig">${boton}</button>${largo ? '<button class="enlace" id="largo">Explicación completa</button>' : ''}</div>` : ''}`;
   if (sigue && largo) r.querySelector('#largo').onclick = () => abreHoja(largo(), () => r.querySelector('#sig')?.focus({ preventScroll: true }));
   if (sigue) { const s = r.querySelector('#sig'); s.onclick = sigue; s.focus({ preventScroll: true }); }
 }
@@ -536,7 +536,7 @@ function mira(x, i = 0, q = null) {
     }
     await Promise.all([mueve(q, q.opciones[0], true), pausa(700)]); if (!vivo()) return;
     pon(q);
-    p.innerHTML = `${q.tipo ? tipo(q.tipo) : ''}<span>${ingles(q.porque)}</span>`;
+    p.innerHTML = `${q.tipo ? tipo(q.tipo) : ''}<span>${ingles(q.porque)}</span>${q.nota ? `<p class="rara"><span class="uso u-i">Poco común</span> ${ingles(q.nota)}</p>` : ''}`;
     await pausa(600); if (vivo() && sola()) leer();
   });
 }
@@ -568,7 +568,7 @@ function ronda(r, pinta) {
       const suya = clave || claves[0]; if (suya) P.medir(prog, suya, suya[0] === 'H' ? `H${suya.split('|')[2]}` : m.q?.texto ? 'lee' : escrita ? 'escribe' : 'elige', valor, m.claves ? 0 : ms);
       for (const k of claves) if (k) { if (valor < 1) P.fallar(prog, k); else if (r.corrige) P.corregir(prog, k); }
       guardar();
-      responde({ ok: valor === 1, medio: valor > 0 && valor < 1, titulo: m.titulo || 'Correcto', detalle: m.detalle, porque: m.porque, sigue: sig, largo: m.largo || (m.q && (() => deLeccion(m.q, m.dicho?.[0]))) });
+      responde({ ok: valor === 1, medio: valor > 0 && valor < 1, titulo: m.titulo || 'Correcto', detalle: m.detalle, porque: m.porque, nota: m.nota || m.q?.nota, sigue: sig, largo: m.largo || (m.q && (() => deLeccion(m.q, m.dicho?.[0]))) });
     });
   };
   sig();
@@ -997,7 +997,7 @@ function buscaPista(x) {
         if (!ok) b.classList.add('nope');
         if (q.texto) Son.sonar(ok ? 'bien' : 'mal');
         if (q.texto) centra(app.querySelector('.hoja'));
-        fin(ok, { largo: () => deLeccion(q), titulo: ok ? '' : q.texto ? 'Estaba en lo amarillo' : `<span lang="en">${b.textContent.replace(/[.,?!]/g, '')}</span> no lo decide`, detalle: ok ? q.porque : !q.texto ? `La pista es <b lang="en">${claves(q.frase)}</b>. ${q.porque}` : `Por eso la respuesta es <b lang="en">${q.buena}</b>. ${q.porque}` });
+        fin(ok, { largo: () => deLeccion(q), nota: q.nota, titulo: ok ? '' : q.texto ? 'Estaba en lo amarillo' : `<span lang="en">${b.textContent.replace(/[.,?!]/g, '')}</span> no lo decide`, detalle: ok ? q.porque : !q.texto ? `La pista es <b lang="en">${claves(q.frase)}</b>. ${q.porque}` : `Por eso la respuesta es <b lang="en">${q.buena}</b>. ${q.porque}` });
         if (!q.texto) tablero?.mostrarPista(ok);
       };
     });
@@ -1051,7 +1051,7 @@ function practicar(modo, ids, { unico = false, reloj = false, alFinal, arreglo }
       bot.forEach((b, j) => { if (!b.disabled) { b.disabled = true; etiqueta(b, ops[j][1]); if (ops[j][0] === q.buena) b.classList.add('bien'); } });
       pon(q, !unico);
       if (!unico) adelantar(llena(q));
-      responde({ ok, titulo: ok ? 'Correcto' : `Es <span lang="en">${q.buena}</span>`, porque: q.porque, sigue: paso, largo: () => deLeccion(q, ops[k][0]) });
+      responde({ ok, titulo: ok ? 'Correcto' : `Es <span lang="en">${q.buena}</span>`, porque: q.porque, nota: q.nota, sigue: paso, largo: () => deLeccion(q, ops[k][0]) });
     };
     bot.forEach((b, k) => { b.onclick = () => elegir(k); });
     tecla = elegir;
@@ -1100,7 +1100,7 @@ function cierre({ x, ok, n, res = [], conf = [], recomienda = [], titulo, tiempo
   const errores = x ? res.filter((r) => !r.ok) : [];
   // Un solo botón principal: seguir o, si no pasó, corregir. Después otra vez y volver al inicio.
   const prin = sig || (arreglar && ['Corregir lo que falló', arreglar]) || (niv && buena && irASigue(niv)) || (salida && [salida[0], () => irA(salida[1])]);
-  const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}</p></li>`;
+  const linea = ({ q, dicho }) => `<li><p lang="en">${palabras(marcas(q.texto ? `${q.frase} ` : q.frase.replace('___', '\u0001'))).replace('\u0001', `<b class="c-${q.tipo || 'x'}">${palabras(q.buena)}</b>`)}${q.texto ? `<b class="c-x">${palabras(q.buena)}</b>` : ''}</p><p class="dijo">Pusiste <s lang="en">${dicho[0]}</s>. ${ingles(q.porque)}${q.nota ? ` ${ingles(q.nota)}` : ''}</p></li>`;
   const van = niv && lleno(niv), antes = niv ? pctAntes[niv] ?? van : 0, completo = van === 1 && antes < 1; if (niv) pctAntes[niv] = van;
   pantalla(`<section class="ancho fin">
     <div class="lienzo"></div>

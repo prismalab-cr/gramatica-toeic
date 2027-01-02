@@ -29,7 +29,7 @@ hit the road|salir de viaje, irse|We have a long drive home. Let's ___.|leave|t
 chill out|calmarse|Please ___. There is no reason to be angry.|calm down|c`,
   B1: `call it a day|terminar por hoy|The report is ready, so let's ___ and go home.|stop working|t
 run out of|quedarse sin|Order more paper before we ___ it.|have no more of|t
-touch base|hablar un momento|I'll phone you on Monday to ___ about the plan.|talk briefly|t
+touch base|hablar un momento|I'll call you on Monday to ___ about the plan.|talk briefly|t
 a piece of cake|pan comido, muy fácil|The exam was ___. I finished in ten minutes.|very easy|t
 under the weather|con malestar|She stayed home in bed because she felt ___.|slightly ill|t
 on the house|gratis, por cuenta del local|Don't pay for the dessert. It's ___.|free of charge|t

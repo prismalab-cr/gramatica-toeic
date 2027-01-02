@@ -42,6 +42,7 @@ export function deLeccion(q, dicho) {
   return `<h2>Por qué va ${en(q.buena)}</h2>
     ${q.texto ? '' : `<p class="completa" lang="en">${q.frase.replace(/\[/g, '<mark>').replace(/\]/g, '</mark>').replace('___', `<b class="p p-${q.tipo || 'x'}">${q.buena}</b>`)}</p>`}${q.es ? `<p>${q.es}</p>` : ''}
     <h3>La pista</h3><p>${pista.length < 90 ? `Mira ${en(pista)}. ` : ''}${ingles(q.porque)}</p>
+    ${q.nota ? `<h3>¿Suena raro?</h3><p>${ingles(q.nota)}</p>` : ''}
     ${suya ? `<h3>Lo que pusiste</h3><p>${suya}</p>` : ''}
     <h3>Cómo funciona</h3><p>${ingles(idea)}</p><p>${ingles(largo[q.tema])}</p>
     <h3>Los casos de este tema</h3><ul>${x.patrones.map((p, i) => `<li><span lang="en">${p[0].replace('_', en(p[1]))}</span>${ingles(motivos[i])}</li>`).join('')}</ul>

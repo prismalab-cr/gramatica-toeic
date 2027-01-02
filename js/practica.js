@@ -1,6 +1,6 @@
 // Práctica de verbos y vocabulario con figuras. Usa las rondas y pantallas de app.js,
 // que llegan en `k`, para que todo se responda y se guarde igual que en las lecciones.
-import { figura, figuras } from '../data/figuras.js';
+import { figura, figuras, usoRaro } from '../data/figuras.js';
 import { oracion } from '../data/oraciones.js';
 import { slang, USOS } from '../data/slang.js';
 import { niveles } from '../data/temas.js';
@@ -15,6 +15,8 @@ import { tomaDicha } from './palabras.js';
 import { decirPalabra, sola } from './voz.js';
 
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+// Aviso de que algo es correcto pero poco común. Las oraciones de verbos lo traen en su porqué.
+const aviso = (d) => { const formal = /\.? Es formal$/; return { porque: d.porque?.replace(formal, '.'), nota: d.nota || usoRaro[d.di || d.buena] || (formal.test(d.porque) ? 'Es correcta, pero muy formal: se ve en textos y exámenes, casi no al hablar.' : '') }; };
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const CHECK = '<svg class="listo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.500 19 7" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const foto = (x, clase = '') => `<img class="figura ${clase}" src="figuras/${clase === 'grande' ? '' : 'chicas/'}${x.w}.webp" alt="" width="96" height="96">`;
@@ -70,7 +72,7 @@ export function hazPractica(k) {
       if (listo || !bot[j]) return; listo = true; const ok = d.ops[j] === d.buena;
       bot.forEach((b, z) => { b.disabled = true; if (d.ops[z] === d.buena) b.classList.add('bien'); else if (z === j) b.classList.add('falla'); });
       pon(d.buena); reaccion(ok ? 1 : 0, d.di || d.buena);
-      fin(ok, { titulo: ok ? '' : `Es <span lang="en">${d.buena}</span>`, detalle: d.porque, largo: d.largo });
+      fin(ok, { titulo: ok ? '' : `Es <span lang="en">${d.buena}</span>`, detalle: aviso(d).porque, nota: aviso(d).nota, largo: d.largo });
     };
     bot.forEach((b, j) => { b.onclick = () => elegir(j); }); k.teclas(elegir);
   }
@@ -116,7 +118,7 @@ export function hazPractica(k) {
       const c = compara(e.value, d.buena, (w) => (d.otras || []).includes(w) || existe(w)); app.querySelector('#ayuda')?.remove();
       const nota = calificar(c, d.buena, c.valor === 0 && c.cerca); if (vista && c.valor === 1) { c.valor = 0.5; nota.titulo = 'Bien, con ayuda'; }
       if (c.valor && resta()) { c.valor = Math.max(0, Math.round((c.valor - resta()) * 100) / 100); if (!nota.titulo) nota.titulo = 'Bien, con letras de ayuda'; nota.detalle = `${nota.detalle || ''}<small>Ganas ${c.valor} de punto.</small>`.replace('<small>Ganas 0.75 de punto.</small>', ''); }
-      pon(d.buena); reaccion(c.valor, d.buena); fin(c.valor, { ...nota, porque: d.porque, largo: d.largo });
+      pon(d.buena); reaccion(c.valor, d.buena); fin(c.valor, { ...nota, ...aviso(d), largo: d.largo });
     };
   }
 

@@ -350,3 +350,19 @@ test('las grabaciones de conversaciones y lecturas están enteras y en las dos v
     assert.ok(todos.includes(otra), `falta ${otra}`);
   }
 });
+
+test('las oraciones generadas suenan naturales y las poco comunes lo avisan', () => {
+  const ESTADO = new Set(verbos.filter((v) => v.quieto || v.modo === 'e').map((v) => v.b));
+  for (const v of verbos) for (const f of tiemposDe(v)) for (let i = 0; i < 60; i++) {
+    const [frase, buena] = TIEMPOS[f](v), t = frase.replace('___', buena);
+    assert.ok(!/\bstill (is|was)\b|\b(always|never|already) (is|was)\b/.test(t), t); // still va después de is
+    assert.ok(!/(n't|Did|Do|Does|Have|Has)\b.* some /.test(t), t);
+    if (ESTADO.has(v.b)) assert.ok(!/\bevery (day|week|month|year)|twice a year|on Fridays/.test(t), t);
+    if (/[!?]/.test(v.modo)) assert.ok(!/ing\b.*(right now|at the moment)/.test(t), t);
+    assert.ok(!/undefined|  |\b[#@]/.test(t), t);
+  }
+  const vistas = new Set();
+  for (const id of ['inversion', 'subjuntivo', 'should-you']) for (let i = 0; i < 40; i++) { const q = crear(id, vistas); assert.ok(/Lo más común: <b lang="en">[A-Z].+[.?]<\/b>$/.test(q.nota), q.frase); }
+  for (let i = 0; i < 300; i++) { const q = crear('tiempos', vistas, { v: 2 }); assert.ok(!/is (canceling|choosing|returning|publishing|confirming)/.test(q.buena), q.buena); }
+  for (let i = 0; i < 400; i++) { const t = marcada('B2').map((w) => w[0]).join(' '); assert.ok(!/^The \w+s (?:was|that .* \w+ed was) /.test(t) || /^The \w+ss /.test(t), t); }
+});

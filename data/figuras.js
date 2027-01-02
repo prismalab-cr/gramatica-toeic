@@ -12,7 +12,7 @@ clock|reloj|The ___ says it is nine in the morning.|see
 phone|teléfono|I call my mother on the ___.|use`],
   ['La comida', `bread|pan|I make a sandwich with ___ and cheese.|buy
 milk|leche|The baby drinks warm ___.|drink
-egg|huevo|The chicken has one white ___.|cook
+egg|huevo|I eat one ___ in the morning.|cook
 apple|manzana|This red ___ is from our tree.|eat
 coffee|café|He drinks a hot black ___ every morning.|drink
 rice|arroz|In Asia, many people eat white ___ every day.|cook
@@ -152,3 +152,5 @@ export const figuras = Object.entries(TEMAS).flatMap(([nivel, l]) => l.map(([nom
 })));
 export const figura = Object.fromEntries(figuras.map((x) => [x.id, x]));
 export const palabrasDe = (nivel) => figuras.filter((x) => x.nivel === nivel).flatMap((x) => x.palabras);
+// Palabras correctas que en Estados Unidos, el inglés del TOEIC, se usan poco así.
+export const usoRaro = { accommodation: 'En Estados Unidos lo normal es <b lang="en">accommodations</b>, con -s. Sin -s se usa más en el Reino Unido.' };
