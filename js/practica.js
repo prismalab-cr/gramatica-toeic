@@ -187,11 +187,10 @@ export function hazPractica(k) {
   };
   // Se marca, se completan letras, se escriben esas mismas formas enteras, se escribe de oído y al final sin pista.
   const cuatro = (v) => ['s', 'p', 'pp', v.quieto ? 'b' : 'g'];
-  // El nivel A0 empieza por el significado y el pasado. El dictado queda fuera en los no esenciales
-  // mientras sus palabras no estén grabadas (voz/palabras/pendientes.txt). Los demás van directo a las oraciones, y desde B1 con menos ayudas.
+  // El nivel A0 empieza por el significado y el pasado. Los demás van directo a las oraciones, y desde B1 con menos ayudas.
   function planVerbo(v, i) {
     const f = formasEn(v.b, niveles[i].id), de = (n) => Array.from({ length: Math.ceil(n / f.length) }, () => mezclar(f)).flat().slice(0, n), con = (p, n) => de(n).map((t) => [p, t]);
-    return i ? [...con('elige', i < 3 ? 3 : 2), ...con('media', 2), ...con('escribe', 3), ...con('solo', i < 3 ? 2 : 3)] : [['es'], ['pasado'], ...con('elige', 3), ...con('media', 3), ...con('escribe', 3), ...(v.mas ? con('escribe', 1) : [['oye', mezclar(cuatro(v))[0]]]), ...con('solo', 2)];
+    return i ? [...con('elige', i < 3 ? 3 : 2), ...con('media', 2), ...con('escribe', 3), ...con('solo', i < 3 ? 2 : 3)] : [['es'], ['pasado'], ...con('elige', 3), ...con('media', 3), ...con('escribe', 3), ['oye', mezclar(cuatro(v))[0]], ...con('solo', 2)];
   }
   // i: el nivel, de 0 (A0) a 5 (C1). Las tarjetas toman el color de ese nivel.
   function practicaVerbo(v, i, plan = planVerbo(v, i), arreglo) {
@@ -313,7 +312,7 @@ export function hazPractica(k) {
   // Lo oído solo sale con la voz encendida.
   const cuantas = (w) => `${w.split(' ').map((y) => y.replace(/[^a-z]/gi, '').length).join(' + ')} letras`;
   function formatosDe(clave) {
-    const [c, a] = clave.split('|'), sinGrabar = c === 'V' && verbo[a].mas, oido = sola() && !sinGrabar ? ['oye'] : []; // sinGrabar: verbos no esenciales, que están en voz/palabras/pendientes.txt
+    const [c, a] = clave.split('|'), oido = sola() ? ['oye'] : [];
     if (c === 'V') return { facil: ['elige', 'significado'], fuerte: ['escribe', ...(a === 'be' ? [] : ['pasado', 'participio']), ...oido] };
     return temaDe(a).slang ? { facil: ['significado', 'elige', 'formal'], fuerte: ['escribe', 'informal', ...oido] } : { facil: ['significado', 'elige'], fuerte: ['escribe', 'figura', ...oido] };
   }
