@@ -1,6 +1,6 @@
 import { candado } from './candado.js';
 import { enteras } from './enteras.js';
-import { llenaHoja } from './hoja.js';
+import { alineaOir, llenaHoja } from './hoja.js';
 import { crear, deNivel, huella, niveles, tema, temas } from '../data/temas.js';
 import { marcada } from '../data/piezas.js';
 import { estaTal, significado } from '../data/diccionario.js';
@@ -134,9 +134,9 @@ function pantalla(html) {
   tarea++; tecla = null; perfil.corta(); callar(); cerrar(); cierraHoja(); app.innerHTML = renglones(html);
   traer([...app.querySelectorAll('.ops:not(.piezas) button')].map((b) => b.textContent));
   // Los ejercicios ocupan justo la pantalla: nada se mueve al responder.
-  document.body.classList.toggle('fija', html.startsWith('<section class="quiz')); scrollTo(0, 0); app.focus({ preventScroll: true }); enteras(app); llenaHoja(app); celebra();
+  document.body.classList.toggle('fija', html.startsWith('<section class="quiz')); scrollTo(0, 0); app.focus({ preventScroll: true }); enteras(app); llenaHoja(app); alineaOir(app); celebra();
 }
-const ajusta = () => { enteras(app); llenaHoja(app); };
+const ajusta = () => { enteras(app); llenaHoja(app); alineaOir(app); };
 addEventListener('resize', ajusta); document.fonts?.addEventListener('loadingdone', ajusta);
 
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
