@@ -15,7 +15,8 @@ import { prepararMusica } from './musica.js';
 import * as Nube from './nube.js';
 import { cuenta, ofrece, privacidad, puerta } from './cuenta.js';
 import { empieza, tardo } from './crono.js';
-import { adelantar, callar, cambiar, decirPalabra, quien, sola, traer } from './voz.js';
+import { VOCES } from '../data/voces.js';
+import { adelantar, alAvanzar, callar, decirPalabra, elegirVoz, vozLista, muestra, quien, sola, traer } from './voz.js';
 import { chispas, foto, hazPractica } from './practica.js';
 import { hazHistorias } from './historias.js';
 import { animaCamino, camino } from './camino.js';
@@ -360,6 +361,19 @@ function moverReporte() {
 
 // Volumen de la voz, los efectos y la música, y cómo se muestran las horas.
 const SONIDOS = [['voz', 'Voz', 'Lee palabras y oraciones'], ['efectos', 'Efectos', 'Clics, aciertos y errores'], ['musica', 'Música', 'Piano suave de fondo, sin letra']];
+const ondita = (o) => { const t = [...o].map((x, i) => `<rect x="${i * 4}" y="${10 - x}" width="2.4" height="${x * 2}" rx="1.2"/>`).join(''); return `<svg viewBox="0 0 111 20" aria-hidden="true"><g>${t}</g><g class="ya">${t}</g></svg>`; };
+// Tocar una voz la presenta y la elige. Si todavía no está descargada, queda apartada para cuando lo esté.
+function activaVoces() {
+  const bb = [...app.querySelectorAll('.vz')], dice = app.querySelector('#baja small'); let quiere = null;
+  const marca = () => bb.forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === quien()));
+  bb.forEach((b) => { b.onclick = () => {
+    const v = +b.dataset.v; quiere = null;
+    if (vozLista(v)) { elegirVoz(v); marca(); } else { quiere = v; dice.textContent = `Para que ${VOCES[v].nombre} lea tus oraciones, descarga las voces: 103 MB, una sola vez.`; dice.closest('#baja').scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' }); }
+    bb.forEach((x) => x.classList.remove('suena'));
+    if (sola()) muestra(v, (s) => { b.style.setProperty('--dura', `${s}s`); b.classList.add('suena'); }).catch(() => {}).finally(() => b.classList.remove('suena'));
+  }; });
+  const quita = alAvanzar(() => { if (!bb[0].isConnected) quita(); else if (quiere !== null && vozLista(quiere)) { elegirVoz(quiere); quiere = null; marca(); } });
+}
 function ajustes() {
   const par = (id, a, b, segundo) => `<div class="par" id="${id}"><button aria-pressed="${!segundo}">${a}</button><button aria-pressed="${segundo}">${b}</button></div>`;
   const dicho = (v) => (v ? `${v} %` : 'Apagado');
@@ -367,14 +381,15 @@ function ajustes() {
     <h2>Sonido</h2>
     <label class="lla"><span><b>Todo el sonido</b><small>Apágalo para practicar en silencio</small></span><input type="checkbox" role="switch" id="suena" ${Son.encendido() ? 'checked' : ''}></label>
     ${SONIDOS.map(([k, n, d]) => `<label class="vol"><span><b>${n}</b><small>${d}</small></span><input type="range" min="0" max="100" step="5" value="${Son.volumen(k)}" data-k="${k}" style="--va:${Son.volumen(k)}%" aria-valuetext="${dicho(Son.volumen(k))}"><output>${dicho(Son.volumen(k))}</output></label>`).join('')}
-    <div class="ajuste"><span>Quién lee</span>${par('quien', 'Mujer', 'Hombre', quien() === 1)}</div>
-    <div class="ajuste" id="baja"><span>Descargar al dispositivo</span></div>
+    <h2>Quién lee</h2>
+    <div class="voces">${[0, 1].map((h) => `<h3>${h ? 'Hombres' : 'Mujeres'}</h3><div>${VOCES.map((v, i) => (v.hombre !== h ? '' : `<button class="vz" data-v="${i}" aria-pressed="${quien() === i}"><b>${v.nombre}</b><small>${v.es}</small>${ondita(v.onda)}</button>`)).join('')}</div>`).join('')}</div>
+    <div class="ajuste" id="baja"><span><b>Voces para todas las oraciones</b><small role="status">Toca una para oírla. Descarga las 10 una sola vez: 103 MB.</small></span></div>
     <h2>Pantalla</h2>
     <div class="ajuste"><span>Hora</span>${par('horas', '12 horas', '24 horas', en24())}</div>
     ${Nube.disponible ? '<h2>Cuenta</h2><div class="ajuste"><span>Tu cuenta</span><a class="b claro" href="#cuenta">Ver</a></div>' : ''}</section>`);
   app.querySelector('#baja').append(bajaVoz); app.querySelector('#suena').onchange = () => Son.alternar();
   const elegir = (id, f) => app.querySelectorAll(`#${id} button`).forEach((b, i, l) => { b.onclick = () => { f(i); l.forEach((y, k) => y.setAttribute('aria-pressed', k === i)); }; });
-  elegir('horas', (i) => poner24(!!i)); elegir('quien', (i) => { if (quien() !== i) cambiar(); if (sola()) decirPalabra('thank you'); });
+  elegir('horas', (i) => poner24(!!i)); activaVoces();
   app.querySelectorAll('.vol input').forEach((r) => {
     r.oninput = () => { Son.ponVolumen(r.dataset.k, +r.value); r.style.setProperty('--va', `${r.value}%`); r.setAttribute('aria-valuetext', dicho(+r.value)); r.nextElementSibling.textContent = dicho(+r.value); };
     r.onchange = () => { if (r.dataset.k === 'efectos') Son.sonar('bien'); if (r.dataset.k === 'voz' && sola()) decirPalabra('thank you'); }; // una muestra al soltar

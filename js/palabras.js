@@ -109,13 +109,13 @@ ventana.id = 'bajar'; ventana.setAttribute('aria-labelledby', 'bajar-t');
 document.body.append(ventana);
 const cierra = () => ventana.close();
 export function preguntar(luego = () => {}) {
-  ventana.innerHTML = `<h2 id="bajar-t">Escucha las oraciones con voz natural</h2><p>Se descarga una sola vez: 107 MB. Mientras tanto puedes practicar.</p>
+  ventana.innerHTML = `<h2 id="bajar-t">Escucha las oraciones con voz natural</h2><p>Son 10 voces, de mujer y de hombre. Se descargan una sola vez: 103 MB. Después eliges la tuya en Ajustes.</p>
     <div class="fila"><button class="b" id="si">Descargar</button><button class="b claro" id="no">Ahora no</button></div>`;
   ventana.querySelector('#no').onclick = cierra;
   ventana.querySelector('#si').onclick = async () => {
-    ventana.innerHTML = '<h2 id="bajar-t">Descargando la voz</h2><progress max="1" value="0"></progress><p role="status">Puedes seguir practicando mientras termina.</p><div class="fila"><button class="b" id="fuera">Seguir practicando</button></div>';
+    ventana.innerHTML = '<h2 id="bajar-t">Descargando las voces</h2><progress max="1" value="0"></progress><p role="status">Puedes seguir practicando mientras termina.</p><div class="fila"><button class="b" id="fuera">Seguir practicando</button></div>';
     ventana.querySelector('#fuera').onclick = cierra;
-    const quita = Voz.alAvanzar((x) => { const p = ventana.querySelector('progress'); if (p) p.value = x; if (x >= 1) { const t = ventana.querySelector('[role=status]'); if (t) t.textContent = 'Preparando la voz.'; } });
+    const quita = Voz.alAvanzar((x) => { const p = ventana.querySelector('progress'); if (p) p.value = x; if (x >= 1) { const t = ventana.querySelector('[role=status]'); if (t) t.textContent = 'Preparando las voces.'; } });
     try { await Voz.descargar(); if (ventana.open) { cierra(); luego(); } }
     catch {
       ventana.innerHTML = '<h2 id="bajar-t">No se pudo descargar</h2><p>Revisa tu conexión e inténtalo otra vez.</p><div class="fila"><button class="b" id="otra">Intentar otra vez</button><button class="b claro" id="fuera">Usar la voz de mi dispositivo</button></div>';
@@ -127,9 +127,9 @@ export function preguntar(luego = () => {}) {
   if (!ventana.open) ventana.showModal();
 }
 
-// Botón del encabezado: activa la voz natural, muestra la descarga y desaparece al terminar.
+// Botón de Ajustes: descarga el paquete de voces, muestra la descarga y desaparece al terminar.
 export function botonVoz(b) {
-  const pinta = (x) => { const m = Voz.estado(); b.hidden = m === 'lista' || Voz.yaBajada(); b.querySelector('span').innerHTML = m === 'bajando' ? `${Math.round((x || 0) * 100)} %` : 'Voz <i>natural</i>'; b.style.setProperty('--va', m === 'bajando' ? x || 0 : 0); };
+  const pinta = (x) => { const m = Voz.estado(); b.hidden = m === 'lista' || Voz.yaBajada(); b.querySelector('span').innerHTML = m === 'bajando' ? `${Math.round((x || 0) * 100)} %` : 'Descargar voces'; b.style.setProperty('--va', m === 'bajando' ? x || 0 : 0); };
   b.onclick = () => (Voz.estado() === 'bajando' ? null : preguntar()); Voz.alAvanzar(pinta); pinta(0);
 }
 

@@ -1,5 +1,6 @@
 // Voces en inglés. Las palabras sueltas vienen grabadas; las oraciones, que son
 // nuevas cada vez, las crea en este dispositivo el modelo de voz-worker.js.
+import { VOCES } from '../data/voces.js';
 import { enOraciones, paraVoz } from './hora.js';
 import { habla } from './musica.js';
 import { canal, contexto, encendido, volumen } from './sonido.js';
@@ -9,10 +10,13 @@ const lee = (k) => { try { return localStorage.getItem(k); } catch { return null
 const pon = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 const RAIZ = new URL('../voz/', import.meta.url).href;
 
-let voz = lee(QUIEN) === '1' ? 1 : 0; // 0 mujer, 1 hombre
-export const quien = () => voz;
+let voz = VOCES[lee(QUIEN)] ? +lee(QUIEN) : 0; // su lugar en VOCES
+// De 2 en adelante solo hablan con el paquete descargado. Sin él, lee la voz grabada del mismo sexo.
+export const vozLista = (v) => v < 2 || modo === 'lista' || yaBajada();
+const sexo = (v) => VOCES[v].hombre, lector = () => (vozLista(voz) ? voz : sexo(voz));
+export const quien = () => lector();
 export const sola = () => encendido() && volumen('voz') > 0; // ¿puede leer sin que se lo pidan?
-export function cambiar() { voz = 1 - voz; pon(QUIEN, voz); traerFrases(); return voz; }
+export function elegirVoz(v) { voz = v; pon(QUIEN, v); traerFrases(); }
 
 /* ---------- Modelo para oraciones ---------- */
 // 'falta' (hay que preguntar), 'bajando', 'lista', 'dispositivo' (voz del sistema,
@@ -22,17 +26,17 @@ const esperan = new Map(), oyentes = new Set();
 export const estado = () => modo;
 export const alAvanzar = (f) => { oyentes.add(f); return () => oyentes.delete(f); };
 const avisa = (x) => { for (const f of oyentes) f(x); };
-export const yaBajada = () => lee(MODO) === 'si';
+export const yaBajada = () => lee(MODO) === '3'; // versión del modelo que está en este dispositivo
 export function usarDispositivo() { modo = 'dispositivo'; }
 
 export function descargar() {
   if (modo === 'lista') return cargando;
   modo = 'bajando';
   cargando ||= new Promise((bien, mal) => {
-    obrero = new Worker(new URL('./voz-worker.js', import.meta.url), { type: 'module' });
+    obrero = new Worker(new URL('./voz-worker.js?v=3', import.meta.url), { type: 'module' });
     obrero.onmessage = ({ data }) => {
       if (data.avance !== undefined) avisa(data.avance);
-      else if (data.lista) { modo = 'lista'; pon(MODO, 'si'); avisa(1); bien(); }
+      else if (data.lista) { modo = 'lista'; pon(MODO, '3'); avisa(1); bien(); }
       else if (data.id) { esperan.get(data.id)?.(data); esperan.delete(data.id); }
       else mal(new Error(data.error));
     };
@@ -47,9 +51,9 @@ export function descargar() {
 // modelo. Un archivo por tema y voz: largo del índice (4 bytes), índice { frase: [dónde, cuánto] } y mp3.
 const banco = new Map(), pedidos = new Map();
 let abierto = '';
-export function traerFrases(id = abierto, voces = [voz]) {
+export function traerFrases(id = abierto, voces = [lector()]) {
   abierto = id; if (!id) return;
-  for (const v of voces) {
+  for (const v of voces.filter((x) => x < 2)) { // las demás las dice el modelo
     const k = `${'mh'[v]}-${id}`; if (pedidos.has(k)) continue;
     pedidos.set(k, fetch(`${RAIZ}frases/${k}.bin`).then((r) => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }).then((b) => {
       const n = new DataView(b).getUint32(0, true), l = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
@@ -66,7 +70,7 @@ export const grabado = (texto) => [...pedidos.values()].some(Boolean) || (pedido
 // Una oración a la vez; lo que alguien está esperando pasa antes que lo adelantado.
 const hechas = new Map(), cola = [];
 let ocupado = false;
-function onda(texto, urgente, quien = voz) {
+function onda(texto, urgente, quien = lector()) {
   const k = `${quien}|${texto}`;
   if (hechas.has(k)) { const p = hechas.get(k); hechas.delete(k); hechas.set(k, p); if (urgente) adelanta(k); return p; }
   const p = banco.has(k) ? contexto().decodeAudioData(banco.get(k).slice(0)) : new Promise((bien, mal) => { const x = { k, texto, voz: quien, bien, mal }; if (urgente) cola.unshift(x); else cola.push(x); });
@@ -89,7 +93,10 @@ const partes = (t) => enOraciones(paraVoz(t)).filter((x) => /[a-z]|___/i.test(x)
 
 // Un diálogo separa los turnos con " // " y dice quién habla: "[h1]Are you ready? // [m0]Yes!".
 // Devuelve cada trozo con su voz (0 mujer, 1 hombre).
-const turnos = (t) => t.split(' // ').flatMap((x) => { const m = x.match(/^\[([mh])\d\]/); return partes(m ? x.slice(4) : x).flatMap(enTrozos).map((y) => ({ ...y, de: m ? +(m[1] === 'h') : voz })); });
+const turnos = (t) => t.split(' // ').flatMap((x) => {
+  const m = x.match(/^\[([mh])\d\]/), de = m ? +(m[1] === 'h') : lector();
+  return partes(m ? x.slice(4) : x).flatMap((y) => (de > 1 ? [sinHueco(y)] : enTrozos(y))).map((y) => ({ ...y, de }));
+});
 // "The ___ is open.": con una o dos palabras antes del espacio, el modelo se las come. Esas
 // salen de las palabras grabadas, luego va el toque y después el resto de la oración.
 function enTrozos(x) {
@@ -173,6 +180,13 @@ export async function hablar(texto) {
   }
 }
 
+// La presentación de una voz, que se oye sin descargar nada. alEmpezar recibe cuántos segundos dura.
+export async function muestra(v, alEmpezar) {
+  callar(); const yo = suena, c = contexto();
+  const b = await c.decodeAudioData(await (await fetch(`${RAIZ}muestras/${v}.mp3`)).arrayBuffer());
+  if (yo !== suena) return; alEmpezar(b.duration); await tocar(b);
+}
+
 // Palabras grabadas: un paquete por letra y por voz.
 let indice; const paquetes = new Map();
 const normal = (w) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
@@ -181,13 +195,14 @@ const paquete = (k) => {
   return paquetes.get(k);
 };
 const sueltas = (t) => t.match(/[A-Za-zÀ-ÿ'’]+/g) || [];
-async function grabada(w, v = voz) {
+async function grabada(w, v = lector()) {
+  if (v > 1) { if (modo === 'lista') return null; v = sexo(v); }
   indice ||= fetch(`${RAIZ}palabras/indice.json`).then((r) => r.json());
   const x = (await indice)[normal(w)]?.[v]; if (!x) return null;
   return contexto().decodeAudioData((await paquete(`${'mh'[v]}-${normal(w)[0]}`)).slice(x[0], x[0] + x[1]));
 }
 // Trae antes las grabaciones de las respuestas, para que suenen al instante.
-export function traer(textos) { for (const w of new Set(textos.flatMap(sueltas))) if (/^[a-z]/.test(normal(w))) paquete(`${'mh'[voz]}-${normal(w)[0]}`).catch(() => {}); }
+export function traer(textos) { for (const w of new Set(textos.flatMap(sueltas))) if (/^[a-z]/.test(normal(w))) paquete(`${'mh'[sexo(voz)]}-${normal(w)[0]}`).catch(() => {}); }
 
 // Dice una palabra o expresión corta. Devuelve false si todavía no hay voz para eso.
 export async function decirPalabra(texto) {
@@ -198,7 +213,7 @@ export async function decirPalabra(texto) {
     if (!vivo()) return true;
     if (l.length > 1 && modo === 'lista') { await hablar(texto); return true; }
     try {
-      const bs = await Promise.all(l.map(grabada));
+      const bs = await Promise.all(l.map((w) => grabada(w)));
       if (bs.length && bs.every(Boolean)) { for (const b of bs) { if (!vivo()) return true; await tocar(b); } return true; }
     } catch { /* sin conexión: sigue con lo que haya */ }
   }
@@ -212,7 +227,7 @@ const BUENAS = /natural|online|neural|premium|enhanced|siri|google/i;
 const SEXO = [/female|samantha|aria|jenny|ava|allison|susan|zoe|michelle|emma|zira|google us english/i, /\bmale|guy|alex|daniel|tom\b|evan|nathan|andrew|brian|christopher|eric|roger|david|mark/i];
 function sistema(texto, vivo) {
   const v = globalThis.speechSynthesis; if (!v || !vivo()) return;
-  const nota = (x) => (SEXO[voz].test(x.name) ? 4 : 0) + (BUENAS.test(x.name) ? 2 : 0) + (/US/.test(x.lang) ? 1 : 0);
+  const nota = (x) => (SEXO[sexo(voz)].test(x.name) ? 4 : 0) + (BUENAS.test(x.name) ? 2 : 0) + (/US/.test(x.lang) ? 1 : 0);
   const u = new SpeechSynthesisUtterance(texto), [m] = v.getVoices().filter((x) => /^en[-_]/.test(x.lang)).sort((a, b) => nota(b) - nota(a));
   u.lang = 'en-US'; u.rate = 0.95; u.volume = volumen('voz') / 100; if (m) u.voice = m;
   habla(true); return new Promise((f) => { u.onend = u.onerror = f; v.speak(u); }).then(() => habla(false));
