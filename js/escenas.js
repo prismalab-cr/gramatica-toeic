@@ -5,8 +5,8 @@ import { figuras } from '../data/figuras.js';
 
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-const VUELA = new Set(['airplane', 'helicopter']), CRUZA = new Set(['car', 'bus', 'truck', 'ambulance', 'dog']), FONDO = new Set(['house', 'school', 'hospital', 'tree', 'hotel', 'bridge', 'factory', 'headquarters', 'warehouse', 'laboratory', 'crane', 'venue', 'accommodation']);
-const MECE = new Set(['bell', 'umbrella', 'key', 'anchor']), GOLPEA = new Set(['hammer']);
+const VUELA = new Set(['airplane', 'helicopter']), CRUZA = new Set(['car', 'bus', 'truck', 'ambulance', 'dog', 'train', 'taxi', 'bicycle']), FONDO = new Set(['house', 'school', 'hospital', 'tree', 'hotel', 'bridge', 'factory', 'headquarters', 'warehouse', 'laboratory', 'crane', 'venue', 'accommodation', 'store', 'bank', 'restaurant', 'park', 'street', 'fountain', 'statue', 'pharmacy', 'landlord', 'premises', 'renovation', 'scaffolding']);
+const MECE = new Set(['bell', 'umbrella', 'key', 'anchor', 'hanger', 'discount']), GOLPEA = new Set(['hammer', 'wrench']);
 const clase = (w) => (VUELA.has(w) ? 'vuela' : CRUZA.has(w) ? 'cruza' : MECE.has(w) ? 'mece' : GOLPEA.has(w) ? 'golpea' : 'flota');
 
 // Qué sale al terminar cada lección. @m1 es una persona y "I'm" con comillas, una palabra escrita.

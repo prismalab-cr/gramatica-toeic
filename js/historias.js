@@ -2,7 +2,7 @@
 // sale otro guion, o el mismo con otros nombres, lugares y datos. Va de entender a escribir
 // las oraciones enteras. Usa las rondas y pantallas de app.js, que llegan en `k`.
 import { ELLAS, ELLOS } from '../data/cero.js';
-import { figura, figuras } from '../data/figuras.js';
+import { figura, figuras as todas } from '../data/figuras.js';
 import { armaGuion, guiones } from '../data/historias.js';
 import { niveles } from '../data/temas.js';
 import { AYUDA, ponAyuda, tapada } from './explica.js';
@@ -11,6 +11,7 @@ import * as P from './progreso.js';
 import * as Son from './sonido.js';
 import { sola, traerFrases } from './voz.js';
 
+const figuras = todas.filter((f) => guiones[f.id]); // los temas que ya tienen conversaciones y lecturas
 const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const uno = (a) => a[Math.floor(Math.random() * a.length)];
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
@@ -168,7 +169,7 @@ export function hazHistorias(k) {
 
   function ruta(h) {
     const n = niveles.find((v) => h === `historias-${v.id.toLowerCase()}`); if (n) { indice(n); return true; }
-    const m = h.match(/^(hablar|leer)-(.+)$/), f = m && figura[m[2].toUpperCase()]; if (f) { tema(m[1] === 'hablar' ? 'C' : 'L', f); return true; }
+    const m = h.match(/^(hablar|leer)-(.+)$/), f = m && figura[m[2].toUpperCase()]; if (f && guiones[f.id]) { tema(m[1] === 'hablar' ? 'C' : 'L', f); return true; }
     return false;
   }
   return { ruta, una, deExamen, nombreDe, etapasDe, hechas: (n) => figuras.filter((f) => f.nivel === n).flatMap((f) => ['C', 'L'].map((c) => P.vocabHecho(k.prog(), c + f.id).every(Boolean))) };

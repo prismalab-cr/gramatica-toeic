@@ -29,7 +29,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `data/verbos-mas.js`: los verbos no esenciales, con marcas que dicen qué oraciones les quedan. Se ven con el filtro de la lista de verbos. El avance de la portada cuenta solo los esenciales.
 - `voz/palabras/pendientes.txt`: palabras nuevas que aún no tienen grabación. Al grabarlas se quitan de la lista; `npm test` avisa si falta alguna que no esté ahí.
 - `js/practica.js`: práctica de verbos, figuras y slang. `js/explica.js`: explicación completa y ayuda.
-- `figuras/`: las 144 figuras del vocabulario y `figuras/personas/`, los personajes de los diálogos. Son originales: se modelan y se generan en 3D con `herramientas/figuras.py` y `herramientas/caras.py` (Blender, módulo `bpy`), con las piezas de `herramientas/base3d.py`.
+- `figuras/`: las 288 figuras del vocabulario y `figuras/personas/`, los personajes de los diálogos. Son originales: se modelan y se generan en 3D con `herramientas/figuras.py`, `herramientas/figuras_mas.py` (los temas 4, 5 y 6 de cada nivel) y `herramientas/caras.py` (Blender, módulo `bpy`), con las piezas de `herramientas/base3d.py`.
 - `js/ortografia.js`: compara lo escrito letra por letra. Casi bien vale medio punto; si solo falta el apóstrofo, 0.75.
 - `data/piezas.js`: oraciones con cada palabra marcada, para el reto de piezas.
 - `data/diccionario.js`: significado de cada palabra. Si agregas vocabulario, `npm test` avisa qué palabras faltan aquí o no tienen audio.
@@ -43,6 +43,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `js/hoja.js`: el texto de una lectura va tan grande como quepa en su cuadro (de 20 a 36 px); si es largo, se desliza.
 - `js/escenas.js`: la escena del final según el tema o la lección, y el confeti.
 - `js/memoria.js`: el "Repaso de hoy", que mezcla lo aprendido y cambia el formato. Las fechas (1, 3, 7, 16, 35 y 75 días) están en `js/progreso.js`.
+- `data/figuras-mas.js` y `data/oraciones-mas.js`: los temas 4, 5 y 6 de cada nivel. Todavía no tienen conversaciones ni lecturas; cuando un tema tenga su guion en `data/historias.js`, aparecen solas.
 - `data/oraciones.js`: oraciones de las palabras con figura y del slang.
 - `marca/`: iconos con el símbolo de PRISMA Lab en blanco sobre azul. La pantalla de carga está al inicio de `index.html` y es la misma de prismalabcr.com.
 - `js/app.js`: pantallas. `leer()` y `guardar()` son el único punto donde se guarda el progreso.

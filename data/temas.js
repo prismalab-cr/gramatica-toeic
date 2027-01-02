@@ -39,7 +39,7 @@ const P = () => (sinOficio || Math.random() < 0.5 ? dos() : `the ${p(deAhora().p
 // Una de cada tres oraciones usa el vocabulario con figuras del nivel de la lección.
 let nivelAhora = 'A1';
 const SUELTAS = /^(school|tree|growth|scrutiny|leverage|compliance|expertise|savings|turnover|expiration|liability|bankruptcy|umbrella|glove|wallet|anchor|lawsuit|breakthrough|setback|milestone)$/;
-const DEL_NIVEL = Object.fromEntries(niveles.map((n) => [n.id, palabrasDe(n.id).filter((x) => !SUELTAS.test(x.w) && !verbo[x.v].quieto && verbo[x.v].p !== x.v).map((x) => { const { b, s: s3, p: pas, pp, g } = verbo[x.v]; return { b, s: s3, p: pas, pp, g, o: `the ${x.w}` }; })]));
+const DEL_NIVEL = Object.fromEntries(niveles.map((n) => [n.id, palabrasDe(n.id).filter((x) => x.v && !SUELTAS.test(x.w) && !verbo[x.v].quieto && verbo[x.v].p !== x.v).map((x) => { const { b, s: s3, p: pas, pp, g } = verbo[x.v]; return { b, s: s3, p: pas, pp, g, o: `the ${x.w}` }; })]));
 // vale: seguido (se repite), dura (puede ir en -ing), conModo (admite carefully) o una regla propia.
 const vo = (vale = () => true) => { for (;;) { sinOficio = Math.random() < 0.33; const a = (sinOficio ? DEL_NIVEL[nivelAhora] : deAhora().verbos).filter(vale); if (a.length) return p(a); if (!deAhora().verbos.some(vale)) otraArea(); } };
 const der = (vale = () => true) => { for (;;) { const a = deAhora().derivados.filter(vale); if (a.length) return p(a); otraArea(); } };

@@ -1,3 +1,5 @@
+import { ORACIONES_MAS } from './oraciones-mas.js';
+
 // Más oraciones para cada palabra con figura y cada expresión de slang. Cada una habla
 // de una escena distinta y se arma al momento: las piezas entre llaves cambian.
 // {N} nombre, {P} una persona, {R} un familiar, {D} día, {T} momento pasado, {C} ciudad, {U} número
@@ -399,7 +401,7 @@ bite the bullet|The car is too old to repair. Let's ___ and buy a new one.|{N} d
 ghosted|He never answered my messages again. He ___ me.|{N} thought she had a new client, but he ___ her.|My friend moved to {C} and then ___ me.|The buyer ___ us after we sent him the price.`;
 const sale = (t) => new Map(t.split('\n').map((x) => { const [w, ...l] = x.split('|'); return [w, l]; }));
 const mas = sale(MAS), con = (m) => new Map([...m].map(([w, l]) => [w, [...l, ...(mas.get(w) || [])]]));
-export const escenas = { figuras: con([...sale(LISTA), ...sale(RESTO)]), slang: con(sale(SLANG)) };
+export const escenas = { figuras: con([...sale(LISTA), ...sale(RESTO), ...sale(ORACIONES_MAS)]), slang: con(sale(SLANG)) };
 
 // Una oración para la palabra x: primero las escenas que hace más tiempo no salen y
 // nunca una oración idéntica a otra ya vista. usa: { clave: turno }, se guarda.

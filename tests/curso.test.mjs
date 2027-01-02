@@ -165,7 +165,7 @@ test('escribir: medio punto por letras, cero por otra palabra, y marca lo fallad
 test('verbos, figuras y slang: cada uno con su figura, su oración y sin repetir', () => {
   assert.equal(new Set(todos.map((v) => v.b)).size, todos.length); assert.ok(mas.length > 900);
   for (const v of verbos) for (const t of tiemposDe(v)) { const [frase, buena] = TIEMPOS[t](v); assert.equal(frase.split('___').length, 2, v.b); assert.ok(buena && v.es, v.b); }
-  for (const n of niveles) { assert.equal(figuras.filter((f) => f.nivel === n.id).length, 3); assert.equal(slang.filter((f) => f.nivel === n.id).length, 1); assert.ok(verbos.some((v) => v.nivel === n.id)); }
+  for (const n of niveles) { assert.equal(figuras.filter((f) => f.nivel === n.id).length, 6); assert.equal(slang.filter((f) => f.nivel === n.id).length, 1); assert.ok(verbos.some((v) => v.nivel === n.id)); }
   for (const f of [...figuras, ...slang]) {
     assert.equal(new Set(f.palabras.map((x) => x.es)).size, 8, f.id);
     for (const x of f.palabras) { assert.equal(x.frase.split('___').length, 2, x.w); if (f.slang) assert.ok(x.formal && /^[tic]$/.test(x.uso), x.w); else assert.ok(existsSync(new URL(`../figuras/${x.w}.webp`, import.meta.url)), x.w); }
@@ -253,8 +253,12 @@ test('cada palabra con figura y cada expresión tiene oraciones de sobra y no re
   for (const m of Object.values(escenas)) for (const [w, l] of m) for (const t of l) assert.ok(!/[{}]|undefined/.test(arma(t)), w);
 });
 
-test('cada tema tiene tres conversaciones y tres lecturas, con 3 preguntas de 4 respuestas como el TOEIC', () => {
-  for (const f of figuras) {
+test('ninguna palabra con figura se repite, ni dentro ni entre temas', () => {
+  const l = figuras.flatMap((f) => f.palabras.map((x) => x.w)); assert.equal(new Set(l).size, l.length); assert.equal(new Set(figuras.map((f) => f.nombre)).size, figuras.length);
+});
+
+test('los tres primeros temas de cada nivel tienen tres conversaciones y tres lecturas, con 3 preguntas de 4 respuestas como el TOEIC', () => {
+  for (const f of figuras.filter((y) => +y.id.slice(3) < 3 || guiones[y.id])) {
     const g = guiones[f.id]; assert.equal(g.C.length, 3, f.id); assert.equal(g.T.length, 3, f.id);
     for (const x of [...g.C, ...g.T]) for (let i = 0; i < 40; i++) {
       const a = armaGuion(x, ['Ana', 'Tom']), cual = `${f.id} ${a.id}`, texto = a.lineas.map((l) => l[1]).join(' ');

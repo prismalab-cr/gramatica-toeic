@@ -1,6 +1,7 @@
 // Arma las preguntas del examen de un nivel. Sin pistas, pero cada una con una sola respuesta:
 // solo se escribe donde la oración (o la palabra entre paréntesis) no deja otra salida.
 import { figuras } from './figuras.js';
+import { guiones } from './historias.js';
 import { deNivel } from './temas.js';
 import { TIEMPOS, verbo, verbos } from './verbos.js';
 import { verboDe } from '../js/explica.js';
@@ -62,9 +63,9 @@ export function armaExamen(nivel, n, { nueva, historia, unica = (f) => f() }) {
     out.push({ tipo: 'oracion', q, buena: q.buena, ops: mezclar(q.opciones.slice(0, 3)).map((o) => o[0]), porque: q.porque, clave: `L|${q.tema}|${q.v}` });
   }
   for (let i = 0; i < 5 * k; i++) { const q = nueva(...toma(() => true)); out.push({ tipo: 'elige', q, texto: q.texto, frase: q.frase, buena: q.buena, ops: mezclar(q.opciones).map((o) => o[0]), porque: q.porque, clave: `L|${q.tema}|${q.v}` }); }
-  const temas = mezclar(figuras.filter((f) => f.nivel === nivel));
+  const temas = mezclar(figuras.filter((f) => f.nivel === nivel)), conGuion = temas.filter((f) => guiones[f.id]);
   for (let i = 0; i < k; i++) {
-    const f = temas[i % temas.length], x = mezclar(f.palabras)[0], g = temas[(i + 1) % temas.length];
+    const f = temas[i % temas.length], x = mezclar(f.palabras)[0], g = conGuion[(i + 1) % conGuion.length];
     out.push({ tipo: 'palabra', figura: x, buena: x.w, ops: mezclar([x, ...mezclar(f.palabras.filter((y) => y !== x)).slice(0, 3)]).map((y) => y.w), porque: `<b lang="en">${x.w}</b> es ${x.es}.`, clave: `W|${f.id}|${x.w}` });
     out.push({ tipo: 'historia', ...historia(g) });
   }

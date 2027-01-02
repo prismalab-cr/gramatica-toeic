@@ -1,4 +1,7 @@
-// Vocabulario con figuras: tres temas de 8 palabras por nivel. Son palabras que en
+import { MAS } from './figuras-mas.js';
+
+// Vocabulario con figuras: seis temas de 8 palabras por nivel, los tres primeros aquí y los
+// otros tres en figuras-mas.js (se agregan al final: el orden es la clave del progreso). Son palabras que en
 // ese nivel ya cuestan, y luego salen en las oraciones de sus lecciones.
 // palabra|significado|oración donde solo cabe esa palabra del tema|verbo que la usa
 const TEMAS = {
@@ -147,7 +150,7 @@ draft|borrador|This is only a first ___; we will correct it later.|edit
 outage|corte de servicio|The power ___ left the city dark for hours.|report
 workforce|personal, fuerza laboral|Half of the company's ___ works from home.|train`]],
 };
-export const figuras = Object.entries(TEMAS).flatMap(([nivel, l]) => l.map(([nombre, t], i) => ({
+export const figuras = Object.entries(TEMAS).flatMap(([nivel, l]) => [...l, ...MAS[nivel]].map(([nombre, t], i) => ({
   id: `${nivel}-${i}`, nivel, nombre, palabras: t.split('\n').map((x) => { const [w, es, frase, v] = x.split('|'); return { w, es, frase, v }; }),
 })));
 export const figura = Object.fromEntries(figuras.map((x) => [x.id, x]));

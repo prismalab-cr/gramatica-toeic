@@ -1,6 +1,7 @@
 // Práctica de verbos y vocabulario con figuras. Usa las rondas y pantallas de app.js,
 // que llegan en `k`, para que todo se responda y se guarde igual que en las lecciones.
 import { figura, figuras, usoRaro } from '../data/figuras.js';
+import { guiones } from '../data/historias.js';
 import { oracion } from '../data/oraciones.js';
 import { slang, USOS } from '../data/slang.js';
 import { niveles } from '../data/temas.js';
@@ -233,7 +234,7 @@ export function hazPractica(k) {
     const h = P.vocabHecho(k.prog(), f.id);
     pantalla(`<section class="ancho unidad"><div class="cabe">${k.atras(`#${aTemas(f)}`, 'Volver a los temas')}<span class="chip n${f.nivel}">${f.nivel}</span><h1>${f.nombre}</h1></div>
       <div class="album ${f.slang ? 'dichos' : ''}">${f.palabras.map((x, i) => `<button class="cromo" style="animation-delay:${i * 0.05}s" data-w="${x.w}">${f.slang ? '' : foto(x)}<b lang="en">${x.w}</b><span>${x.es}</span>${f.slang ? `<small class="uso u-${x.uso}">${USOS[x.uso]}</small>` : ''}</button>`).join('')}</div>
-      ${listaNiveles(etapasDe(f), h, (i) => i > 0 && !h[i] && !h[i - 1])}${f.slang ? '' : `<div class="fila"><a class="b claro" href="#hablar-${f.id.toLowerCase()}">Conversar con ellas</a><a class="b claro" href="#leer-${f.id.toLowerCase()}">Leerlas en un texto</a></div>`}<p>Cada nivel se abre con 80 o más en el anterior.</p></section>`);
+      ${listaNiveles(etapasDe(f), h, (i) => i > 0 && !h[i] && !h[i - 1])}${!guiones[f.id] ? '' : `<div class="fila"><a class="b claro" href="#hablar-${f.id.toLowerCase()}">Conversar con ellas</a><a class="b claro" href="#leer-${f.id.toLowerCase()}">Leerlas en un texto</a></div>`}<p>Cada nivel se abre con 80 o más en el anterior.</p></section>`);
     app.querySelectorAll('.cromo').forEach((b) => { b.onclick = () => { salta(b.querySelector('img') || b, true); decirPalabra(b.dataset.w).catch(() => {}); }; });
     app.querySelectorAll('.etapas button').forEach((b, i) => { b.onclick = () => etapa(f, i); });
   }
@@ -312,7 +313,7 @@ export function hazPractica(k) {
   // Lo oído solo sale con la voz encendida.
   const cuantas = (w) => `${w.split(' ').map((y) => y.replace(/[^a-z]/gi, '').length).join(' + ')} letras`;
   function formatosDe(clave) {
-    const [c, a] = clave.split('|'), oido = sola() && !(c === 'V' && verbo[a].mas) ? ['oye'] : [];
+    const [c, a] = clave.split('|'), sinGrabar = c === 'V' && verbo[a].mas, oido = sola() && !sinGrabar ? ['oye'] : []; // sinGrabar: verbos no esenciales, que están en voz/palabras/pendientes.txt
     if (c === 'V') return { facil: ['elige', 'significado'], fuerte: ['escribe', ...(a === 'be' ? [] : ['pasado', 'participio']), ...oido] };
     return temaDe(a).slang ? { facil: ['significado', 'elige', 'formal'], fuerte: ['escribe', 'informal', ...oido] } : { facil: ['significado', 'elige'], fuerte: ['escribe', 'figura', ...oido] };
   }

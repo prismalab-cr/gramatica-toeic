@@ -708,6 +708,14 @@ def web(png, n=.11):
             if a < 160 and k < 1: A.putpixel((x, y), int(a * k * k))
     im.putalpha(A); im.save(png[:-3] + 'webp', quality=86, method=6)
 
+def corre(F, ruta, k, n, solo):
+    for i, (w, fn) in enumerate(F.items()):
+        if i % n != k or (solo and w not in solo) or (not solo and os.path.exists(f'{ruta}/{w}.png')): continue
+        limpia()
+        try: fn(); render(f'{ruta}/{w}.png', *getattr(fn, 'v', (-24, 18, True))); web(f'{ruta}/{w}.png')
+        except Exception as e: print('FALLA', w, repr(e), flush=True)
+    print('listo', k, flush=True)
+
 if __name__ == '__main__':
     a = sys.argv[1:]; ruta = a[0]; lado = int(a[1]) if len(a) > 1 else 360; m = int(a[2]) if len(a) > 2 else 48; k, n = map(int, a[3].split('/')) if len(a) > 3 else (0, 1); solo = a[4:]
     escena(lado, m)
@@ -718,9 +726,4 @@ if __name__ == '__main__':
         fija, tira = {}, Image.new('RGBA', (lado * 8, lado))
         for i in range(8): limpia(); perro(i / 8); render(f'{ruta}/anda{i}.png', fija=fija); tira.paste(borde(Image.open(f'{ruta}/anda{i}.png')), (i * lado, 0))
         tira.save(f'{ruta}/dog-anda.webp', quality=70, alpha_quality=70, method=6); sys.exit()
-    for i, (w, fn) in enumerate(F.items()):
-        if i % n != k or (solo and w not in solo) or (not solo and os.path.exists(f'{ruta}/{w}.png')): continue
-        limpia()
-        try: fn(); render(f'{ruta}/{w}.png', *getattr(fn, 'v', (-24, 18, True))); web(f'{ruta}/{w}.png')
-        except Exception as e: print('FALLA', w, repr(e), flush=True)
-    print('listo', k, flush=True)
+    corre(F, ruta, k, n, solo)
