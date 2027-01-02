@@ -206,9 +206,9 @@ export function importar(codigo, temas) {
     const clave = /^[LVW]\|[\w-]{1,30}\|[\w' -]{1,40}$/;
     for (const [k, m] of Object.entries(x.memoria || {}).slice(0, 2000)) if (clave.test(k) && Array.isArray(m) && int(m[0]) && m[0] < SEPARA.length && dia(m[1]) && /^[a-z]{0,12}$/.test(m[2]) && int(m[3])) p.memoria[k] = [m[0], m[1], m[2] || '', m[3], int(m[4]) ? Math.min(m[4], 9) : 0];
     for (const [k, t] of Object.entries(x.trucos || {}).slice(0, 300)) if (clave.test(k) && Array.isArray(t) && typeof t[0] === 'string' && int(t[1])) p.trucos[k] = [truco(t[0]), t[1]];
-    for (const [k, a] of Object.entries(x.areas || {}).slice(0, 700)) if (/^[LVWHT]\|[\w-]{1,30}$/.test(k) && Array.isArray(a) && a.length === 4 && a.every(int) && a[1] + a[2] <= a[0]) p.areas[k] = a.slice();
+    for (const [k, a] of Object.entries(x.areas || {}).slice(0, 1700)) if (/^[LVWHT]\|[\w-]{1,30}$/.test(k) && Array.isArray(a) && a.length === 4 && a.every(int) && a[1] + a[2] <= a[0]) p.areas[k] = a.slice();
     for (const [k, r] of Object.entries(x.ritmo || {}).slice(0, 30)) if (/^\w{1,12}$/.test(k) && par(r)) p.ritmo[k] = r.slice(0, 2);
-    for (const [k, v] of Object.entries(x.extra || {}).slice(0, 4000)) if (/^[LTVWE]\|[\w-]{1,30}(\|\d)?$/.test(k) && int(v)) p.extra[k] = Math.min(v, 6000);
+    for (const [k, v] of Object.entries(x.extra || {}).slice(0, 9000)) if (/^[LTVWE]\|[\w-]{1,30}(\|\d)?$/.test(k) && int(v)) p.extra[k] = Math.min(v, 6000);
     if (par(x.seguidas)) p.seguidas = x.seguidas.slice(0, 2);
     for (const [k, v] of Object.entries(x.tienda || {}).slice(0, 200)) if (/^[amf]-[a-z0-9]{1,16}$/.test(k) && int(v)) p.tienda[k] = v;
     const f = x.perfil; if (f && int(f.al)) p.perfil = { nombre: /^\w{3,16}$/.test(f.nombre) ? f.nombre : '', ...Object.fromEntries(['avatar', 'marco', 'fondo'].map((c) => [c, /^[a-z0-9]{1,16}$/.test(f[c]) ? f[c] : ''])), nivel: !!f.nivel, racha: !!f.racha, visible: f.visible !== false, al: f.al };

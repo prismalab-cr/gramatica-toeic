@@ -1,3 +1,5 @@
+import { MAS } from './verbos-mas.js';
+
 // Lista de verbos para la práctica de verbos, del más usado al más formal.
 // base|pasado|participio|significado|con qué se usa (los regulares dejan vacío el
 // pasado y el participio). "*": no se usa en -ing (know, need...).
@@ -249,10 +251,10 @@ overcome|overcame|overcome|superar|the obstacle;the fear of flying;a serious ill
 
 const DOBLA = /^(run|sit|get|put|cut|swim|win|begin|forget|submit|stop|plan|wrap)$/; // running, submitted
 const conY = (v) => /[^aeiou]y$/.test(v);
-export function formas(v) {
+export function formas(v, dobla = DOBLA.test(v)) {
   const s = conY(v) ? v.slice(0, -1) + 'ies' : /(s|sh|ch|x|z|o)$/.test(v) ? v + 'es' : v + 's';
-  const g = DOBLA.test(v) ? v + v.at(-1) + 'ing' : /[^eoy]e$/.test(v) && v !== 'be' ? v.slice(0, -1) + 'ing' : v + 'ing';
-  const ed = conY(v) ? v.slice(0, -1) + 'ied' : DOBLA.test(v) ? v + v.at(-1) + 'ed' : v.endsWith('e') ? v + 'd' : v + 'ed';
+  const g = dobla ? v + v.at(-1) + 'ing' : /[^eoy]e$/.test(v) && v !== 'be' ? v.slice(0, -1) + 'ing' : v + 'ing';
+  const ed = conY(v) ? v.slice(0, -1) + 'ied' : dobla ? v + v.at(-1) + 'ed' : v.endsWith('e') ? v + 'd' : v + 'ed';
   return { s, g, ed };
 }
 const RARAS = { be: { s: 'is' }, have: { s: 'has' }, cancel: { ed: 'canceled' } };
@@ -261,7 +263,13 @@ export const verbos = Object.entries(LISTA).flatMap(([nivel, t]) => t.split('\n'
   const [w, p, pp, es, o] = x.split('|'), b = w.replace('*', ''), f = { ...formas(b), ...RARAS[b] };
   return { b, s: f.s, p: p || f.ed, pp: pp || f.ed, g: f.g, es, o: o.split(';')[0], os: o.split(';'), nivel, quieto: w !== b, irregular: !!p };
 }));
-export const verbo = Object.fromEntries(verbos.map((v) => [v.b, v]));
+// Los no esenciales. `verbos` son solo los esenciales: con ellos se cuenta el avance y se reconoce el verbo de una respuesta.
+export const mas = Object.entries(MAS).flatMap(([nivel, t]) => t.split('\n').map((x) => {
+  const [w, p, pp, es, o, g] = x.split('|'), [b, m = ''] = w.split('/'), f = formas(b, m.includes('2'));
+  return { b, s: f.s, p: p || f.ed, pp: pp || f.ed, g: g || f.g, es, o: o.split(';')[0], os: o.split(';'), nivel, quieto: /[ec]/.test(m), irregular: !!p, mas: true, marcas: m };
+}));
+export const todos = [...verbos, ...mas];
+export const verbo = Object.fromEntries(todos.map((v) => [v.b, v]));
 
 // Oraciones para practicar una forma del verbo: [oración con ___, forma, qué la pide].
 // Cambian la persona, el momento, de qué se habla y también la estructura.

@@ -7,13 +7,13 @@
 //   ir en -ing un rato; con H, solo lo que se hace seguido; con W, solo verbos de trabajo (B1 en
 //   adelante), y con C, solo los de todos los días (A0 a A2).
 //   {U} y {u}: una persona; {e}, {a} y {su}: he, him y his de esa persona; {V} y {v}: varias; {o}: con qué va el verbo.
-import { verbos } from './verbos.js';
+import { verbo } from './verbos.js';
 
 const TEXTO = {
   A0: `s|tdH|{U} often ___ {o}.|Una sola persona: con -s
 s|tdH|{U} ___ {o} every week.|Una sola persona: con -s
 s|tdV|I hope {u} ___ {o} today.|Una sola persona: con -s
-s|t|Sometimes {u} ___ {o}, and I help {a}.|Una sola persona: con -s
+s|t|Sometimes {u} ___ {o}, and then {e} calls me.|Una sola persona: con -s
 s|eb|{U} ___ {o} now.|Una sola persona: con -s
 s|e|{U} ___ {o}, and I do too.|Una sola persona: con -s
 s|b|{U} ___ {o}, and I am too.|Una sola persona: is
@@ -62,7 +62,7 @@ p|eb|{U} ___ {o} when we first met.|when we met: pasado
 p|eb|Ten years ago, {u} ___ {o}.|ago: pasado
 p|eb|I remember that {u} ___ {o} last summer.|last summer: pasado
 g|tdG|{U} was ___ {o} at six o'clock.|was + -ing
-g|tG|Sorry, I'm busy. I'm ___ {o}.|I'm + -ing
+g|tVG|Sorry, I'm busy. I'm ___ {o}.|I'm + -ing
 g|tdG|{V} are ___ {o} at the moment.|are + -ing
 g|tdG|Is {u} ___ {o} right now?|is + -ing`,
 
@@ -202,19 +202,26 @@ const CON = {
 };
 const UNO = [['Ana', 'she'], ['Tom', 'he'], ['Emma', 'she'], ['Omar', 'he'], ['My sister', 'she'], ['My brother', 'he'], ['Ms. Kim', 'she'], ['Mr. Costa', 'he'], ['My uncle', 'he'], ['My aunt', 'she']];
 const VARIOS = ['My friends', 'Ana and Tom', 'My parents', 'My cousins', 'My neighbors'];
-const DE = { she: ['her', 'her'], he: ['him', 'his'] }, clase = (b) => (b === 'be' ? 'b' : ESTADO.has(b) ? 'e' : DURA.has(b) ? 'd' : 't');
-const min = (t) => t.replace(/^My /, 'my '), p = (a) => a[Math.floor(Math.random() * a.length)];
+// Lo que cuesta, dura o depende es una cosa, así que esas oraciones no hablan de una persona.
+const COSAS = ['The new plan', 'The report', 'This project', 'The program'].map((x) => [x, 'it']), VARIAS = ['The two plans', 'Both projects', 'These programs'];
+const PERSONAL = /I do|met|tell us|told|says|said that|claims|denied|younger|child|talked|mentioned|moved|imagine|help|happy|who /;
+const DE = { she: ['her', 'her'], he: ['him', 'his'], it: ['it', 'its'] };
+// Las marcas de un verbo: las de verbos-mas.js, o las de las listas de arriba si es esencial.
+const marca = (v, m, lista) => (v.mas ? v.marcas.includes(m) : lista.has(v.b)), esCosa = (v) => !!v.mas && v.marcas.includes('c');
+const clase = (v) => (v.b === 'be' ? 'b' : (v.mas ? v.quieto : ESTADO.has(v.b)) ? 'e' : marca(v, 'd', DURA) ? 'd' : 't');
+const min = (t) => t.replace(/^(My|The|This|Both|These) /, (m) => m.toLowerCase()), p = (a) => a[Math.floor(Math.random() * a.length)];
 
 const FILAS = Object.fromEntries(Object.entries(TEXTO).map(([n, t]) => [n, t.split('\n').map((l) => { const [f, para, frase, porque] = l.split('|'); return { f, para, frase, porque }; })]));
-const nivelDe = Object.fromEntries(verbos.map((v) => [v.b, v.nivel]));
-const sirve = (b) => (x) => x.para.includes(clase(b)) && !(x.para.includes('V') && SIN_QUERER.has(b)) && !(x.para.includes('G') && INSTANTE.has(b)) && !(x.para.includes('H') && !SEGUIDO.has(b)) && !(x.para.includes(/A/.test(nivelDe[b]) ? 'W' : 'C'))
-  && !x.frase.toLowerCase().split(/[^a-z]+/).some((w) => w === b && b !== 'be' && b !== 'have'); // que el verbo no salga dos veces
-export const filasDe = (b, n) => FILAS[n].filter(sirve(b));
+const sirve = (v) => (x) => x.para.includes(clase(v)) && !(x.para.includes('V') && marca(v, 'i', SIN_QUERER)) && !(x.para.includes('G') && marca(v, 'x', INSTANTE)) && !(x.para.includes('H') && !marca(v, 'h', SEGUIDO)) && !x.para.includes(/A/.test(v.nivel) ? 'W' : 'C')
+  && !(esCosa(v) && PERSONAL.test(x.frase)) && !x.frase.toLowerCase().split(/[^a-z]+/).some((w) => v.b !== 'be' && v.b !== 'have' && [v.b, v.s, v.p, v.pp, v.g].includes(w)); // que el verbo no salga dos veces
+export const filasDe = (b, n) => FILAS[n].filter(sirve(verbo[b]));
 // Las formas que se practican de un verbo en un nivel.
 export const formasEn = (b, n) => [...new Set(filasDe(b, n).map((x) => x.f))];
 // [oración con ___, respuesta, por qué], como las de TIEMPOS en verbos.js.
 export function enNivel(v, n, f) {
-  const x = p(filasDe(v.b, n).filter((y) => y.f === f)), [U, e] = p(UNO), V = p(VARIOS), [a, su] = DE[e], o = p(CON[v.b] || v.os);
+  const x = p(filasDe(v.b, n).filter((y) => y.f === f)), [U, e] = p(esCosa(v) ? COSAS : UNO), V = p(esCosa(v) ? VARIAS : VARIOS), [a, su] = DE[e], o = p(CON[v.b] || v.os);
   const pon = (t) => t.replace(/\{(\w)\}|\{su\}/g, (m, c) => ({ U, u: min(U), V, v: min(V), o, e, a })[c] || su);
   return [pon(x.frase), v[f], pon(x.porque)];
 }
+// Para repasar un verbo no esencial: la oración más sencilla que pide esa forma.
+export const sencilla = (v, f) => enNivel(v, GRADOS.find((n) => formasEn(v.b, n).includes(f)), f);

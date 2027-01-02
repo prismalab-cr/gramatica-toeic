@@ -26,6 +26,7 @@ En el repositorio: Settings → Pages → Deploy from a branch → `main` / `(ro
 - `data/porque.js` y `data/porque-largo.js`: la explicación corta y la completa de cada lección.
 - `data/verbos.js`, `data/figuras.js`, `data/slang.js`: verbos, palabras con figura y slang por nivel.
 - `data/verbos-niveles.js`: las oraciones de los 6 niveles de cada verbo, de A0 a C1. Un verbo se completa al pasar los 6. Lo hecho antes de que hubiera niveles cuenta como A0.
+- `data/verbos-mas.js`: los verbos no esenciales, con marcas que dicen qué oraciones les quedan. Se ven con el filtro de la lista de verbos. El avance de la portada cuenta solo los esenciales.
 - `voz/palabras/pendientes.txt`: palabras nuevas que aún no tienen grabación. Al grabarlas se quitan de la lista; `npm test` avisa si falta alguna que no esté ahí.
 - `js/practica.js`: práctica de verbos, figuras y slang. `js/explica.js`: explicación completa y ayuda.
 - `figuras/`: las 144 figuras del vocabulario y `figuras/personas/`, los personajes de los diálogos. Son originales: se modelan y se generan en 3D con `herramientas/figuras.py` y `herramientas/caras.py` (Blender, módulo `bpy`), con las piezas de `herramientas/base3d.py`.
